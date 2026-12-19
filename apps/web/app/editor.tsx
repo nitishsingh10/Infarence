@@ -270,7 +270,7 @@ function Fields({
         {selected?.provider === "Together AI" &&
           " · Estimates limited to 8,192 output tokens because the host does not list a separate output cap."}
         {row.provider === "DeepSeek" &&
-          " · Two direct models. Old Flash names map to Flash 1214. Chat and Reasoner are retired."}
+          " · Only two direct models verified. Both legacy Flash names map to Flash 1214. Chat and Reasoner are retired."}
       </p>
       <div className="pair">
         {input("task", "Task", tasks)}

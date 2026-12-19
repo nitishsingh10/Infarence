@@ -16,7 +16,13 @@ it("keeps versions, primary sources and explicit task assessments together", () 
 it("maps only verified DeepSeek aliases to one billable model", () => {
   for (const alias of flashAliases)
     expect(resolveModel("DeepSeek", alias)?.id).toBe("deepseek-flash");
+  // Retired names and aliases on third-party endpoints must fail closed.
+  expect(resolveModel("DeepSeek", "deepseek-chat")).toBeUndefined();
   expect(resolveModel("DeepSeek", "deepseek-reasoner")).toBeUndefined();
+  expect(resolveModel("Together AI", "deepseek-v4-flash")).toBeUndefined();
+  expect(resolveModel("Together AI", "deepseek-ai/DeepSeek-V4.1-Flash-1214")?.family).toBe(
+    "deepseek-flash",
+  );
   expect(models.filter((m) => m.provider === "DeepSeek")).toHaveLength(2);
 });
 

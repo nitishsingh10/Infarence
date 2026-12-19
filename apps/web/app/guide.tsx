@@ -1,10 +1,15 @@
 "use client";
 import { useRef } from "react";
 import { CircleHelp, X } from "lucide-react";
-import { checkedOn, models } from "@infarence/engine";
+import { checkedOn, flashAliases, models, resolveModel } from "@infarence/engine";
 
 // Native dialogs manage focus, Escape, and return to the triggering button.
 export default function Guide() {
+  // Source coverage notes from the same host records used to calculate the bill.
+  const flash = resolveModel("DeepSeek", "deepseek-flash")!;
+  const hostedFlash = models.find(
+    (m) => m.provider === "Together AI" && m.family === flash.family,
+  )!;
   const ref = useRef<HTMLDialogElement>(null);
   return (
     <>
@@ -46,6 +51,20 @@ export default function Guide() {
         <p>
           Annual savings assume twelve identical months. Meterline’s fictional 20% commitment is
           optional. No live traffic is redirected.
+        </p>
+        {/* Explain the coverage gap independently of which workload is open. */}
+        <h3>DeepSeek coverage</h3>
+        <p>
+          <a href={flash.sources[0]} target="_blank" rel="noreferrer">
+            DeepSeek’s direct API ↗
+          </a>{" "}
+          lists two distinct models, V4 Pro and V4.1 Flash. A third direct model could not be
+          verified. Both <code>{flashAliases[0]}</code> and <code>{flashAliases[1]}</code> resolve
+          to <code>{flash.id}</code> and share its price and quality tier.{" "}
+          <a href={hostedFlash.sources[0]} target="_blank" rel="noreferrer">
+            Together AI ↗
+          </a>{" "}
+          hosts Flash separately. We compare its hosting price and count the model once.
         </p>
         {/* Provide direct catalog references even when the chosen scenario has no eligible winner. */}
         <h3>Rates checked {checkedOn}</h3>

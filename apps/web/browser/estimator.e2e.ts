@@ -55,6 +55,14 @@ test("preserves incomplete rows across reload, handles invalid values and resets
 test("separates the pilot and resolves legacy versions", async ({ page }) => {
   await page.getByRole("button", { name: "How it works" }).press("Enter");
   await expect(page.getByRole("dialog")).toBeVisible();
+  // The direct coverage gap is discoverable without switching the user's provider.
+  const guide = page.getByRole("dialog");
+  await expect(guide).toContainText("A third direct model could not be verified");
+  await expect(guide).toContainText("deepseek-v4-flash-vision-exp");
+  await expect(guide.getByRole("link", { name: "Together AI ↗", exact: true })).toHaveAttribute(
+    "href",
+    "https://docs.together.ai/docs/serverless/models",
+  );
   await page.keyboard.press("Escape");
   await page.locator(".row-title").first().click();
   await page.getByText("Advanced assumptions").click();
