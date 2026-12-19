@@ -115,3 +115,22 @@ test("explains why 50,000 batched requests should move online", async ({ page })
   await expect(recommendation).toContainText("0 batched · 90,000 cache hits");
   await expect(recommendation).toContainText("50,000 requests from batch to online");
 });
+
+// A visitor can inspect the basis for a recommendation and also audit a model outside the top three.
+test("shows task-specific evidence and labels inferred tiers", async ({ page }) => {
+  const tagging = page.locator("article").last();
+  await tagging.getByText("Compare models", { exact: false }).click();
+  const luna = tagging.locator(".option").filter({ hasText: "GPT-6 Luna" });
+  await expect(luna).toContainText("Provider guidance");
+  await expect(luna.getByRole("link", { name: "Quality evidence" })).toHaveAttribute(
+    "href",
+    /guides\/model-selection$/,
+  );
+  await tagging.getByText("Eligibility by host").click();
+  const host = tagging
+    .locator("details")
+    .filter({ has: page.locator("summary", { hasText: "Together AI · DeepSeek" }) })
+    .last();
+  await host.locator("summary").click();
+  await expect(host.getByText(/Indirect evidence/)).toBeVisible();
+});

@@ -37,6 +37,12 @@ export default function Guide() {
           requires our highest task rating. RAG means answering from retrieved documents. Agentic
           tasks use multiple steps or tools.
         </p>
+        {/* Show what the evidence labels mean before the visitor compares options. */}
+        <p>
+          Infarence assigns the tiers. Provider guidance names a use case. A provider benchmark
+          reports a test under specific conditions. Indirect evidence means we inferred a fit from
+          related capabilities. Check your own examples before switching.
+        </p>
         <h3>3. Compare the bills</h3>
         <p>
           We multiply volumes by separate input and output rates, then compare complete bills. The

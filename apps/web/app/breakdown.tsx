@@ -128,7 +128,10 @@ function Options({ a }: { a: Analysis }) {
             {p.target.batches ? formatCount(p.target.batches) + " batched" : "Online only"} ·{" "}
             {p.kind === "keep" ? "No migration" : "Requires migration"}
           </p>
-          <p>{p.proof.judgment}</p>
+          {/* Describe the source separately from our tier so a proxy cannot look like a measured score. */}
+          <p>
+            <b>{p.proof.basis}</b> · {p.proof.judgment}
+          </p>
           <a href={p.proof.source} target="_blank" rel="noreferrer">
             Quality evidence <ArrowUpRight size={13} />
           </a>
@@ -140,9 +143,20 @@ function Options({ a }: { a: Analysis }) {
       <details>
         <summary>Eligibility by host</summary>
         {a.checks.map((c) => (
-          <p key={c.model.id}>
-            {c.model.provider} · {c.model.name} — {c.reason ?? "Eligible"}
-          </p>
+          <details key={c.model.id}>
+            <summary>
+              {c.model.provider} · {c.model.name} — {c.reason ?? "Eligible"}
+            </summary>
+            <p>
+              {tiers[c.proof.level]} for {a.row.task} · {c.proof.basis}
+            </p>
+            <p>{c.proof.judgment}</p>
+            {c.proof.source && (
+              <a href={c.proof.source} target="_blank" rel="noreferrer">
+                View source <ArrowUpRight size={13} />
+              </a>
+            )}
+          </details>
         ))}
       </details>
     </details>

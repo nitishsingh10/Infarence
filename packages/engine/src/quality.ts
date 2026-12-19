@@ -14,10 +14,15 @@ export const preferences = [
   "Must stay frontier",
 ] as const;
 export const tiers = ["Unverified", "Supported", "General", "Frontier"];
-export const qualityVersion = "2026-12-19.2";
+export const qualityVersion = "2026-12-19.3";
 type Level = 0 | 1 | 2 | 3;
 type Levels = readonly [Level, Level, Level, Level, Level, Level];
-export type Assessment = Readonly<{ levels: Levels; source: string; judgment: string }>;
+export type Assessment = Readonly<{
+  levels: Levels;
+  source: string;
+  judgment: string;
+  byTask?: Readonly<Partial<Record<Task, TaskEvidence>>>;
+}>;
 
 // Rubric for translating provider evidence to a task floor. These are editorial assessments.
 const rubric: Record<Task, string> = {
@@ -39,7 +44,7 @@ const deep = "https://api-docs.deepseek.com/updates/";
 function assess(levels: Levels, source: string, judgment: string): Assessment {
   return { levels, source, judgment };
 }
-export const quality: Readonly<Record<string, Assessment>> = {
+const modelProfiles: Readonly<Record<string, Assessment>> = {
   // Use flagship reasoning for the hardest tasks and reserve Luna for narrow transformations.
   "gpt-6.3-astra": assess(
     [3, 3, 3, 3, 3, 3],
@@ -148,12 +153,115 @@ export const quality: Readonly<Record<string, Assessment>> = {
   ),
 };
 
-// A missing profile never passes a quality floor, even at the lowest preference.
+// Record task-specific support separately from the editorial tier. A model card alone
+// does not establish a measured result on another task or on a differently hosted variant.
+type TaskEvidence = Readonly<{
+  basis: "Provider guidance" | "Provider benchmark";
+  source: string;
+  rationale: string;
+}>;
+const selection = "https://developers.openai.com/api/docs/guides/model-selection";
+const taskEvidence: Readonly<Record<string, Partial<Record<Task, TaskEvidence>>>> = {
+  // OpenAI names these uses explicitly in the model selection guide.
+  "gpt-6-luna": {
+    "Classification / extraction": {
+      basis: "Provider guidance",
+      source: selection,
+      rationale:
+        "OpenAI recommends Luna for field extraction and routine triage. We rate it General for clear labels. Test ambiguous or overlapping categories separately.",
+    },
+  },
+  "gpt-6.2-sol": {
+    "Code generation": {
+      basis: "Provider guidance",
+      source: selection,
+      rationale:
+        "OpenAI recommends Sol for everyday coding and testing. We use General for routine changes and reserve Frontier for more complex engineering.",
+    },
+    "Agentic / multi-step": {
+      basis: "Provider guidance",
+      source: selection,
+      rationale:
+        "OpenAI describes workflows across multiple apps. We use General because long autonomous runs need separate evaluation.",
+    },
+  },
+  "gpt-6.3-astra": {
+    "Code generation": {
+      basis: "Provider guidance",
+      source: selection,
+      rationale:
+        "OpenAI recommends Astra for cross-service debugging and complex implementation. Those demands support our Frontier coding tier.",
+    },
+  },
+  // Anthropic separates latency-sensitive classification from longer independent workflows.
+  "claude-haiku-5-5": {
+    "Classification / extraction": {
+      basis: "Provider guidance",
+      source: claude,
+      rationale:
+        "Anthropic specifically recommends Haiku for classification, extraction and routing. We use General for routine labels and recommend testing rare cases.",
+    },
+  },
+  "claude-fable-5-2": {
+    "Agentic / multi-step": {
+      basis: "Provider guidance",
+      source: claude,
+      rationale:
+        "Anthropic recommends Fable for demanding reasoning over long sequences of actions. We use Frontier for that task.",
+    },
+  },
+  "claude-opus-5-5": {
+    "Agentic / multi-step": {
+      basis: "Provider guidance",
+      source: claude,
+      rationale:
+        "Anthropic positions Opus for sustained coding and knowledge work with tools. This supports our Frontier rating for multi-step work.",
+    },
+  },
+  // Google's description supports simple extraction without establishing accuracy on complex inputs.
+  "gemini-3.1-flash-lite": {
+    "Classification / extraction": {
+      basis: "Provider guidance",
+      source: google + "gemini-3.1-flash-lite",
+      rationale:
+        "Google names simple extraction as a high-volume use case. We use General for predictable fields and recommend testing messy documents.",
+    },
+  },
+  // The scope of the benchmark is deliberately narrow. Do not transfer it to Together AI.
+  "deepseek-flash": {
+    "Agentic / multi-step": {
+      basis: "Provider benchmark",
+      source: deep,
+      rationale:
+        "DeepSeek reports 83.3 on the OSWorld V2.1 offline subset of 82 tasks for Flash 1214. We use General because that subset does not establish reliability on an entire production workflow.",
+    },
+  },
+};
+
+// Keep task evidence inside the catalog so copied versions produce the same explanation.
+export const quality: Readonly<Record<string, Assessment>> = Object.fromEntries(
+  Object.entries(modelProfiles).map(([id, profile]) => [
+    id,
+    { ...profile, byTask: taskEvidence[id] },
+  ]),
+);
+
+// A missing or withheld rating cannot pass a quality floor. Indirect evidence stays labeled.
 export function evidence(id: string, task: Task, profiles = quality) {
   const profile = profiles[id];
+  const level = profile?.levels[tasks.indexOf(task)] ?? 0;
+  const specific = profile?.byTask?.[task];
+  if (!level)
+    return {
+      level,
+      source: profile?.source,
+      basis: "Unverified",
+      judgment: "Insufficient evidence for this task. Excluded from recommendations.",
+    };
   return {
-    level: profile?.levels[tasks.indexOf(task)] ?? 0,
-    source: profile?.source,
-    judgment: [rubric[task], profile?.judgment ?? "No verified evidence."].join(" "),
+    level,
+    source: specific?.source ?? profile?.source,
+    basis: specific?.basis ?? "Indirect evidence",
+    judgment: specific?.rationale ?? [rubric[task], profile?.judgment].join(" "),
   };
 }

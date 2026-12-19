@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { flashAliases, models, resolveModel } from "./catalog.ts";
-import { evidence, tasks } from "./quality.ts";
+import { evidence, quality, tasks } from "./quality.ts";
 
 // Verify host identity and complete evidence for every selectable model.
 it("keeps versions, primary sources and explicit task assessments together", () => {
@@ -31,4 +31,20 @@ it("treats extraction and tool orchestration differently", () => {
   expect(evidence("gpt-6-luna", "Classification / extraction").level).toBe(2);
   expect(evidence("gpt-6-luna", "Agentic / multi-step").level).toBe(0);
   expect(evidence("unknown", "Chat").level).toBe(0);
+});
+
+// Verify that task evidence cannot leak into unrelated tasks or a separate hosted model.
+it("distinguishes direct evidence from inferred fit and missing support", () => {
+  const extraction = evidence("gpt-6-luna", "Classification / extraction");
+  expect(evidence("gpt-6-luna", "Classification / extraction", structuredClone(quality))).toEqual(
+    extraction,
+  );
+  expect(extraction.basis).toBe("Provider guidance");
+  expect(extraction.source).toContain("/guides/model-selection");
+  expect(evidence("gpt-6-luna", "Chat").basis).toBe("Indirect evidence");
+  expect(evidence("gpt-6-luna", "Agentic / multi-step").basis).toBe("Unverified");
+  expect(evidence("deepseek-flash", "Agentic / multi-step").basis).toBe("Provider benchmark");
+  expect(evidence("deepseek-ai/DeepSeek-V4.1-Flash-1214", "Agentic / multi-step").basis).toBe(
+    "Indirect evidence",
+  );
 });
