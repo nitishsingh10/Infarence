@@ -1,0 +1,129 @@
+import { it, expect } from "vitest";
+import { catalog, optimize, nextAction } from "./plans.ts";
+import { defaults, sample, type Row } from "./workloads.ts";
+import { models, type Model } from "./catalog.ts";
+import { USD } from "./billing.ts";
+
+// Controlled, non-production rates make 100 million input tokens cost exactly $100 or $60.
+const first: Model = { ...models[0]!, online: { input: 1, output: 1 }, batch: null, cache: null };
+const other: Model = {
+  ...models[1]!,
+  small: true,
+  online: { input: 0.6, output: 1 },
+  batch: { input: 0.4, output: 1 },
+  cache: { ...models[1]!.cache!, minimum: 1024 },
+};
+const row: Row = {
+  ...defaults,
+  provider: first.provider,
+  model: first.id,
+  inputTokens: 1000,
+  outputTokens: 0,
+  prefix: 100,
+  delay: 50,
+  onlineHit: 100,
+};
+const run = (changes: Partial<Row> = {}, choices = [first, other]) =>
+  optimize([{ ...row, ...changes }], { ...catalog, models: choices });
+
+// Verify the brief independently. The replacement's 1,024-token minimum rules out reuse.
+it("reconciles $100 → $60 → $50 with no double counting and a separate $10 commitment", () => {
+  const report = run();
+  const w = report.analyses[0]!.winner!;
+  expect([report.current, w.allocated, w.batched, w.total]).toEqual(
+    [100n, 60n, 50n, 50n].map((n) => n * USD),
+  );
+  expect(w.contributions).toEqual({
+    Switching: 40n * USD,
+    Routing: 0n,
+    Batching: 10n * USD,
+    Caching: 0n,
+  });
+  expect(report.summary).toMatchObject({
+    saving: 50n * USD,
+    annual: 600n * USD,
+    commitment: 10n * USD,
+    committed: 40n * USD,
+  });
+});
+
+// A pilot remains illustrative until confirmed, even when it would win.
+it("conserves integer requests and never credits both routing and switching", () => {
+  const trial = run({ allowSwitch: false }).analyses[0]!;
+  expect(trial.winner?.kind).toBe("keep");
+  expect(trial.pilot?.total).toBe(85n * USD);
+  const confirmed = run({ allowSwitch: false, confirmed: true, monthlyRequests: 100003 })
+    .analyses[0]!.winner!;
+  expect(confirmed.parts.map((p) => p.best.requests)).toEqual([70003, 30000]);
+  expect(confirmed.contributions.Switching).toBe(0n);
+  expect(run({ easy: 0 }).analyses[0]!.pilot).toBeNull();
+});
+
+// Negotiated rates remain attached only to retained traffic.
+it("does not resell existing discounts or stack the commercial offer", () => {
+  const r = run({ discount: 60 });
+  expect(r.current).toBe(40n * USD);
+  expect(r.summary).toMatchObject({ saving: 0n, commitment: 0n });
+  expect(run({ discount: 50 }).analyses[0]!.winner?.kind).toBe("keep");
+  const existing = run({ model: other.id, currentBatch: 50 });
+  expect(existing.summary?.saving).toBe(0n);
+});
+
+// A mandatory upgrade can increase cost. Both routing destinations must qualify.
+it("preserves negative changes and blocks incomplete totals", () => {
+  const upgrade = run({ model: other.id, preference: "Must stay frontier", confirmed: true });
+  expect(upgrade.summary?.saving).toBe(-40n * USD);
+  expect(upgrade.analyses[0]?.plans.map((p) => p.kind)).toEqual(["switch"]);
+  const blocked = run({ model: other.id, preference: "Must stay frontier", allowSwitch: false });
+  expect(blocked.current).toBe(60n * USD);
+  expect(blocked.summary).toBeNull();
+});
+
+// A cheaper destination with incompatible limits cannot win.
+it("filters context, output, and incompatible batch cache rates", () => {
+  expect(run({}, [first, { ...other, context: 900 }]).analyses[0]!.winner?.kind).toBe("keep");
+  expect(
+    run({ outputTokens: 20 }, [first, { ...other, maxOutput: 10 }]).analyses[0]!.winner?.kind,
+  ).toBe("keep");
+  const restricted = { ...other, cache: { ...other.cache!, minimum: 1, batchCompatible: false } };
+  const w = run({ delay: 100, batchHit: 100, onlineHit: 0 }, [first, restricted]).analyses[0]!
+    .winner!;
+  expect(w.total).toBe(40n * USD);
+  expect(w.target.groups[0]?.reads).toBe(0);
+});
+
+// Sweep real scenarios and verify both the bill identity and inclusion of the tagging job.
+it("sums before rounding and changes only tagging when delay tolerance changes", () => {
+  const r = optimize(sample);
+  const live = optimize(sample.map((s) => ({ ...s, delay: 0 })));
+  expect(live.analyses[0]?.winner?.total).toBe(r.analyses[0]?.winner?.total);
+  expect(live.summary!.optimized - r.summary!.optimized).toBe(25n * USD);
+  for (const model of models) {
+    const test = optimize([
+      ...sample,
+      {
+        ...defaults,
+        model: model.id,
+        provider: model.provider,
+        confirmed: true,
+        delay: 41,
+        prefix: 100,
+        onlineHit: 79,
+        discount: 7,
+      },
+    ]);
+    const s = test.summary!;
+    expect(s.contributions.reduce((sum, c) => sum + c.value, 0n)).toBe(test.current - s.optimized);
+    expect(s.committed + s.commitment).toBe(s.optimized);
+  }
+});
+
+// Exact thresholds stay in the ordinary report path.
+it("uses strict thresholds without rounding", () => {
+  expect([50n * USD - 1n, 50n * USD, 1000n * USD, 1000n * USD + 1n].map(nextAction)).toEqual([
+    "alerts",
+    "report",
+    "report",
+    "call",
+  ]);
+});
