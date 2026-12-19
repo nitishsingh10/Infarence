@@ -129,13 +129,18 @@ function analyze(row: Row, data: Catalog) {
     pilot,
     alternatives: ranked,
     checks,
-    reason: explain(winner, original.reason, row.allowSwitch),
+    reason: explain(winner, original.reason, row.allowSwitch, baseline.start.batches),
   };
 }
 export type Analysis = ReturnType<typeof analyze>;
 
 // Generate factual explanations without an AI call, including higher costs and no eligible plan.
-function explain(winner: Plan | null, mismatch: string | null, allow: boolean) {
+function explain(
+  winner: Plan | null,
+  mismatch: string | null,
+  allow: boolean,
+  currentBatches: number,
+) {
   if (!winner)
     return allow
       ? "No model meets both the quality and token limits."
@@ -148,9 +153,25 @@ function explain(winner: Plan | null, mismatch: string | null, allow: boolean) {
     return "Routing the confirmed easy requests lowers cost while retaining the original model for the rest.";
   if (winner.kind === "switch")
     return "This replacement has the lowest complete bill after processing and cache costs.";
-  return winner.contributions.Batching > 0n
-    ? "The best split moves eligible requests to batch while keeping this model."
-    : "The lowest cost comes from adjusting prefix reuse on the current model.";
+
+  // A lower bill can result from a move in either direction. Count requests, not dollars.
+  const delta = winner.target.batches - currentBatches;
+  if (delta === 0) return "The lowest cost comes from adjusting prefix reuse on the current model.";
+  const count =
+    Math.abs(delta).toLocaleString("en-US") + (Math.abs(delta) === 1 ? " request" : " requests");
+  if (delta > 0)
+    return "Move " + count + " from online to batch to lower the bill on the current model.";
+
+  // Mention reuse only if the winning online group actually receives cached reads.
+  const reuse = winner.target.groups.some((group) => !group.batch && group.reads > 0);
+  return (
+    "Move " +
+    count +
+    " from batch to online processing " +
+    (reuse
+      ? "because the online cache savings outweigh the batch discount."
+      : "to lower the bill on the current model.")
+  );
 }
 
 // Compare the exact amount before rounding. The actual lead flows belong to the sharing milestone.
@@ -169,7 +190,7 @@ export function optimize(rows: readonly Row[], data: Catalog = catalog) {
   const analyses = rows.map((row) => analyze(row, data));
   const current = analyses.reduce((sum, a) => sum + a.baseline.total, 0n);
   const meta = {
-    engineVersion: "2.0.0",
+    engineVersion: "2.0.1",
     pricingVersion: data.catalogVersion,
     qualityVersion: data.qualityVersion,
     currency: "USD",

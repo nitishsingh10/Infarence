@@ -87,3 +87,23 @@ test("survives disabled local storage", async ({ page }) => {
   await expect(page.locator(".savings")).toContainText("$522.42");
   await expect(page.getByRole("main").getByRole("alert")).toContainText("only last until reload");
 });
+
+// Reproduce the reviewer's warm-cache case using only visible controls.
+test("explains why 50,000 batched requests should move online", async ({ page }) => {
+  await page.getByRole("button", { name: "Remove Overnight ticket tagging" }).click();
+  await page.getByLabel("Input tokens").fill("1000");
+  await page.getByLabel("Output tokens").fill("0");
+  await page.getByLabel("Repeated input").fill("100");
+  await page.getByLabel("Can wait 24 hours").fill("50");
+  await page.getByText("Advanced assumptions").click();
+  await page.getByLabel("Already batched").fill("50");
+  await page.getByLabel("Already caching eligible prefixes").check();
+  await page.getByLabel("Online hit rate").fill("90");
+  await page.getByLabel("Batch hit rate").fill("50");
+
+  // Check both the figures and the direction a user would act on.
+  const recommendation = page.locator(".recommendation");
+  await expect(recommendation).toContainText("$49.50 → $34.00 / month · $15.50 saved");
+  await expect(recommendation).toContainText("0 batched · 90,000 cache hits");
+  await expect(recommendation).toContainText("50,000 requests from batch to online");
+});

@@ -152,3 +152,37 @@ it("deduplicates hosts in the comparison while pricing both endpoints", () => {
   expect(a.checks.filter((c) => c.model.family === "deepseek-flash")).toHaveLength(2);
   expect(a.alternatives.filter((p) => p.target.model.family === "deepseek-flash")).toHaveLength(1);
 });
+
+// A positive batching contribution can mean fewer batches when online reuse is stronger.
+it("explains the $49.50 to $34.00 reversal using the actual batch counts", () => {
+  const a = optimize([
+    {
+      ...sample[0]!,
+      inputTokens: 1000,
+      outputTokens: 0,
+      prefix: 100,
+      delay: 50,
+      currentBatch: 50,
+      currentCache: true,
+      onlineHit: 90,
+      batchHit: 50,
+    },
+  ]).analyses[0]!;
+  // 50M online tokens cost $17 and 50M batch tokens cost $32.50. All online costs $34.
+  expect(a.baseline.batches).toBe(50_000);
+  expect(a.baseline.total).toBe((4950n * USD) / 100n);
+  expect(a.winner?.target.batches).toBe(0);
+  expect(a.winner?.total).toBe(34n * USD);
+  expect(a.winner?.contributions.Batching).toBe((1550n * USD) / 100n);
+  expect(a.reason).toContain("50,000 requests from batch to online");
+  expect(a.reason).toContain("cache");
+});
+
+// More batches and a cache-only change must never produce the reversal message.
+it("distinguishes a batch increase from unchanged batch volume", () => {
+  const more = optimize([{ ...sample[0]!, prefix: 0, currentBatch: 20, delay: 50 }]).analyses[0]!;
+  expect(more.reason).toContain("30,000 requests from online to batch");
+  const same = optimize([sample[0]!]).analyses[0]!;
+  expect(same.reason).toContain("prefix reuse");
+  expect(same.reason).not.toContain("batch");
+});

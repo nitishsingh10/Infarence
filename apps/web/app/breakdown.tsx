@@ -87,7 +87,8 @@ function constraints(a: Analysis, bill: Analysis["baseline"]) {
   const notes = [];
   if (!row.delay) notes.push("All requests need an immediate response.");
   else if (!model.batch) notes.push("No verified discounted batch rate.");
-  else if (!batches)
+  // When the recommendation already explains a batch reversal, avoid a second generic message.
+  else if (!batches && !(a.winner?.kind === "keep" && a.baseline.batches > 0))
     notes.push("Batching did not reduce the final bill or no full request qualified.");
   if (!row.prefix) notes.push("No repeated input.");
   else if (!model.cache) notes.push("Cache terms could not be verified.");
