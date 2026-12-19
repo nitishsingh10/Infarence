@@ -1,0 +1,28 @@
+import { expect, it } from "vitest";
+import { flashAliases, models, resolveModel } from "./catalog.ts";
+import { evidence, tasks } from "./quality.ts";
+
+// Verify host identity and complete evidence for every selectable model.
+it("keeps versions, primary sources and explicit task assessments together", () => {
+  expect(new Set(models.map((m) => m.id)).size).toBe(models.length);
+  expect(new Set(models.map((m) => m.provider)).size).toBe(6);
+  for (const model of models) {
+    expect(model.sources[0]).toMatch(/^https:/);
+    for (const task of tasks) expect(evidence(model.id, task).source).toMatch(/^https:/);
+  }
+});
+
+// Prevent retired names and third-party hosts from inflating direct coverage.
+it("maps only verified DeepSeek aliases to one billable model", () => {
+  for (const alias of flashAliases)
+    expect(resolveModel("DeepSeek", alias)?.id).toBe("deepseek-flash");
+  expect(resolveModel("DeepSeek", "deepseek-reasoner")).toBeUndefined();
+  expect(models.filter((m) => m.provider === "DeepSeek")).toHaveLength(2);
+});
+
+// Check that quality depends on the work and excludes missing evidence.
+it("treats extraction and tool orchestration differently", () => {
+  expect(evidence("gpt-6-luna", "Classification / extraction").level).toBe(2);
+  expect(evidence("gpt-6-luna", "Agentic / multi-step").level).toBe(0);
+  expect(evidence("unknown", "Chat").level).toBe(0);
+});

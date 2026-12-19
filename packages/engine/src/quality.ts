@@ -1,0 +1,153 @@
+// The tuple order follows this list. Zero explicitly withholds an unsupported recommendation.
+export const tasks = [
+  "Chat",
+  "Classification / extraction",
+  "Summarisation",
+  "Code generation",
+  "RAG / Q&A",
+  "Agentic / multi-step",
+] as const;
+export type Task = (typeof tasks)[number];
+export const preferences = [
+  "Cheapest that works",
+  "Good enough is fine",
+  "Must stay frontier",
+] as const;
+export const tiers = ["Unverified", "Supported", "General", "Frontier"];
+export const qualityVersion = "2026-12-19.1";
+type Level = 0 | 1 | 2 | 3;
+type Levels = readonly [Level, Level, Level, Level, Level, Level];
+export type Assessment = Readonly<{ levels: Levels; source: string; judgment: string }>;
+
+// Rubric for translating provider evidence to a task floor. These are editorial assessments.
+const rubric: Record<Task, string> = {
+  Chat: "Use instruction following and general conversation as proxies for dialogue.",
+  "Classification / extraction":
+    "Look for structured answers, extraction and targeted instruction following.",
+  Summarisation: "Use writing and document understanding as proxies for faithful summaries.",
+  "Code generation": "Prefer direct coding evidence over general reasoning.",
+  "RAG / Q&A": "Consider factual knowledge and the ability to answer from supplied text.",
+  "Agentic / multi-step": "Look for tool use and evidence of completing multi-step tasks.",
+};
+const open = "https://developers.openai.com/api/docs/models/";
+const claude = "https://platform.claude.com/docs/en/models/overview";
+const google = "https://ai.google.dev/gemini-api/docs/models/";
+const mistral = "https://docs.mistral.ai/models/";
+const deep = "https://api-docs.deepseek.com/updates/";
+
+// Store evidence with each profile so a price change cannot change a quality judgment.
+function assess(levels: Levels, source: string, judgment: string): Assessment {
+  return { levels, source, judgment };
+}
+export const quality: Readonly<Record<string, Assessment>> = {
+  // Use flagship reasoning for the hardest tasks and reserve Luna for narrow transformations.
+  "gpt-6.3-astra": assess(
+    [3, 3, 3, 3, 3, 3],
+    open + "gpt-6.3-astra",
+    "Flagship research and coding model with iterative tool use. Strongest fit for demanding instruction and synthesis work.",
+  ),
+  "gpt-6.2-sol": assess(
+    [2, 2, 2, 2, 2, 2],
+    open + "gpt-6.2-sol",
+    "Balanced general model with subagents and tools. Treat as general until domain evaluations justify more.",
+  ),
+  "gpt-6-luna": assess(
+    [1, 2, 1, 1, 1, 0],
+    open + "gpt-6-luna",
+    "Optimized for focused high-volume requests. Stronger case for bounded extraction than long independent workflows.",
+  ),
+  "gpt-5.4-mini-2026-03-17": assess(
+    [2, 2, 2, 2, 2, 2],
+    open + "gpt-5.4-mini",
+    "High-volume general model with direct coding, computer use and subagent support. Test complex tasks separately.",
+  ),
+  // Anthropic explicitly distinguishes high-volume extraction from general and long-running work.
+  "claude-fable-5-2": assess(
+    [3, 3, 3, 3, 3, 3],
+    claude,
+    "Provider recommends Fable for its hardest reasoning and sustained tool use. Use as an upper tier for complex text tasks.",
+  ),
+  "claude-opus-5-5": assess(
+    [3, 3, 3, 3, 3, 3],
+    claude,
+    "Strong knowledge work and long-running coding agent positioning support a high floor for text and tool tasks.",
+  ),
+  "claude-sonnet-5-5": assess(
+    [2, 2, 2, 2, 2, 2],
+    claude,
+    "Balanced speed and intelligence with adaptive reasoning and tool access. General fit across text workloads.",
+  ),
+  "claude-haiku-5-5": assess(
+    [1, 2, 1, 1, 1, 1],
+    claude,
+    "Explicitly targeted at fast classification, extraction and routing. Keep open-ended and multi-step work at entry level.",
+  ),
+  // Distinguish autonomous reasoning from everyday coding in the Gemini family.
+  "gemini-4-carbon": assess(
+    [3, 3, 3, 3, 3, 3],
+    google + "gemini-4-carbon",
+    "Google highlights factual accuracy, autonomous agents and advanced reasoning. Strong fit for demanding document and coding work.",
+  ),
+  "gemini-4-neon": assess(
+    [2, 2, 2, 3, 3, 2],
+    google + "gemini-4-neon",
+    "Frontier software engineering and knowledge work support the highest coding and Q&A floors. Treat other uses as general.",
+  ),
+  "gemini-4-hydrogen": assess(
+    [2, 2, 2, 2, 2, 2],
+    google + "gemini-4-hydrogen",
+    "Everyday coding and agent workflows support a general rating. Benchmark harder tasks before rollout.",
+  ),
+  // Mistral documents structured output, chat, document Q&A and tools on these model cards.
+  "mistral-large-4-0": assess(
+    [2, 2, 2, 2, 2, 2],
+    mistral + "mistral-large-4-0",
+    "Multilingual hybrid reasoning and specialist domain performance support general use. Domain results may not transfer.",
+  ),
+  "mistral-small-4-0-26-03": assess(
+    [2, 2, 2, 2, 2, 1],
+    mistral + "mistral-small-4-0-26-03",
+    "Combines instruction, reasoning and Devstral capabilities. Less evidence for sustained autonomous work.",
+  ),
+  "ministral-3-3b-25-12": assess(
+    [1, 1, 1, 0, 1, 0],
+    mistral + "ministral-3-3b-25-12",
+    "Compact edge model with chat, structured answers and document Q&A. Withhold coding and autonomous recommendations.",
+  ),
+  // FP4 hosting changes price and may change behavior. Do not create an extra quality tier.
+  "deepseek-v4-pro": assess(
+    [2, 2, 2, 2, 2, 2],
+    deep,
+    "V4 Pro release emphasizes production agents and coding. General text ratings rely on its instruction and reasoning capabilities.",
+  ),
+  "deepseek-flash": assess(
+    [2, 2, 2, 2, 2, 2],
+    deep,
+    "The December Flash update reports gains on coding agents and hard tasks. Treat as general given harness and effort sensitivity.",
+  ),
+  "deepseek-ai/DeepSeek-V4.1-Flash-1214": assess(
+    [2, 2, 2, 2, 2, 2],
+    deep,
+    "Same Flash release on Together in FP4. Recheck extraction and agent performance on this hosted variant.",
+  ),
+  "moonshotai/Kimi-K3.1-Pro": assess(
+    [2, 2, 2, 2, 2, 2],
+    "https://huggingface.co/moonshotai/Kimi-K3.1-Pro",
+    "Long-horizon coding and research model. Use general ratings pending checks on the hosted quantization.",
+  ),
+  "Qwen/Qwen3.5-9B": assess(
+    [1, 1, 1, 1, 1, 1],
+    "https://huggingface.co/Qwen/Qwen3.5-9B",
+    "Compact instruction and reasoning model with tool support. Restrict to entry-level tasks pending local evaluation.",
+  ),
+};
+
+// A missing profile never passes a quality floor, even at the lowest preference.
+export function evidence(id: string, task: Task, profiles = quality) {
+  const profile = profiles[id];
+  return {
+    level: profile?.levels[tasks.indexOf(task)] ?? 0,
+    source: profile?.source,
+    judgment: [rubric[task], profile?.judgment ?? "No verified evidence."].join(" "),
+  };
+}
