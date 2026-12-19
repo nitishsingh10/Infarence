@@ -325,8 +325,7 @@ summary::marker {
   min-width: 0;
 }
 .estimate {
-  background:
-    radial-gradient(ellipse at 100% 0%, #453894, transparent 60%), #191932;
+  background: radial-gradient(ellipse at 100% 0%, #453894, transparent 60%), #191932;
   color: white;
 }
 .estimate h2,
@@ -555,5 +554,17 @@ dialog p {
   }
   .offer h3 {
     flex-wrap: wrap;
+  }
+}
+/* Long exact task names and preferences need a full row on narrow screens. */
+@media (max-width: 560px) {
+  .pair:has(select) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .volume > div {
+    align-self: start;
+  }
+  .plot {
+    grid-template-columns: auto minmax(0, 1fr) minmax(60px, 44%);
   }
 }

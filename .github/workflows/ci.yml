@@ -25,3 +25,6 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # Exercise the built UI with isolated, credential-free desktop and phone sessions.
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:browser -w @infarence/web

@@ -1,0 +1,89 @@
+import { expect, test } from "@playwright/test";
+
+// Start each scenario in a fresh browser context and fail on unexpected horizontal scrolling.
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".savings")).toContainText("$534.92");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+// Walk through the actual sample, including visible arithmetic and quality evidence.
+test("only tagging changes when the delay share changes", async ({ page }) => {
+  const support = page.locator("article").first();
+  const tagging = page.locator("article").last();
+  await expect(support).toContainText("$710.08");
+  await expect(tagging).toContainText("$25.00 / month");
+  await page.getByLabel("Can wait 24 hours").fill("0");
+  await expect(page.locator(".savings")).toContainText("$509.92");
+  await expect(support).toContainText("$710.08");
+  await expect(tagging).toContainText("$50.00 / month");
+  await page.getByRole("link", { name: "See workload breakdown" }).click();
+  await tagging.getByText("Inspect bill and assumptions").click();
+  await expect(tagging.locator(".stages")).toContainText("After batch $50.00");
+  await tagging.getByText("Compare models", { exact: false }).click();
+  await expect(tagging.getByText("Quality evidence")).toHaveCount(3);
+  await tagging.getByRole("button", { name: "Edit workload" }).click();
+  await expect(page.locator("#name")).toBeFocused();
+});
+
+// Editing, duplicating, reloading and clearing must never revive a removed user row.
+test("preserves incomplete rows across reload, handles invalid values and resets", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Duplicate Overnight ticket tagging" }).click();
+  await page.getByLabel("Workload name").fill("Custom task");
+  await page.getByLabel("Monthly requests").fill("");
+  await expect(page.locator(".savings")).toHaveCount(0);
+  await page.reload();
+  await page.locator(".row-title").filter({ hasText: "Custom task" }).click();
+  await expect(page.getByLabel("Monthly requests")).toHaveValue("");
+  await page.getByLabel("Monthly requests").fill("0");
+  await page.getByLabel("Repeated input").fill("101");
+  await expect(page.getByText("Maximum 100.")).toBeVisible();
+  await page.getByRole("button", { name: "Remove Custom task" }).click();
+  await expect(page.locator(".savings")).toContainText("$534.92");
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect(page.getByText("Add your first workload", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Add workload" }).click();
+  await expect(page.getByLabel("Monthly requests")).toHaveValue("");
+  await page.getByRole("button", { name: "Load sample" }).click();
+  await expect(page.locator(".metrics")).toContainText("$735.08");
+});
+
+// Confirm the illustrative pilot explicitly and verify keyboard operation and alias visibility.
+test("separates the pilot and resolves legacy versions", async ({ page }) => {
+  await page.getByRole("button", { name: "How it works" }).press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator(".row-title").first().click();
+  await page.getByText("Advanced assumptions").click();
+  await page.getByLabel("Include this easy share", { exact: false }).check();
+  await expect(page.locator("article").first().locator(".recommendation")).toContainText(
+    "Route 30,000",
+  );
+  await page.getByLabel("Provider", { exact: true }).selectOption("DeepSeek");
+  await page.getByLabel("Model", { exact: true }).selectOption("deepseek-v4-flash");
+  await expect(
+    page.getByText("deepseek-v4-flash → deepseek-flash", { exact: false }),
+  ).toBeVisible();
+  await page.getByLabel("Quality floor").selectOption("Must stay frontier");
+  await expect(page.getByText("No complete plan", { exact: false })).toBeVisible();
+  await expect(page.locator(".savings")).toHaveCount(0);
+});
+
+// A storage exception should leave the entire estimator usable in memory.
+test("survives disabled local storage", async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new Error("disabled");
+      },
+    }),
+  );
+  await page.reload();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("could not be read");
+  await page.getByLabel("Can wait 24 hours").fill("50");
+  await expect(page.locator(".savings")).toContainText("$522.42");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("only last until reload");
+});
