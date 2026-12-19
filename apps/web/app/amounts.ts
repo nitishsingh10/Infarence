@@ -21,6 +21,7 @@ export function precision(report: Report) {
     [s.optimized, [s.committed, s.commitment]],
     ...rows.map((a): [bigint, bigint[]] => [a.baseline.total, [a.winner!.total, a.winner!.saving]]),
   ];
+  // Stop at the first precision where both line items and the total agree.
   for (let digits = 2; digits < 17; digits++) {
     const r = (v: bigint) => rounded(v, digits);
     if (

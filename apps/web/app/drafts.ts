@@ -45,6 +45,7 @@ export function validate(rows: Draft[]) {
       ),
     ),
   );
+  // Index messages by row and field so collapsed editors can still signal issues.
   const errors = rows.map(() => ({}) as Partial<Record<keyof Row, string>>);
   for (const issue of parsed.error?.issues ?? []) {
     const [index, field] = issue.path;

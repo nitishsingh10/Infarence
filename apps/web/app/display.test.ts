@@ -1,24 +1,45 @@
 import { expect, it } from "vitest";
-import { estimateMonthlyCost, price } from "@infarence/engine";
-import { displayBill, readCount } from "./display";
+import { defaults, optimize, sample, USD } from "@infarence/engine";
+import { money, precision } from "./amounts";
+import { readCount } from "./display";
 
-function bill(monthlyRequests: number, inputTokens: number, outputTokens: number) {
-  return displayBill(estimateMonthlyCost({
-    provider: price.provider, model: price.model, monthlyRequests, inputTokens, outputTokens,
-  }, price));
-}
-
-it("keeps displayed costs consistent when rounding both items up would overstate the bill", () => {
-  expect(bill(1000, 7, 2)).toEqual({
-    input: "$0.005", output: "$0.009", monthly: "$0.014", annual: "$0.171",
-  });
+// Two $0.006 rows each display as one cent in isolation, but together are worth $0.012.
+it("finds a common precision for sub-cent workloads instead of adding rounded prices", () => {
+  const row = {
+    ...defaults,
+    monthlyRequests: 1000,
+    inputTokens: 8,
+    outputTokens: 0,
+    allowSwitch: false,
+  };
+  const report = optimize([row, row]);
+  const digits = precision(report);
+  expect(money(report.current, digits)).toBe("$0.012");
+  expect(money(report.analyses[0]!.baseline.total, digits)).toBe("$0.006");
 });
 
-it("keeps tiny charges visible and annualizes the exact total", () => {
-  expect(bill(1, 1, 0).monthly).toBe("$0.000001");
-  expect(bill(1000, 8, 0).annual).toBe("$0.07");
+// Preserve sign, grouped dollars, zero and tiny charges in the new report currency scale.
+it("formats small charges and negative changes without floating-point conversion", () => {
+  expect(money(-1001n * USD)).toBe("−$1,001.00");
+  expect(money(1n)).toBe("$0.00000000000000001");
+  expect(money(0n)).toBe("$0.00");
 });
 
+// Check the exact annual amount and the visible reconciliation of the sample commitment.
+it("reconciles visible technical and optional amounts separately", () => {
+  const report = optimize(sample);
+  const s = report.summary!;
+  const cash = (v: bigint) => money(v, precision(report));
+  expect([s.optimized, s.saving, s.annual, s.commitment, s.committed].map(cash)).toEqual([
+    "$735.08",
+    "$534.92",
+    "$6,419.04",
+    "$147.02",
+    "$588.06",
+  ]);
+});
+
+// Grouping is optional, but if used it must separate complete thousands.
 it("distinguishes blank, invalid and grouped counts from zero", () => {
   expect(readCount(" ")).toBeUndefined();
   expect(readCount("0")).toBe(0);

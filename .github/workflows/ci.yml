@@ -1,5 +1,6 @@
 name: CI
 
+# Check main and incoming pull requests with read-only repository access.
 on:
   push:
     branches: [main]
@@ -15,6 +16,7 @@ jobs:
     env:
       NEXT_TELEMETRY_DISABLED: 1
     steps:
+      # Recreate the locked workspace before lint, type, test and production build checks.
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:

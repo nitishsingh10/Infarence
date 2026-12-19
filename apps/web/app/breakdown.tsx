@@ -61,6 +61,7 @@ function Destination({ bill }: { bill: Analysis["baseline"] }) {
         </p>
       )}
       <p>{model.note}</p>
+      {/* Separate published cache rules from unsupported or unverified savings. */}
       {model.cache && (
         <p>
           Cache minimum {formatCount(model.cache.minimum)} tokens · {model.cache.step}-token
@@ -184,7 +185,11 @@ function Audit({ a, digits }: { a: Analysis; digits: number }) {
           {cash(a.baseline.discountAmount)}.
         </p>
       )}
+      {/* Show the baseline even if there is no qualifying destination. */}
       <h4>Current charges</h4>
+      {!a.row.currentBatch && !a.row.currentCache && !a.row.discount && (
+        <p>Standard online text pricing with no existing discounts.</p>
+      )}
       <Destination bill={a.baseline} />
       {w && (
         <>
@@ -251,6 +256,7 @@ export default function Breakdown({
                 </p>
               ))}
             </div>
+            {/* A pilot never contributes to the headline without explicit confirmation. */}
             {a.pilot && (
               <p>
                 Illustrative {a.row.easy}% routing pilot · {change(a.pilot)} for{" "}

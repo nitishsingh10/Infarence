@@ -23,6 +23,7 @@ function plan(kind: Allocation, base: bigint, proof: Proof, parts: Destination[]
     Batching: allocated - batched,
     Caching: batched - total,
   };
+  // Count changes only as a tie-breaker. Cost always takes priority.
   const changes = parts.reduce(
     (n, p) =>
       n + Number(p.start.batches !== p.best.batches) + Number(p.best.beforeCache !== p.best.total),
@@ -87,6 +88,7 @@ function analyze(row: Row, data: Catalog) {
     const full = plan(same ? "keep" : "switch", base, proof, [
       same ? baseline : destination(row, model, row.monthlyRequests, false),
     ]);
+    // Retain all eligible prices for comparison, even when migration is disabled.
     alternatives.push(full);
     if (same || row.allowSwitch) plans.push(full);
 
@@ -115,6 +117,7 @@ function analyze(row: Row, data: Catalog) {
     families.add(family);
     return true;
   });
+  // Never let an unconfirmed scenario replace a real plan.
   const winner = plans.sort(compare)[0] ?? null;
   const pilot = pilots.sort(compare)[0] ?? null;
   return {

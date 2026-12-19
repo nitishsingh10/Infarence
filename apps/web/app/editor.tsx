@@ -25,6 +25,7 @@ const providers = Array.from(new Set(models.map((m) => m.provider)));
 // Keep one compact editing surface visible. All other rows retain their state and validation flags.
 export default function Editor({ rows, errors, active, select, save }: Props) {
   const example = JSON.stringify(rows) === JSON.stringify(sample.map(draft));
+  // Patch only the active row and keep all other user edits intact.
   function replace(index: number, row: Draft) {
     save(rows.map((old, i) => (i === index ? row : old)));
   }
@@ -122,6 +123,7 @@ export default function Editor({ rows, errors, active, select, save }: Props) {
                 title="Remove"
                 aria-label={"Remove " + name}
                 onClick={() => {
+                  // Preserve the selected row when deleting an earlier sibling.
                   save(rows.filter((_, i) => i !== index));
                   select(
                     active === index
@@ -168,6 +170,7 @@ function Fields({
     "batchHit",
     "offPeak",
   ] as const;
+  // Provider changes must never retain a model from another host.
   function set(key: keyof Row, value: string | boolean) {
     const next = { ...row, [key]: value };
     if (key === "provider") next.model = models.find((m) => m.provider === value)!.id;
@@ -190,11 +193,8 @@ function Fields({
           <select {...attrs} value={value} onChange={(e) => set(key, e.target.value)}>
             {options.map((option) => (
               <option key={option} value={option}>
-                {key === "model"
-                  ? resolveModel(row.provider, option)?.name &&
-                    (!flashAliases.includes(option)
-                      ? resolveModel(row.provider, option)?.name
-                      : option)
+                {key === "model" && !flashAliases.includes(option)
+                  ? (resolveModel(row.provider, option)?.name ?? option)
                   : option}
               </option>
             ))}
@@ -208,6 +208,7 @@ function Fields({
               value={value}
               onChange={(e) => set(key, e.target.value)}
               onFocus={(e) => {
+                // Select the raw digits after React removes the grouping separators.
                 const field = e.currentTarget;
                 if (key === "name") return;
                 const count = readCount(value);
@@ -217,6 +218,7 @@ function Fields({
                 });
               }}
               onBlur={() => {
+                // Regroup only valid counts, leaving malformed entries available for correction.
                 const count = readCount(value);
                 if (key !== "name" && count !== undefined && Number.isSafeInteger(count))
                   set(key, formatCount(count));
@@ -265,6 +267,8 @@ function Fields({
       <p className="caption">
         {flashAliases.includes(row.model) && row.model + " → "}
         {selected?.id}
+        {selected?.provider === "Together AI" &&
+          " · Estimates limited to 8,192 output tokens because the host does not list a separate output cap."}
         {row.provider === "DeepSeek" &&
           " · Two direct models. Old Flash names map to Flash 1214. Chat and Reasoner are retired."}
       </p>

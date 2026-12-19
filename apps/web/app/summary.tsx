@@ -8,6 +8,7 @@ export function Summary({ report }: { report: Report }) {
   const s = report.summary;
   const digits = precision(report);
   const cash = (value: bigint) => money(value, digits);
+  // Display only the known baseline when any row is missing a qualifying plan.
   if (!s)
     return (
       <aside className="panel editor" role="status">
@@ -20,6 +21,7 @@ export function Summary({ report }: { report: Report }) {
         </a>
       </aside>
     );
+  // Use the same sign for the annual and monthly explanation.
   const increase = s.saving < 0n;
   const chart = s.contributions.map((c) => ({
     name: c.lever,
@@ -61,7 +63,7 @@ export function Summary({ report }: { report: Report }) {
           Technical savings
         </h2>
         <div className="plot">
-          <div>
+          <div aria-hidden="true">
             {chart.map((item) => (
               <span key={item.name}>{item.name}</span>
             ))}
@@ -74,7 +76,11 @@ export function Summary({ report }: { report: Report }) {
                 margin={{ left: 1, right: 1, top: 0, bottom: 0 }}
                 accessibilityLayer={false}
               >
-                <XAxis type="number" hide domain={["auto", "auto"]} includeHidden />
+                <XAxis
+                  type="number"
+                  hide
+                  domain={[(min: number) => Math.min(0, min), (max: number) => Math.max(0, max)]}
+                />
                 <YAxis type="category" dataKey="name" hide />
                 <ReferenceLine x={0} stroke="#d1cbe9" />
                 <Bar
