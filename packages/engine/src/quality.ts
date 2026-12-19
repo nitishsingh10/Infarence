@@ -14,7 +14,7 @@ export const preferences = [
   "Must stay frontier",
 ] as const;
 export const tiers = ["Unverified", "Supported", "General", "Frontier"];
-export const qualityVersion = "2026-12-19.1";
+export const qualityVersion = "2026-12-19.2";
 type Level = 0 | 1 | 2 | 3;
 type Levels = readonly [Level, Level, Level, Level, Level, Level];
 export type Assessment = Readonly<{ levels: Levels; source: string; judgment: string }>;
@@ -97,6 +97,12 @@ export const quality: Readonly<Record<string, Assessment>> = {
     [2, 2, 2, 2, 2, 2],
     google + "gemini-4-hydrogen",
     "Everyday coding and agent workflows support a general rating. Benchmark harder tasks before rollout.",
+  ),
+  // Google specifically identifies simple extraction and high-volume agent workflows.
+  "gemini-3.1-flash-lite": assess(
+    [1, 2, 1, 0, 1, 1],
+    google + "gemini-3.1-flash-lite",
+    "Designed for simple extraction and high-frequency lightweight tasks. Use a low floor for open-ended steps and withhold coding advice.",
   ),
   // Mistral documents structured output, chat, document Q&A and tools on these model cards.
   "mistral-large-4-0": assess(

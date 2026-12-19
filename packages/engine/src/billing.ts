@@ -36,7 +36,8 @@ function charge(row: Row, model: Model, requests: number, batch: boolean, useCac
   const outputRate = rates.output * outputFactor;
   const readRate = (rule?.read ?? 0) * cacheFactor * inputFactor;
   const writeRate = (rule?.write ?? 0) * cacheFactor * inputFactor;
-  const storage = cost(prefix, rule?.storagePerMillionHour ?? 0) * 720n;
+  // A priced storage scenario covers one shared prefix for 30 days and no idle groups.
+  const storage = requests ? cost(prefix, rule?.storagePerMillionHour ?? 0) * 720n : 0n;
   const list =
     cost(ordinary, inputRate) +
     cost(reads, readRate) +

@@ -127,3 +127,28 @@ it("uses strict thresholds without rounding", () => {
     "call",
   ]);
 });
+
+// Existing discounts stay on retained requests. Only the published-rate segment is eligible.
+it("applies commitment to only the new destination of a mixed-rate route", () => {
+  const r = run({ discount: 20, allowSwitch: false, confirmed: true });
+  expect(r.summary).toMatchObject({
+    optimized: 71n * USD,
+    commitment: 3n * USD,
+    committed: 68n * USD,
+  });
+});
+
+// A batch can make a more expensive allocation worthwhile. Show the loss rather than hiding it.
+it("shows negative switching value when losing a negotiated rate", () => {
+  const w = run({ discount: 45 }).analyses[0]!.winner!;
+  expect(w.contributions.Switching).toBe(-5n * USD);
+  expect(w.contributions.Batching).toBe(10n * USD);
+  expect(w.saving).toBe(5n * USD);
+});
+
+// Do not rank two hosts of the same underlying release as distinct models.
+it("deduplicates hosts in the comparison while pricing both endpoints", () => {
+  const a = optimize([defaults]).analyses[0]!;
+  expect(a.checks.filter((c) => c.model.family === "deepseek-flash")).toHaveLength(2);
+  expect(a.alternatives.filter((p) => p.target.model.family === "deepseek-flash")).toHaveLength(1);
+});

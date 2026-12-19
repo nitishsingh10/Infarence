@@ -1,7 +1,7 @@
 import { price } from "./pricing.ts";
 
 // Every monetary rate is USD per million text tokens. Null means no verified saving.
-export const catalogVersion = "2026-12-19.2";
+export const catalogVersion = "2026-12-19.3";
 export const checkedOn = "2026-12-19";
 export type Rates = Readonly<{ input: number; output: number }>;
 export type Cache = Readonly<{
@@ -28,6 +28,13 @@ export type Model = Readonly<{
   online: Rates;
   batch: Rates | null;
   cache: Cache | null;
+  // Known read rates are retained as evidence even when eligibility cannot be priced.
+  unverifiedCache?: {
+    read: number;
+    batchRead?: number;
+    storagePerMillionHour?: number;
+    batchStoragePerMillionHour?: number;
+  };
   note: string;
   sources: readonly string[];
   long?: { above: number; inputFactor: number; outputFactor: number };
@@ -124,7 +131,7 @@ function gemini(name: string, input: number, small = false): Model {
     maxInput: 1048576,
     maxOutput: 65536,
     ...half(input, input * 5),
-    cache: prefix(4096, input / 20, input, "Implicit, provider-managed"),
+    cache: prefix(4096, input / 20, input, "Implicit, up to 24 h in RAM, best effort"),
     note: "Default output limit. Implicit caching only. Recheck before the January 12, 2027 pricing change.",
     sources: [google + "pricing", google + "models/" + id, google + "caching"],
   };
@@ -213,6 +220,7 @@ function hosted(
     online: { input, output },
     batch: null,
     cache: null,
+    unverifiedCache: read === null ? undefined : { read },
     note:
       "8,192 output guard (host cap unspecified). Batch runs at standard rates. " +
       (read === null
@@ -242,6 +250,7 @@ export const models: readonly Model[] = [
     maxOutput: price.maxOutputTokens,
     ...half(price.inputMilliUsd / 1000, price.outputMilliUsd / 1000),
     cache: null,
+    unverifiedCache: { read: 0.075 },
     note: "Cached reads $0.075/M. Minimum depends on settings, so cache savings are excluded.",
     sources: [price.source, open + "guides/batch", open + "guides/prompt-caching"],
   },
@@ -252,6 +261,27 @@ export const models: readonly Model[] = [
   gemini("Carbon", 4),
   gemini("Neon", 3),
   gemini("Hydrogen", 1.5, true),
+  // Flash-Lite publishes separate input/output caps. Only use verified online and batch rates.
+  {
+    provider: "Google",
+    id: "gemini-3.1-flash-lite",
+    family: "gemini-3.1-flash-lite",
+    name: "Gemini 3.1 Flash-Lite",
+    small: true,
+    context: 1048576 + 65536,
+    maxInput: 1048576,
+    maxOutput: 65536,
+    ...half(0.25, 1.5),
+    cache: null,
+    unverifiedCache: {
+      read: 0.025,
+      batchRead: 0.0125,
+      storagePerMillionHour: 1,
+      batchStoragePerMillionHour: 0.5,
+    },
+    note: "Explicit storage $1/M tokens per hour ($0.50 in batch). Cache eligibility unverified, so excluded.",
+    sources: [google + "models/gemini-3.1-flash-lite", google + "caching?generate-content=true"],
+  },
   mistralModel("mistral-large-4-0", "Mistral Large 4", 0.7, 2.1),
   mistralModel("mistral-small-4-0-26-03", "Mistral Small 4", 0.15, 0.6),
   mistralModel("ministral-3-3b-25-12", "Ministral 3 · 3B", 0.1, 0.1, true),

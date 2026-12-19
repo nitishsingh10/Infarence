@@ -67,3 +67,39 @@ it("uses whole-request long pricing and separate peak assumptions", () => {
       .start.total,
   ).toBe((225n * USD) / 1000n);
 });
+
+// Controlled storage rates make a low-volume cache more expensive than plain processing.
+it("skips expensive storage, including when there is only one request", () => {
+  const storageModel = { ...model, cache: { ...model.cache!, storagePerMillionHour: 10 } };
+  expect(destination({ ...row, onlineHit: 100 }, storageModel, 1000, true).best.total).toBe(
+    2n * USD,
+  );
+  expect(
+    destination({ ...row, onlineHit: 100 }, storageModel, 1, true).best.groups[0]?.prefix,
+  ).toBe(0);
+});
+
+// Mistral bills complete 64-token blocks and never rebates the generated answer.
+it("charges the unique suffix and output once on cache hits", () => {
+  const large = resolveModel("Mistral", "mistral-large-4-0")!;
+  const group = destination(
+    { ...row, inputTokens: 150, outputTokens: 50, onlineHit: 100 },
+    large,
+    10,
+    false,
+  ).best.groups[0]!;
+  expect(group).toMatchObject({
+    ordinary: 220,
+    reads: 1152,
+    writes: 128,
+    output: 500,
+    outputRate: 2.1,
+  });
+});
+
+// A known baseline cache already owns its savings. Reapplying the same settings is a no-op.
+it("keeps an existing warm cache in the baseline", () => {
+  const bill = price({ currentCache: true, onlineHit: 90 });
+  expect(bill.start.total).toBe((USD * 34n) / 100n);
+  expect(bill.best.total).toBe(bill.start.total);
+});
