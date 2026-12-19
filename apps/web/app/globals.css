@@ -1,5 +1,6 @@
 @import "tailwindcss";
 
+/* Shared typography and neutral colors keep the money columns legible. */
 :root {
   font-family: "Inter Variable", system-ui, sans-serif;
   color: #19192d;
@@ -13,9 +14,10 @@ body {
   min-height: 100vh;
 }
 .wrap {
-  width: min(1080px, 90%);
+  width: min(1130px, 90%);
   margin-inline: auto;
 }
+/* Shared navigation, brand and estimator introduction. */
 header {
   background: #fff;
   border-bottom: 1px solid var(--border);
@@ -56,7 +58,7 @@ a:hover {
   outline-offset: 4px;
 }
 .intro {
-  padding: 49px 0 38px;
+  padding: 36px 0 31px;
   background: url(/layers.svg) no-repeat 103% center / auto 100%;
 }
 h1 {
@@ -71,8 +73,9 @@ h1 {
   margin-top: 11px;
   letter-spacing: -0.014em;
 }
+/* Use the same panel shape and numeric alignment throughout the report. */
 .panel {
-  padding: 30px 32px;
+  padding: 24px 26px;
   border-radius: 22px;
   box-shadow:
     0 5px 12px #29234405,
@@ -95,191 +98,12 @@ h2 svg,
 .model svg {
   color: var(--purple);
 }
-.reset {
-  font-size: 13px;
-  color: var(--purple);
-}
-.reset:hover {
-  text-decoration: underline;
-}
-label,
-legend,
-.label {
-  display: block;
-  font-size: 14px;
-  font-weight: 585;
-  margin-bottom: 8px;
-}
-.model,
-.control {
-  border-radius: 10px;
-  height: 48px;
-  padding-inline: 14px;
-}
-.model {
-  background: #f6f6fc;
-  font-size: 15px;
-  font-weight: 525;
-  border: 1px solid #eaeaf2;
-}
-.control {
-  border: 1px solid #cfd2e0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  box-shadow: 0 2px 3px #24243505;
-}
-.control:focus-within {
-  border-color: var(--purple);
-  box-shadow: 0 0 0 3px #6241e51c;
-}
-input {
-  width: 100%;
-  min-width: 0;
-  height: 100%;
-  font-weight: 545;
-  font-size: 17px;
-}
-input:focus {
-  outline: 0;
-}
-.control span,
-fieldset label {
-  font-size: 13px;
-  font-weight: 450;
-  color: var(--muted);
-}
-.control:has([aria-invalid="true"]) {
-  border-color: #b2253b;
-}
-.error {
-  color: #a71c35;
-  margin-top: 6px;
-  font-size: 13px;
-}
-.presets {
-  margin-top: 10px;
-}
-.presets button {
-  font-size: 13px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  min-height: 32px;
-  width: 64px;
-  justify-content: center;
-}
-.presets button:is([aria-pressed="true"], :hover) {
-  background: #f1edff;
-  color: #5937d7;
-  border-color: #a798f5;
-}
-.hint {
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--muted);
-  margin-top: 14px;
-}
-.estimate {
-  background: radial-gradient(ellipse at 102% -3%, #453894, transparent 52%), #191932;
-  color: #fff;
-  display: flex;
-  flex-direction: column;
-  align-self: stretch;
-  box-shadow: 0 8px 24px #271d5612;
-  --muted: #bcbdd5;
-}
-.estimate h2 {
-  font-size: 18px;
-  font-weight: 520;
-  letter-spacing: -0.02em;
-}
-.tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 550;
-  border-radius: 24px;
-  padding: 5px 10px;
-  background: #ffffff16;
-  color: #eeeaff;
-}
-.total {
-  margin-top: 14px;
-  font-size: 15px;
-  color: #c9c9e4;
-  min-height: 74px;
-}
-.total strong {
-  color: #fff;
-  font-size: clamp(44px, 5.2vw, 64px);
-  font-weight: 595;
-  letter-spacing: -0.055em;
-  line-height: 1.15;
-  margin-right: 6px;
-}
-.total .long {
-  font-size: clamp(24px, 3vw, 36px);
-}
-.total p {
-  margin-top: 16px;
-}
-.bar {
-  height: 11px;
-  border-radius: 8px;
-  margin: 25px 0 5px;
-  background: #40405a;
-}
-.input-color {
-  background: #aa94ff;
-}
-.output-color {
-  background: #5bdec8;
-}
-.line {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  margin-top: 24px;
-  font-size: 15px;
-  font-weight: 510;
-}
-.line span {
-  color: #191932;
-  border-radius: 6px;
-  padding: 3px;
-}
-.line strong,
-.annual strong {
-  font-size: 18px;
-  font-weight: 580;
-  letter-spacing: -0.025em;
-}
-.line p {
-  grid-column: 1 / -1;
-  font-size: 13px;
-  color: #c6c6df;
-  margin: 4px 0 0 30px;
-  font-weight: 420;
-}
-.annual {
-  border-top: 1px solid #ffffff26;
-  padding-top: 23px;
-  margin-top: 29px;
-  font-size: 16px;
-}
-.annual strong {
-  font-size: 22px;
-}
-.estimate .hint {
-  margin-top: auto;
-  padding-top: 23px;
-}
 footer {
   color: var(--muted);
   font-size: 13px;
   padding: 24px 3px 32px;
 }
+/* Place native help above the estimator with a dimmed backdrop. */
 dialog {
   margin: auto;
   padding: 28px;
@@ -302,6 +126,7 @@ dialog p {
 dialog code {
   overflow-wrap: anywhere;
 }
+/* Stack the editor above the estimate on tablets. */
 @media (max-width: 1023px) {
   .wrap {
     max-width: 680px;
@@ -314,9 +139,352 @@ dialog code {
     max-width: 62%;
   }
 }
+/* Compact controls keep every workload accessible without duplicating the whole editor. */
+.panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.editor button,
+.editor a,
+dialog a {
+  color: #593bd6;
+  font-size: 13px;
+  font-weight: 560;
+}
+.editor a:hover,
+dialog a:hover {
+  text-decoration: underline;
+}
+.count,
+.chip,
+.offer span,
+.tag {
+  background: #f0edff;
+  color: #573dce;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  border-radius: 14px;
+  letter-spacing: 0;
+  font-size: 12px;
+  font-weight: 590;
+}
+.work {
+  border-top: 1px solid var(--border);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.work button.row-title {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 630;
+  gap: 10px;
+  line-height: 1.4;
+}
+.row-title svg {
+  flex-shrink: 0;
+  color: var(--purple);
+}
+.row-title small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 460;
+  margin-top: 3px;
+}
+.work button.icon {
+  width: 36px;
+  justify-content: center;
+  color: var(--muted);
+  border-radius: 8px;
+}
+.work button.icon:hover,
+.add:hover {
+  background: #f1efff;
+  color: var(--purple);
+}
+.add {
+  width: 100%;
+  justify-content: center;
+  border: 1px dashed #b2a1ef;
+  border-radius: 10px;
+  margin-top: 18px;
+  min-height: 42px;
+}
+.fields {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+.pair,
+.volume,
+.metrics,
+.stages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.volume {
+  grid-template-columns: 1.1fr 1fr 1fr;
+}
+label {
+  font-weight: 565;
+  font-size: 13px;
+  display: block;
+  margin-bottom: 6px;
+}
+.control,
+select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 11px;
+  min-height: 42px;
+  border-radius: 9px;
+  border: 1px solid #cfd2e0;
+  width: 100%;
+  font-size: 15px;
+  min-width: 0;
+  background: white;
+}
+.control input {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  font-weight: 480;
+}
+.control input:focus {
+  outline: none;
+}
+.control:focus-within,
+select:focus-visible {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px #6241e51c;
+  outline: none;
+}
+.control span,
+.hint,
+.caption {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.caption {
+  font-size: 12px;
+  margin-top: -8px;
+}
+.control:has([aria-invalid="true"]),
+select[aria-invalid="true"] {
+  border-color: #b2253b;
+}
+.error,
+.row-title .error,
+#breakdown .error {
+  color: #a71c35;
+  font-size: 13px;
+  margin-top: 5px;
+}
+.toggle {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin: 0;
+  cursor: pointer;
+  min-height: 28px;
+}
+.toggle input {
+  accent-color: var(--purple);
+  width: 17px;
+  height: 17px;
+}
+details {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+summary {
+  cursor: pointer;
+  font-weight: 580;
+  font-size: 14px;
+  line-height: 1.8;
+}
+summary::marker {
+  color: var(--purple);
+}
+/* The technical headline and four signed amounts remain separate from the fictional offer. */
+#estimate {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.estimate {
+  background:
+    radial-gradient(ellipse at 100% 0%, #453894, transparent 60%), #191932;
+  color: white;
+}
+.estimate h2,
+.breakdown-chart h2 {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+.estimate h2 svg {
+  color: #a99bff;
+}
+.tag {
+  color: #eeeaff;
+  background: #ffffff1c;
+}
+.metrics {
+  color: #d4d2ed;
+  font-size: 14px;
+  margin: 20px 0 16px;
+}
+.metrics strong,
+.savings strong {
+  display: block;
+  font-size: clamp(22px, 2.2vw, 30px);
+  letter-spacing: -0.04em;
+  font-weight: 590;
+  color: white;
+}
+.savings {
+  padding-top: 16px;
+  border-top: 1px solid #ffffff29;
+  color: #dbdaf1;
+  font-size: 14px;
+}
+.savings strong {
+  font-size: clamp(33px, 4vw, 49px);
+  color: #76efd6;
+  line-height: 1.25;
+  margin: 2px 0;
+}
+.savings strong.loss {
+  color: #ffbab7;
+}
+.plot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 13px;
+  margin: 14px 0;
+}
+.plot span:not(.sr-only),
+.plot strong {
+  display: block;
+  line-height: 36px;
+  font-size: 14px;
+}
+.plot strong {
+  font-weight: 600;
+}
+.primary {
+  width: 100%;
+  justify-content: center;
+  min-height: 44px;
+  background: var(--purple);
+  color: #fff !important;
+  border-radius: 10px;
+}
+.primary:hover {
+  background: #4c31c6;
+  text-decoration: none !important;
+}
+.offer {
+  background: #eeecff;
+  border: 1px solid #ded9fa;
+  padding: 18px 22px;
+  border-radius: 18px;
+}
+.offer h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 630;
+}
+.offer span {
+  background: white;
+}
+.offer p,
+#breakdown p,
+dialog p {
+  color: #535871;
+  font-size: 14px;
+  line-height: 1.55;
+  margin-top: 7px;
+}
+/* Expose the recommendation first and keep model evidence and line items expandable. */
+#breakdown {
+  margin-top: 36px;
+  scroll-margin-top: 20px;
+}
+#breakdown h2 {
+  font-size: 26px;
+}
+#breakdown h3 {
+  font-weight: 650;
+  font-size: 19px;
+}
+#breakdown article,
+#breakdown details,
+#breakdown h4 {
+  margin-top: 16px;
+}
+#breakdown h4 {
+  font-weight: 600;
+}
+.recommendation {
+  background: #f6f6fc;
+  padding: 1px 16px 16px;
+  border-radius: 12px;
+  margin-top: 15px;
+}
+.recommendation strong {
+  color: #5034c1;
+  font-size: 18px;
+}
+.option,
+.destination,
+.stages {
+  margin-top: 12px;
+  font-size: 14px;
+  border-radius: 12px;
+  background: #f6f6fc;
+  padding: 15px;
+}
+.option a,
+.destination a {
+  margin-top: 5px;
+}
+.stages {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.stages b,
+.math span,
+.destination code {
+  display: block;
+}
+.destination code {
+  font-size: 12px;
+}
+.destination .math {
+  margin-block: 13px;
+}
+dialog p {
+  overflow-wrap: anywhere;
+}
+/* Keep tap targets and number fields usable on phones and compact screens. */
 @media (max-width: 680px) {
   header .wrap {
-    height: 64px;
+    height: 62px;
   }
   .brand {
     font-size: 21px;
@@ -324,72 +492,68 @@ dialog code {
   .brand img {
     width: 28px;
   }
-  nav a {
-    display: none;
-  }
   .intro {
     background: none;
-    padding: 30px 0 25px;
+    padding: 25px 0;
   }
   .intro p {
     max-width: none;
     font-size: 15px;
   }
+  h1 {
+    font-size: clamp(29px, 7vw, 36px);
+  }
   .cards {
     gap: 16px;
   }
   .panel {
-    padding: 21px 19px;
-    border-radius: 17px;
+    padding: 18px 16px;
+    border-radius: 16px;
   }
-  .estimate h2 {
+  .volume,
+  .pair,
+  .stages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .volume > div:first-child {
+    grid-column: 1/-1;
+  }
+  .control,
+  select {
     font-size: 16px;
+    padding-inline: 7px;
   }
-  .line {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
+  .work button.icon {
+    width: 34px;
   }
-  .line p {
-    width: 100%;
+  .metrics,
+  .plot {
+    gap: 8px;
   }
-  .total {
-    min-height: 51px;
+  .metrics strong {
+    font-size: 20px;
   }
-  .total strong {
-    font-size: clamp(32px, 11vw, 49px);
+  .plot strong,
+  .plot span:not(.sr-only) {
+    font-size: 13px;
   }
-  .control {
-    padding-inline: 10px;
+  .offer {
+    padding: 15px;
   }
-  fieldset .control span {
-    display: none;
+  .row-title small {
+    font-size: 11px;
   }
-  .presets button {
-    min-height: 38px;
-    flex: 1;
+  .pair {
+    align-items: end;
   }
 }
-@media (max-width: 385px) {
-  h1 {
-    font-size: 31px;
+@media (max-width: 380px) {
+  .pair,
+  .metrics {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .panel {
-    padding: 18px 14px;
-  }
-  .model,
-  .reset,
-  .tag {
-    gap: 5px;
-  }
-  .reset,
-  .tag {
-    font-size: 12px;
-  }
-  .total .long {
-    font-size: 21px;
-  }
-  .estimate h2 {
-    font-size: 14px;
+  .offer h3 {
+    flex-wrap: wrap;
   }
 }

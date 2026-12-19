@@ -1,16 +1,11 @@
 import Image from "next/image";
-import { ArrowUpRight, ShieldCheck } from "lucide-react";
-import { price } from "@infarence/engine";
+import { ShieldCheck } from "lucide-react";
+import { checkedOn } from "@infarence/engine";
 import Guide from "./guide";
 import Estimator from "./estimator";
 
+// Keep the surrounding shell static. The estimator owns draft state and calculations.
 export default function Home() {
-  const checked = new Date(price.checkedOn).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
   return (
     <>
       <header>
@@ -21,26 +16,22 @@ export default function Home() {
           </div>
           <nav className="flex items-center gap-6">
             <Guide />
-            <a href={price.source} target="_blank" rel="noreferrer">
-              OpenAI pricing <ArrowUpRight size={16} />
-            </a>
           </nav>
         </div>
       </header>
       <main className="wrap">
         <div className="intro">
-          <h1>LLM cost estimator</h1>
-          <p>Estimate your monthly API bill from request volume and token usage.</p>
+          <h1>LLM cost optimizer</h1>
+          <p>Estimate your monthly bill and see which changes could cut costs.</p>
         </div>
         <Estimator />
+        {/* Surface local storage and the catalog date without implying a live quote. */}
         <footer className="flex flex-wrap items-center justify-between gap-3">
           <span className="flex items-center gap-2">
             <ShieldCheck size={16} />
-            Calculated in your browser. No API key needed.
+            Inputs stay on this device. No API key needed.
           </span>
-          <a href={price.source} target="_blank" rel="noreferrer">
-            OpenAI rates checked {checked} <ArrowUpRight size={14} />
-          </a>
+          <span>USD · Rates checked {checkedOn}</span>
         </footer>
       </main>
     </>
