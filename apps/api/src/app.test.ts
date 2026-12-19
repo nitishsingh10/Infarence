@@ -1,12 +1,15 @@
+import { sample, USD } from "@infarence/engine";
 import request from "supertest";
 import { expect, it } from "vitest";
 import { app } from "./app.ts";
 
+// Ensure health probes work before credentials are configured.
 it("reports health without requiring credentials", async () => {
   const response = await request(app).get("/health").expect(200);
   expect(response.body).toEqual({ status: "ok" });
 });
 
+// Standard text usage with a hand-calculated $225 total.
 const workload = {
   provider: "OpenAI",
   model: "gpt-5.4-mini-2026-03-17",
@@ -15,6 +18,7 @@ const workload = {
   outputTokens: 300,
 };
 
+// Verify exact serialization of all currency fields.
 it("recomputes line items using server rates and sends exact decimal strings", async () => {
   const response = await request(app).post("/estimate").send(workload).expect(200);
   expect(response.body).toMatchObject({
@@ -25,20 +29,55 @@ it("recomputes line items using server rates and sends exact decimal strings", a
   });
 });
 
+// Catch attempts to override computed amounts.
 it("rejects client-supplied totals", async () => {
-  await request(app).post("/estimate").send({ ...workload, totalNanoUsd: "0" }).expect(400);
+  await request(app)
+    .post("/estimate")
+    .send({ ...workload, totalNanoUsd: "0" })
+    .expect(400);
 });
 
+// Point validation failures back to the affected input.
 it("identifies the invalid field", async () => {
-  const result = await request(app).post("/estimate").send({ ...workload, inputTokens: -1 }).expect(400);
+  const result = await request(app)
+    .post("/estimate")
+    .send({ ...workload, inputTokens: -1 })
+    .expect(400);
   expect(result.body.errors[0].field).toBe("inputTokens");
 });
 
+// Exercise malformed JSON without disclosing the payload.
 it("keeps malformed request contents out of errors", async () => {
   const result = await request(app).post("/estimate").type("json").send("{private").expect(400);
   expect(result.text).not.toContain("private");
 });
 
+// Ensure the legacy route enforces its own smaller size limit.
 it("caps JSON body size", async () => {
-  await request(app).post("/estimate").send({ data: "x".repeat(4096) }).expect(413);
+  await request(app)
+    .post("/estimate")
+    .send({ data: "x".repeat(4096) })
+    .expect(413);
+});
+
+// Protect the server boundary with the same scenario used for the browser walkthrough.
+it("returns exact aggregate amounts and separates commitment", async () => {
+  const response = await request(app).post("/optimize").send(sample).expect(200);
+  expect(response.headers["cache-control"]).toBe("no-store");
+  expect(response.body.current).toBe((1270n * USD).toString());
+  expect(response.body.analyses[1].winner.total).toBe((25n * USD).toString());
+});
+
+// Row indices and field names must reach the client for targeted corrections.
+it("rejects invented discounts outside the bounds and extra result fields", async () => {
+  const result = await request(app)
+    .post("/optimize")
+    .send([sample[0], { ...sample[1], discount: 101 }])
+    .expect(400);
+  expect(result.body.errors[0].path).toEqual([1, "discount"]);
+  await request(app)
+    .post("/optimize")
+    .send([{ ...sample[0], tier: 3 }])
+    .expect(400);
+  await request(app).post("/optimize").send([]).expect(400);
 });

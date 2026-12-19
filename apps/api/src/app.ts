@@ -1,17 +1,26 @@
 import express, { type ErrorRequestHandler } from "express";
-import { estimateMonthlyCost, price, workloadSchema } from "@infarence/engine";
+import {
+  estimateMonthlyCost,
+  price,
+  workloadSchema,
+  reportSchema,
+  optimize,
+} from "@infarence/engine";
 
+// The server never accepts catalog data or client-computed totals.
 export const app = express();
 app.disable("x-powered-by");
+// Expose a credential-free liveness check for local and production builds.
 app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
 });
 
+// Preserve the original single-row endpoint for existing clients.
 app.post("/estimate", express.json({ limit: "4kb" }), (req, res) => {
   const parsed = workloadSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
-      errors: parsed.error.issues.map(issue => ({
+      errors: parsed.error.issues.map((issue) => ({
         field: issue.path[0] ?? "workload",
         message: issue.message,
       })),
@@ -29,10 +38,44 @@ app.post("/estimate", express.json({ limit: "4kb" }), (req, res) => {
   });
 });
 
+// Independently validate and recalculate multi-row previews. Nothing is stored or logged.
+app.post("/optimize", express.json({ limit: "64kb" }), (req, res) => {
+  const rows = reportSchema.safeParse(req.body);
+  if (!rows.success) {
+    res
+      .status(400)
+      .json({
+        errors: rows.error.issues.map((issue) => ({ path: issue.path, message: issue.message })),
+      });
+    return;
+  }
+
+  // Avoid repeating every losing split in the payload. Keep the winning arithmetic and comparisons.
+  const report = optimize(rows.data);
+  const analyses = report.analyses.map((a) => ({
+    row: a.row,
+    baseline: a.baseline,
+    winner: a.winner,
+    reason: a.reason,
+    pilot: a.pilot,
+    alternatives: a.alternatives
+      .slice(0, 3)
+      .map((p) => ({ model: p.target.model.id, total: p.total, proof: p.proof })),
+    rejected: a.checks
+      .filter((c) => c.reason)
+      .map((c) => ({ model: c.model.id, reason: c.reason })),
+  }));
+  const body = JSON.stringify({ ...report, analyses }, (_key, value) =>
+    typeof value === "bigint" ? value.toString() : value,
+  );
+  res.set("Cache-Control", "no-store").type("application/json").send(body);
+});
+
+// Keep parser errors generic so malformed request contents are never echoed.
 const handleError: ErrorRequestHandler = (error, _req, res, next) => {
   if (res.headersSent) return next(error);
   if (error.type === "entity.too.large") {
-    res.status(413).json({ error: "Provide a single workload under 4 KB." });
+    res.status(413).json({ error: "Request too large. Send fewer workloads." });
   } else if (error.status >= 400 && error.status < 500) {
     res.status(error.status).json({ error: "Provide a valid JSON workload." });
   } else {

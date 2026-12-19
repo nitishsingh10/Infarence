@@ -5,23 +5,28 @@ export { price };
 
 // Cap the monthly volume so even a full context per request is a safe integer.
 const count = (min: number, max: number) =>
-  z.int("Enter a whole number.")
+  z
+    .int("Enter a whole number.")
     .min(min, "Enter at least " + min + ".")
     .max(max, "Enter at most " + max.toLocaleString("en-US") + ".");
 
-export const workloadSchema = z.strictObject({
-  provider: z.literal(price.provider),
-  model: z.literal(price.model),
-  monthlyRequests: count(0, 1_000_000_000),
-  inputTokens: count(1, price.contextWindow),
-  outputTokens: count(0, price.maxOutputTokens),
-}).refine(row => row.inputTokens + row.outputTokens <= price.contextWindow, {
-  path: ["inputTokens"],
-  message: "Input and output together must fit within 400,000 tokens.",
-});
+// Preserve the first single-model API contract and context check.
+export const workloadSchema = z
+  .strictObject({
+    provider: z.literal(price.provider),
+    model: z.literal(price.model),
+    monthlyRequests: count(0, 1_000_000_000),
+    inputTokens: count(1, price.contextWindow),
+    outputTokens: count(0, price.maxOutputTokens),
+  })
+  .refine((row) => row.inputTokens + row.outputTokens <= price.contextWindow, {
+    path: ["inputTokens"],
+    message: "Input and output together must fit within 400,000 tokens.",
+  });
 
 export type Workload = Readonly<z.infer<typeof workloadSchema>>;
 
+// Multiply exact monthly token volume by the integer nanodollar rate.
 function charge(requests: number, tokensPerRequest: number, milliUsdPerMillion: number) {
   const tokens = requests * tokensPerRequest;
   return { tokens, nanoUsd: BigInt(tokens) * BigInt(milliUsdPerMillion) };
@@ -40,3 +45,10 @@ export function estimateMonthlyCost(row: Workload, rates: typeof price) {
     totalNanoUsd: input.nanoUsd + output.nanoUsd,
   };
 }
+
+// Public entry points share the same typed rules across the browser and Express.
+export * from "./catalog.ts";
+export * from "./quality.ts";
+export * from "./workloads.ts";
+export * from "./plans.ts";
+export { USD, type Group } from "./billing.ts";
