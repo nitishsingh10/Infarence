@@ -1,0 +1,158 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// A literal, supported model and a deliberately incomplete second workload exercise both paths.
+const text = "GPT-5.4 mini handles 120 chats per day. A GPT-4-class bot answers 800 requests.";
+const chat = {
+  name: "Chat assistant",
+  provider: "OpenAI",
+  model: "gpt-5.4-mini-2026-03-17",
+  modelMention: "GPT-5.4 mini",
+  task: "Chat",
+  preference: "Good enough is fine",
+  requests: 120,
+  period: "day",
+  inputTokens: 900,
+  outputTokens: 150,
+  prefix: 0,
+  delay: 0,
+  inferred: [
+    "name",
+    "provider",
+    "inputTokens",
+    "outputTokens",
+    "task",
+    "prefix",
+    "preference",
+    "delay",
+  ],
+};
+const incomplete = {
+  ...chat,
+  name: "Questions",
+  provider: null,
+  model: null,
+  modelMention: "GPT-4-class",
+  period: "unknown",
+  requests: 800,
+  outputTokens: null,
+  inferred: ["name", "task"],
+};
+
+// Intercept all intake traffic so CI cannot accidentally submit a description to a paid service.
+async function setup(page: Page, rows: unknown[] = [chat], error?: string) {
+  const calls = { versions: 0, descriptions: [] as string[] };
+  const version = "test-version";
+  await page.route("**/intake**", async (route) => {
+    const request = route.request();
+    const headers = { "access-control-allow-origin": "*" };
+    if (request.method() === "GET") {
+      calls.versions++;
+      return route.fulfill({ headers, json: { version } });
+    }
+    calls.descriptions.push(request.postDataJSON().description);
+    if (error) return route.fulfill({ headers, status: 504, json: { error } });
+    return route.fulfill({ headers, json: { version, draft: { rows } } });
+  });
+  await page.goto("/");
+  await expect(page.locator(".savings")).toContainText("$534.92");
+  return calls;
+}
+
+// Real clicks and keystrokes exercise the same submission gate on phones and desktops.
+async function describe(page: Page) {
+  await page.getByRole("button", { name: "Describe workloads with AI" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Workload description").fill(text);
+  return dialog;
+}
+
+test("requires review of every row and appends only after explicit confirmation", async ({
+  page,
+}) => {
+  const calls = await setup(page, [chat, incomplete]);
+  const dialog = await describe(page);
+  expect(calls).toEqual({ versions: 0, descriptions: [] });
+  await dialog.getByRole("button", { name: "Create draft" }).click();
+  await expect(dialog.getByText("Workload 1 of 2")).toBeVisible();
+  await expect(dialog.getByLabel("Monthly requests")).toHaveValue("3,650");
+  await expect(dialog.locator('label[for="review-monthlyRequests"]')).toContainText("Estimated");
+  expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await dialog.getByLabel("Workload name").fill("Reviewed chat");
+  await dialog.getByRole("button", { name: "Next workload" }).click();
+
+  // Missing counts cannot become zero and a model family must never choose the first model.
+  const confirm = dialog.getByRole("button", { name: "Confirm and calculate" });
+  await expect(confirm).toBeDisabled();
+  await expect(dialog).toContainText("GPT-4-class");
+  await expect(dialog).toContainText("800 requests with no clear period");
+  await expect(dialog.getByLabel("Monthly requests")).toHaveValue("");
+  await expect(dialog.getByLabel("Output tokens")).toHaveValue("");
+  await dialog.getByLabel("Provider", { exact: true }).selectOption("OpenAI");
+  await expect(dialog.getByLabel("Model", { exact: true })).toHaveValue("");
+  await dialog.getByLabel("Model", { exact: true }).selectOption(chat.model);
+  await dialog.getByLabel("Monthly requests").fill("800");
+  await dialog.getByLabel("Output tokens").fill("90");
+  await expect(confirm).toBeEnabled();
+  await expect(page.locator("article")).toHaveCount(2);
+  await expect(page.locator(".savings")).toContainText("$534.92");
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+
+  // Only confirmed rows reach the existing calculator. Edits never resubmit to the extractor.
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator("article")).toHaveCount(4);
+  await expect(page.locator("#name")).toHaveValue("Reviewed chat");
+  const before = await page.locator(".metrics").innerText();
+  await page.getByLabel("Monthly requests").fill("100000");
+  await expect(page.locator(".metrics")).not.toHaveText(before);
+  expect(calls).toEqual({ versions: 1, descriptions: [text] });
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(text);
+});
+
+test("cancel preserves manual edits, exact resubmission reuses the draft and reset clears it", async ({
+  page,
+}) => {
+  const calls = await setup(page);
+  await page.locator("#name").fill("Keep this edit");
+  const dialog = await describe(page);
+  await dialog.getByText("Create draft").click();
+  await expect(dialog.getByText("Workload 1 of 1")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator("#name")).toHaveValue("Keep this edit");
+
+  // Reload the same tab, choose replacement explicitly and verify the saved workload count.
+  await page.reload();
+  await describe(page);
+  await dialog.getByText("Create draft").click();
+  await expect(dialog).toContainText("Reused in this tab");
+  expect(calls).toEqual({ versions: 2, descriptions: [text] });
+  await dialog.getByLabel("Replace 2 existing workloads").check();
+  await dialog.getByText("Confirm and calculate").click();
+  await expect(page.locator("article")).toHaveCount(1);
+  await expect(page.locator("#name")).toHaveValue(chat.name);
+
+  // A confirmed reset must remove both the workload and the private extraction.
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Reset" }).click();
+  await describe(page);
+  await dialog.getByText("Create draft").click();
+  await expect(dialog.getByText("Workload 1 of 1")).toBeVisible();
+  expect(calls).toEqual({ versions: 3, descriptions: [text, text] });
+});
+
+// A timed-out API call must leave the original form accessible with no silent retry.
+test("explains a timeout and preserves even unfinished manual entries", async ({ page }) => {
+  const calls = await setup(page, [], "timeout");
+  await page.locator("#name").fill("Before timeout");
+  await page.locator("#inputTokens").fill("");
+  const dialog = await describe(page);
+  await dialog.getByText("Create draft").click();
+  await expect(dialog.getByRole("alert")).toContainText("timed out");
+  await dialog.getByText("Use manual form").click();
+  await expect(page.locator("#name")).toHaveValue("Before timeout");
+  await expect(page.locator("#inputTokens")).toHaveValue("");
+  await page.locator("#inputTokens").fill("800");
+  await expect(page.locator(".savings")).toContainText("$534.92");
+  expect(calls.descriptions).toEqual([text]);
+});
