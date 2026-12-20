@@ -9,14 +9,17 @@ import Breakdown from "./breakdown";
 
 // Use a deterministic sample for server rendering. Restore local edits only after hydration.
 export default function Estimator() {
+
   const [rows, setRows] = useState(() => sample.map(draft));
   const [active, select] = useState(1);
   const [warning, warn] = useState("");
   const [ready, setReady] = useState(false);
+
   useEffect(() => {
     // Avoid writing the sample over stored drafts during an initial render or Strict Mode replay.
     queueMicrotask(() => {
       try {
+        // Restore the last saved workloads. If the data is corrupt, show the sample and warn the user.
         const raw = localStorage.getItem(storageKey);
         if (raw !== null) {
           const saved = restore(raw);
@@ -28,6 +31,7 @@ export default function Estimator() {
       }
       setReady(true);
     });
+
   }, []);
 
   // Storage failures leave the in-memory form usable. Reset removes the persisted user data.
@@ -45,6 +49,7 @@ export default function Estimator() {
   // Recompute from validated values. No requests leave the browser and no invalid row is omitted.
   const { valid, errors } = validate(rows);
   const report = valid ? optimize(valid) : null;
+
   if (!ready) return <p role="status">Loading workloads…</p>;
   return (
     <>

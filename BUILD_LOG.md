@@ -53,3 +53,42 @@
 - Implement private caching for repeated intake requests.
 - Implement manual fallback behavior.
 - Enforce the shared $5 daily API spending limit.
+
+
+## Day 3 — 2026-12-20
+**Hours worked:** 4 hours
+
+**Shipped today:**
+- Integrated Groq API for plain-English workload extraction.
+- Implemented structured AI responses with Zod schema validation.
+- Added editable extraction previews with indicators for AI-inferred values.
+- Implemented private session-based caching with a 30-minute expiration.
+- Added manual fallback for failed, invalid or timed-out AI responses.
+- Integrated Neon PostgreSQL for shared API budget enforcement.
+- Implemented a $5 daily API spending limit and per-IP rate limiting.
+- Fixed ambiguous hosting provider identification and cross-workload model assignment.
+- Improved daily, weekly and annual request-volume conversions.
+- Resolved Groq structured output validation failures.
+- Successfully verified live Groq API and database connectivity.
+- Expanded automated test coverage to 101 unit and integration tests, alongside 22 browser tests.
+
+**Learned:**
+- Structurally valid JSON can still contain factually incorrect information.
+- AI-generated information requires deterministic validation before entering the cost engine.
+- Model identity and hosting provider are separate concepts, as the same model can be served by multiple providers at different prices.
+- Reserving the maximum possible API cost before making a request prevents concurrent requests from exceeding the shared daily budget.
+- Exact-match caching prevents incorrect reuse of AI responses for similar descriptions containing different numerical values.
+
+**Stuck on:**
+- Ambiguous hosting providers — The AI was selecting a provider based on the model name. Resolved by requiring explicit hosting evidence or manual selection.
+- Cross-workload model assignment — Models belonging to one workload were incorrectly assigned to another. Resolved through workload-specific passage validation.
+- Fractional request volumes — Four annual requests were being rounded to zero monthly requests. Resolved by requiring an explicit monthly assumption.
+- Groq API returned HTTP 400 due to an unsupported field in the generated response. Resolved by redesigning the structured output schema.
+
+**Tomorrow:**
+- Resolve the remaining AI intake validation edge cases.
+- Implement server-side report generation and persistence using Neon PostgreSQL.
+- Implement email-based lead capture and transactional email delivery.
+- Implement public shareable report URLs with privacy protection.
+- Implement dynamic Open Graph previews.
+- Continue engineering documentation and schedule customer conversations.

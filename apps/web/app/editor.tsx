@@ -29,6 +29,7 @@ const providers = Array.from(new Set(models.map((m) => m.provider)));
 // Keep one compact editing surface visible. All other rows retain their state and validation flags.
 export default function Editor({ rows, errors, active, select, save }: Props) {
   const example = JSON.stringify(rows) === JSON.stringify(sample.map(draft));
+
   // Patch only the active row and keep all other user edits intact.
   function replace(index: number, row: Draft) {
     save(rows.map((old, i) => (i === index ? row : old)));
@@ -187,6 +188,7 @@ function Fields({
     "batchHit",
     "offPeak",
   ] as const;
+  
   // Provider changes must never retain a model from another host.
   function set(key: keyof Row, value: string | boolean) {
     const next = { ...row, [key]: value };

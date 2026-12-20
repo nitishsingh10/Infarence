@@ -7,16 +7,21 @@ export const tasks = [
   "RAG / Q&A",
   "Agentic / multi-step",
 ] as const;
+
 export type Task = (typeof tasks)[number];
+
 export const preferences = [
   "Cheapest that works",
   "Good enough is fine",
   "Must stay frontier",
 ] as const;
+
 export const tiers = ["Unverified", "Supported", "General", "Frontier"];
 export const qualityVersion = "2026-12-19.3";
 type Level = 0 | 1 | 2 | 3;
+
 type Levels = readonly [Level, Level, Level, Level, Level, Level];
+
 export type Assessment = Readonly<{
   levels: Levels;
   source: string;

@@ -3,6 +3,7 @@ import { prefixTokens, type Row } from "./workloads.ts";
 
 // Convert USD/M to integer units per token. Leave five digits for peak mix, discount and commitment.
 export const USD = 100_000_000_000_000_000n;
+
 function cost(tokens: number, rate: number) {
   return BigInt(tokens) * BigInt(Math.round(rate * 1_000_000)) * 100_000n;
 }
@@ -13,8 +14,11 @@ export const portion = (count: number, percent: number) => Math.floor((count * p
 // Compute disjoint token buckets for one destination and service mode.
 function charge(row: Row, model: Model, requests: number, batch: boolean, useCache: boolean) {
   const rates = batch ? model.batch : model.online;
+
   if (!rates) throw new Error("Missing processing rate");
+
   const band = model.long && row.inputTokens > model.long.above ? model.long : null;
+
   const inputFactor = band?.inputFactor ?? 1;
   const outputFactor = band?.outputFactor ?? 1;
   const rule = model.cache;
@@ -36,6 +40,7 @@ function charge(row: Row, model: Model, requests: number, batch: boolean, useCac
   const outputRate = rates.output * outputFactor;
   const readRate = (rule?.read ?? 0) * cacheFactor * inputFactor;
   const writeRate = (rule?.write ?? 0) * cacheFactor * inputFactor;
+  
   // A priced storage scenario covers one shared prefix for 30 days and no idle groups.
   const storage = requests ? cost(prefix, rule?.storagePerMillionHour ?? 0) * 720n : 0n;
   const list =

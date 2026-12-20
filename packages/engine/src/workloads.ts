@@ -8,7 +8,9 @@ const count = (min: number, max: number) =>
     .int("Enter a whole number.")
     .min(min, "Minimum " + min + ".")
     .max(max, "Maximum " + max.toLocaleString("en-US") + ".");
+
 const percent = count(0, 100);
+
 export const rowFields = z.strictObject({
   name: z.string().trim().min(1, "Name this workload.").max(60),
   provider: z.string(),
@@ -30,6 +32,7 @@ export const rowFields = z.strictObject({
   confirmed: z.boolean(),
   offPeak: percent,
 });
+
 export type Row = Readonly<z.infer<typeof rowFields>>;
 
 // Apply context limits to both the selected host and all potentially cheaper replacements.

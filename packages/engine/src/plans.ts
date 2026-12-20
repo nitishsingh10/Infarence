@@ -70,8 +70,11 @@ function evaluate(row: Row, model: Model, data: Catalog) {
 
 // Compare replacements independently from the routing pilot. All destinations must qualify.
 function analyze(row: Row, data: Catalog) {
+
   const current = resolveModel(row.provider, row.model, data.models);
+
   if (!current) throw new Error("Cannot price the selected model.");
+  
   const baseline = destination(row, current, row.monthlyRequests, true);
   const base = baseline.start.total;
   const checks = data.models.map((model) => evaluate(row, model, data));
@@ -199,16 +202,21 @@ export function optimize(rows: readonly Row[], data: Catalog = catalog) {
     current,
   };
   const winners = analyses.flatMap((a) => (a.winner ? [a.winner] : []));
+
   if (!rows.length || winners.length !== rows.length) return { ...meta, summary: null };
 
   // Only winners contribute. Negotiated destinations never receive an extra 20% off.
   const optimized = winners.reduce((sum, w) => sum + w.total, 0n);
+
   const saving = current - optimized;
+
   const commitment = winners.reduce((sum, w) => sum + w.eligible, 0n) / 5n;
+
   const contributions = levers.map((lever) => ({
     lever,
     value: winners.reduce((sum, w) => sum + w.contributions[lever], 0n),
   }));
+
   return {
     ...meta,
     summary: {
