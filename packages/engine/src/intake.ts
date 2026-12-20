@@ -64,17 +64,40 @@ export const extractionSchema = z.strictObject({ rows: z.array(extractionRow).mi
 export type Extraction = z.infer<typeof extractionSchema>;
 export type ExtractedRow = Extraction["rows"][number];
 
-// A shorter catalog name inside a different version, hosted ID or family is not an exact match.
-function standaloneModel(text: string, name: string) {
+// Check the clause containing this occurrence. A contrast can reject one model while
+// affirming another in the same sentence, regardless of which model comes first.
+function excludedModel(before: string, after: string) {
+  const clause = before.split(/[,;]|\b(?:but|however|whereas|yet)\b/).at(-1)!;
+  if (
+    /\b(?:not|never|no\s+longer|without|except|excluding|instead\s+of|rather\s+than|neither|nor)\b|n['’]t\b/.test(
+      clause,
+    )
+  )
+    return true;
+  // Only negate use of the model here. "Is not hosted by" concerns the host instead.
+  const passive =
+    /^["'’”)]*\s+(?:(?:is|was|has|had)\s+(?:not|never|no longer)|(?:is|was|has|had)n['’]t|no longer)\s+/.exec(
+      after,
+    );
+  if (!passive) return false;
+  return /^(?:been\s+)?(?:used|in use|selected|deployed|running|active|our (?:current )?model|the (?:current )?model)\b/.test(
+    after.slice(passive[0].length),
+  );
+}
+
+// Require a whole model phrase and withhold conflicting mentions for manual review.
+function affirmedModel(text: string, name: string) {
+  let found = false;
   for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + name.length)) {
     const before = text.slice(0, at);
     const after = text.slice(at + name.length);
     if (/[\p{L}\p{N}_./-]$/u.test(before)) continue;
     if (/^(?:[\p{L}\p{N}_/-]|\.[\p{L}\p{N}]|\s+(?:class|family|equivalent|like)\b)/u.test(after))
       continue;
-    return true;
+    if (excludedModel(before, after)) return false;
+    found = true;
   }
-  return false;
+  return found;
 }
 
 // Match whole words in workload names. Do not let "tags" match an unrelated word or model ID.
@@ -205,12 +228,11 @@ export function validateExtraction(raw: unknown, description: string): Extractio
       const text = passages[index] ?? "";
       const model = row.model && row.provider ? resolveModel(row.provider, row.model) : null;
       const mention = row.modelMention?.toLowerCase();
-      const quoted = mention && text.includes(mention);
+      const quoted = mention && affirmedModel(text, mention);
       const exact =
         quoted &&
         model &&
-        [model.name, model.id, row.model].some((name) => name?.toLowerCase() === mention) &&
-        standaloneModel(text, mention);
+        [model.name, model.id, row.model].some((name) => name?.toLowerCase() === mention);
       // Unique IDs and direct aliases identify a host. Shared display names require a separate cue.
       const shared = models.some(
         (m) => m.provider !== row.provider && m.name.toLowerCase() === mention,

@@ -170,6 +170,35 @@ it("does not resolve an invented mention or fill missing identity", () => {
   );
 });
 
+// An excluded model is neither a billable identity nor a suggestion for the review form.
+it.each([
+  "Support uses GPT-6 Luna, not GPT-5.4 mini.",
+  "Support does not use GPT-5.4 mini but uses GPT-6 Luna.",
+  "Support doesn’t use GPT-5.4 mini, it uses GPT-6 Luna.",
+  "Support uses GPT-6 Luna instead of GPT-5.4 mini.",
+  "Support uses GPT-6 Luna rather than GPT-5.4 mini.",
+  "GPT-5.4 mini is not used for support, GPT-6 Luna is.",
+])("accepts only the affirmed model in %s", (description) => {
+  const source = { ...row, inferred: ["name", "provider"] };
+  const rejected = validateExtraction({ rows: [source] }, description);
+  expect(rejected.rows[0]).toMatchObject({
+    provider: null,
+    model: null,
+    modelMention: null,
+    inferred: ["name"],
+  });
+  expect(validateExtraction(rejected, description)).toEqual(rejected);
+  const luna = { ...source, model: "gpt-6-luna", modelMention: "GPT-6 Luna" };
+  expect(validateExtraction({ rows: [luna] }, description).rows[0]).toEqual(luna);
+});
+
+// Keep the decision local to the workload, including when one row excludes another's model.
+it("handles negation separately in each workload", () => {
+  const description = "Support no longer uses GPT-5.4 mini. Tagging uses GPT-5.4 mini.";
+  const result = validateExtraction({ rows: [row, { ...row, name: "Tagging" }] }, description);
+  expect(result.rows.map((r) => r.model)).toEqual([null, row.model]);
+});
+
 // A shared display name alone cannot establish which host billed the workload.
 const flash = "DeepSeek V4.1 Flash 1214";
 const hosts = [

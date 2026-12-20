@@ -165,6 +165,21 @@ test("uses the explicit daily count in the reviewed draft and final bill", async
   await expect(page.locator(".metrics")).toContainText("$41.55");
 });
 
+// If extraction picks the rejected alternative, require a manual correction before pricing.
+test("leaves a negated model and its host unselected", async ({ page }) => {
+  await setup(page, [chat]);
+  const dialog = await describe(page, "Support uses GPT-6 Luna, not GPT-5.4 mini.");
+  await dialog.getByText("Create draft").click();
+  const confirm = dialog.getByText("Confirm and calculate");
+  const model = dialog.getByLabel("Model", { exact: true });
+  await expect(model).toHaveValue("");
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel("Provider", { exact: true }).selectOption("OpenAI");
+  await expect(confirm).toBeDisabled();
+  await model.selectOption("gpt-6-luna");
+  await expect(confirm).toBeEnabled();
+});
+
 // A shared name must never let the provider's guess through to the calculator.
 test("requires an explicit host and hosted model for shared Flash names", async ({ page }) => {
   const flash = "DeepSeek V4.1 Flash 1214";
