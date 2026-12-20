@@ -38,6 +38,39 @@ it("retains inferred fields and withholds ambiguous model and volume choices", (
   expect(monthlyVolume({ ...row, requests: 0, period: "month" })).toBe(0);
 });
 
+// A real response missed "every day" when the model and traffic were in different sentences.
+it("keeps a single workload's model and recovers an explicit daily period", () => {
+  const description =
+    "Customer support runs on GPT-6.3 astra. The team handles 240 chats every day. Replies require 800 input and 60 output tokens.";
+  for (const name of ["Customer support", "Customer support chatbot"]) {
+    const source = {
+      ...row,
+      name,
+      model: "gpt-6.3-astra",
+      modelMention: "GPT-6.3 astra",
+      requests: 240,
+      inputTokens: 800,
+      outputTokens: 60,
+    };
+    const draft = validateExtraction({ rows: [source] }, description);
+    expect(draft.rows[0]).toMatchObject({ ...source, period: "day" });
+    expect(monthlyVolume(draft.rows[0]!)).toBe(7300);
+    expect(validateExtraction(draft, description)).toEqual(draft);
+  }
+});
+
+// Never borrow a period from a different count or resolve an ambiguous time basis.
+it("leaves unclear volume descriptions for manual review", () => {
+  for (const description of [
+    "120 chats per day or week",
+    "120 chats. 200 chats every day.",
+    "200 chats every day.",
+  ]) {
+    const draft = validateExtraction({ rows: [{ ...row, requests: 120 }] }, description);
+    expect(draft.rows[0]?.period).toBe("unknown");
+  }
+});
+
 // Decimal averages cannot be represented by the estimator's whole monthly request count.
 it("never rounds away annual requests or silently creates extra ones", () => {
   for (const requests of [1, 4, 5, 6, 7, 11, 13, 1000]) {

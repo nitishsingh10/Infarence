@@ -82,6 +82,25 @@ function words(text: string) {
   return " " + (text.match(/[\p{L}\p{N}]+/gu) ?? []).join(" ") + " ";
 }
 
+// Recover an explicit period only when one request count has a clear unit. A following
+// alternative such as "per day or week" and multiple counts both require manual review.
+function statedPeriod(text: string, row: ExtractedRow): ExtractedRow["period"] {
+  if (row.period !== "unknown" || row.requests === null) return row.period;
+  const quantities = Array.from(
+    text.matchAll(/\b(\d[\d,]*)\s+(?:requests?|calls?|chats?|tickets?|queries|messages?)\b/gi),
+  );
+  const match = quantities[0];
+  if (quantities.length !== 1 || !match || Number(match[1]!.replaceAll(",", "")) !== row.requests)
+    return "unknown";
+  const suffix = text.slice(match.index + match[0].length).toLowerCase();
+  const unit = /^\s+(?:every|each|per|a)\s+(day|week|month|year)(?=\s*(?:[.!?;]|$))/.exec(
+    suffix,
+  )?.[1];
+  return unit === "day" || unit === "week" || unit === "month" || unit === "year"
+    ? unit
+    : "unknown";
+}
+
 // Find a unique sentence, list item or clause using workload evidence independent of the model.
 // Keep version numbers and grouped counts intact. Never assume the LLM returned rows in order.
 function workloadPassages(rows: ExtractedRow[], description: string) {
@@ -98,6 +117,15 @@ function workloadPassages(rows: ExtractedRow[], description: string) {
   // and two rows claiming the same passage both require a manual identity choice.
   const claims = rows.map((row) => {
     const name = words(row.name.toLowerCase());
+    // A single workload can introduce its model in one sentence and its volume in the next.
+    // Prefer the named sentence when present. Never use this shortcut between distinct rows.
+    if (rows.length === 1 && row.modelMention) {
+      const mention = row.modelMention.toLowerCase();
+      const named = passages.filter((p) => name.trim() && words(p).includes(name));
+      if (named.length === 1) return named[0];
+      const quoted = passages.filter((p) => p.includes(mention));
+      return quoted.length === 1 ? quoted[0] : undefined;
+    }
     const count = row.requests;
     const distinct =
       count !== null &&
@@ -113,12 +141,6 @@ function workloadPassages(rows: ExtractedRow[], description: string) {
         (match) => Number(match[1]!.replaceAll(",", "")) === count,
       );
     });
-    // For a single workload with an inferred name, accept only one occurrence across passages.
-    if (!matches.length && rows.length === 1 && row.modelMention) {
-      const mention = row.modelMention.toLowerCase();
-      const quoted = passages.filter((p) => p.includes(mention));
-      return quoted.length === 1 ? quoted[0] : undefined;
-    }
     return matches.length === 1 ? matches[0] : undefined;
   });
   return claims.map((p) => (claims.filter((other) => other === p).length === 1 ? p : undefined));
@@ -175,6 +197,7 @@ export function validateExtraction(raw: unknown, description: string): Extractio
       const provider = supported ? row.provider : null;
       return {
         ...row,
+        period: statedPeriod(extraction.rows.length === 1 ? description : text, row),
         provider,
         inferred: provider ? row.inferred : row.inferred.filter((field) => field !== "provider"),
         model: exact && provider ? row.model : null,
