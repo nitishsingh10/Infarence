@@ -175,6 +175,28 @@ test("requires an explicit host and hosted model for shared Flash names", async 
   await expect(page.locator(".metrics")).toContainText("$43.20");
 });
 
+// An infrequent annual workload requires a deliberate monthly assumption before any calculation.
+test("shows the original annual volume and the effect of the user's monthly choice", async ({
+  page,
+}) => {
+  const calls = await setup(page, [{ ...chat, requests: 4, period: "year" }]);
+  const dialog = await describe(page, "GPT-5.4 mini handles 4 requests per year.");
+  await dialog.getByText("Create draft").click();
+  const monthly = dialog.getByLabel("Monthly requests");
+  const confirm = dialog.getByText("Confirm and calculate");
+  await expect(monthly).toHaveValue("");
+  await expect(dialog).toContainText("4 requests per year");
+  await expect(dialog).toContainText("0.333 per month");
+  await expect(confirm).toBeDisabled();
+  await monthly.fill("1");
+  await expect(dialog).toContainText("This choice projects 12 requests per year.");
+  await expect(confirm).toBeEnabled();
+  await expect(page.locator("article")).toHaveCount(2);
+  await confirm.click();
+  await expect(page.locator("#monthlyRequests")).toHaveValue("1");
+  expect(calls.descriptions).toHaveLength(1);
+});
+
 // A timed-out API call must leave the original form accessible with no silent retry.
 test("explains a timeout and preserves even unfinished manual entries", async ({ page }) => {
   const calls = await setup(page, [], "timeout");

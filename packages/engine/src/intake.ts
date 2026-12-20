@@ -184,9 +184,15 @@ export function validateExtraction(raw: unknown, description: string): Extractio
   };
 }
 
-// Convert only explicit periods, retaining the original amount for inspection during review.
-export function monthlyVolume(row: ExtractedRow) {
+// Retain the original count and period. A fractional average is only a review hint.
+export function monthlyAverage(row: ExtractedRow) {
   if (row.requests === null || row.period === "unknown") return null;
   const periods = { month: 12, week: 52, day: 365, year: 1 };
-  return Math.round((row.requests * periods[row.period]) / 12);
+  return (row.requests * periods[row.period]) / 12;
+}
+
+// The calculator repeats a whole monthly count twelve times. Never round the user's volume.
+export function monthlyVolume(row: ExtractedRow) {
+  const average = monthlyAverage(row);
+  return Number.isInteger(average) ? average : null;
 }

@@ -38,6 +38,19 @@ it("retains inferred fields and withholds ambiguous model and volume choices", (
   expect(monthlyVolume({ ...row, requests: 0, period: "month" })).toBe(0);
 });
 
+// Decimal averages cannot be represented by the estimator's whole monthly request count.
+it("never rounds away annual requests or silently creates extra ones", () => {
+  for (const requests of [1, 4, 5, 6, 7, 11, 13, 1000]) {
+    expect(monthlyVolume({ ...row, requests, period: "year" })).toBeNull();
+  }
+  for (const requests of [0, 12, 24, 120000]) {
+    expect(monthlyVolume({ ...row, requests, period: "year" })).toBe(requests / 12);
+  }
+  expect(monthlyVolume({ ...row, requests: 1, period: "week" })).toBeNull();
+  expect(monthlyVolume({ ...row, requests: 1, period: "day" })).toBeNull();
+  expect(monthlyVolume({ ...row, requests: 3, period: "week" })).toBe(13);
+});
+
 // Copying the first model into a second row must fail even if the extractor changes row order.
 it("grounds the model and inferred host in the same passage as each workload", () => {
   const description =

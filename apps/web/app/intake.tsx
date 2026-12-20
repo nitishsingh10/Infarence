@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { ArrowRight, Sparkles, X } from "lucide-react";
-import type { ExtractedRow, Row } from "@infarence/engine";
+import { monthlyAverage, type ExtractedRow, type Row } from "@infarence/engine";
 import { validate, type Draft } from "./drafts";
-import { formatCount } from "./display";
+import { formatCount, readCount } from "./display";
 import { explainFailure, refreshIntakeExpiry, requestDraft, reviewDraft } from "./intake-client";
 
 // Only a confirmed set of editable fields can cross into the manual estimator.
@@ -151,11 +151,31 @@ function IntakeDialog({ dismiss, apply, ...props }: Props & { dismiss: () => voi
 }
 
 // Show the original quantity beside any monthly conversion or unresolved time period.
-function volumeNote(row: ExtractedRow) {
+function volumeNote(row: ExtractedRow, entered: string) {
   if (row.requests === null || row.period === "month") return null;
   const amount = formatCount(row.requests);
   if (row.period === "unknown")
     return amount + " requests with no clear period. Enter the monthly total.";
+  // A representative month can imply a different yearly total. Show the consequence before
+  // confirmation and keep the approximation out of the editable whole-number field.
+  const average = monthlyAverage(row);
+  if (average !== null && !Number.isInteger(average)) {
+    const monthly = readCount(entered);
+    const implication =
+      monthly !== undefined && Number.isSafeInteger(monthly) && monthly <= 1_000_000_000
+        ? "This choice projects " + formatCount(monthly * 12) + " requests per year."
+        : "Annual estimates repeat your monthly count 12 times.";
+    return (
+      amount +
+      (row.requests === 1 ? " request" : " requests") +
+      " per " +
+      row.period +
+      " works out to about " +
+      average.toLocaleString("en-US", { maximumFractionDigits: 3 }) +
+      " per month. Enter a whole number for a representative month. " +
+      implication
+    );
+  }
   const basis = { week: "52 weeks", day: "365 days", year: "one year" };
   return (
     amount + " per " + row.period + " averaged over 12 months using " + basis[row.period] + "."
@@ -170,6 +190,7 @@ function Review({ Fields, apply, count, text, result }: Props & { text: string; 
   const title = useRef<HTMLHeadingElement>(null);
   const source = result.draft.rows[index]!;
   const row = rows[index]!;
+  const note = volumeNote(source, row.monthlyRequests);
   const { errors, valid } = validate(rows);
   const last = index === rows.length - 1;
   const overflow = !replace && count + rows.length > 30;
@@ -197,7 +218,7 @@ function Review({ Fields, apply, count, text, result }: Props & { text: string; 
       {source.modelMention && !source.model && (
         <p>“{source.modelMention}” needs an exact provider and model.</p>
       )}
-      {volumeNote(source) && <p>{volumeNote(source)}</p>}
+      {note && <p>{note}</p>}
       <Fields
         key={index}
         row={row}
