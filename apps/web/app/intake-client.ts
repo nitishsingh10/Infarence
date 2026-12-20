@@ -133,6 +133,6 @@ export function explainFailure(error: unknown) {
   const key =
     error instanceof Error ? (error.name === "TimeoutError" ? "timeout" : error.message) : "";
   return Object.hasOwn(messages, key)
-    ? messages[key]
+    ? messages[key]!
     : "Couldn’t reach AI intake. Check your connection or try later.";
 }

@@ -1,0 +1,244 @@
+import { useEffect, useRef, useState, type ComponentType } from "react";
+import { ArrowRight, Sparkles, X } from "lucide-react";
+import type { ExtractedRow, Row } from "@infarence/engine";
+import { validate, type Draft } from "./drafts";
+import { formatCount } from "./display";
+import { explainFailure, requestDraft, reviewDraft } from "./intake-client";
+
+// Only a confirmed set of editable fields can cross into the manual estimator.
+type Props = {
+  count: number;
+  apply: (rows: Draft[], replace: boolean) => void;
+  Fields: ComponentType<{
+    row: Draft;
+    errors: Partial<Record<keyof Row, string>>;
+    update: (row: Draft) => void;
+    review: ExtractedRow;
+  }>;
+};
+type Result = Awaited<ReturnType<typeof requestDraft>>;
+
+// Keep the opener mounted so native dialog focus restoration works after a cancel or confirmation.
+export default function Intake(props: Props) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="describe" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <Sparkles size={17} /> Describe workloads with AI{" "}
+        <ArrowRight size={16} className="ml-auto" />
+      </button>
+      {open && <IntakeDialog {...props} dismiss={() => setOpen(false)} />}
+    </>
+  );
+}
+
+// Unmounting discards all unconfirmed edits and clears the raw description.
+function IntakeDialog({ dismiss, apply, ...props }: Props & { dismiss: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const pending = useRef<AbortController | null>(null);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<Result | null>(null);
+  useEffect(() => {
+    // Never continue a browser request after navigating away.
+    dialog.current?.showModal();
+    return () => pending.current?.abort();
+  }, []);
+
+  // One explicit click starts one request. An aborted request cannot update a later dialog.
+  async function create() {
+    if (pending.current || !text.trim()) return;
+    const attempt = new AbortController();
+    pending.current = attempt;
+    setBusy(true);
+    setError("");
+    try {
+      const data = await requestDraft(text, attempt.signal);
+      if (!attempt.signal.aborted) setResult(data);
+    } catch (error) {
+      if (!attempt.signal.aborted) setError(explainFailure(error));
+    } finally {
+      pending.current = null;
+      if (!attempt.signal.aborted) setBusy(false);
+    }
+  }
+
+  // Closing cannot undo a paid request that has already reached the backend.
+  function close() {
+    pending.current?.abort();
+    dialog.current?.close();
+  }
+  return (
+    <dialog
+      className="intake"
+      ref={dialog}
+      onCancel={close}
+      onClose={dismiss}
+      aria-labelledby="intake-heading"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="intake-heading">
+          <Sparkles size={20} />
+          {result ? "Review AI draft" : "Describe your workloads"}
+        </h2>
+        <button aria-label="Close draft" onClick={close}>
+          <X size={22} />
+        </button>
+      </div>
+      {/* Keep the source visible for corrections without ever copying it into the saved report. */}
+      {result ? (
+        <Review
+          {...props}
+          result={result}
+          text={text}
+          apply={(rows, replace) => {
+            apply(rows, replace);
+            close();
+          }}
+        />
+      ) : (
+        <>
+          <p>
+            Include the model, request volume and time period, average tokens per request, and what
+            can wait 24 hours. Describe up to eight workloads.
+          </p>
+          <div className="mt-5 flex justify-between">
+            <label htmlFor="description">Workload description</label>
+            <span className="hint">{formatCount(text.length)} / 4,000</span>
+          </div>
+          <textarea
+            id="description"
+            rows={5}
+            maxLength={4000}
+            value={text}
+            readOnly={busy}
+            aria-describedby="privacy"
+            onChange={(event) => setText(event.target.value)}
+            placeholder="Our support bot uses GPT-5.4 mini for 20,000 chats per month. Each chat averages 900 input and 150 output tokens. All replies are live."
+          />
+          <p id="privacy">
+            Creating a draft sends this description to Groq. Leave out secrets and personal data.
+            Valid drafts are cached in this tab for up to 30 minutes.
+          </p>
+          {/* Failure never changes the manual form or triggers an automatic retry. */}
+          {error && (
+            <p role="alert" className="error">
+              {error} Your workloads are unchanged.
+            </p>
+          )}
+          <div className="intake-actions">
+            <button onClick={close}>{busy ? "Cancel" : "Use manual form"}</button>
+            <button
+              className="primary"
+              onClick={create}
+              disabled={busy || !text.trim()}
+              aria-live="polite"
+            >
+              {busy ? "Creating draft…" : "Create draft"}
+            </button>
+          </div>
+        </>
+      )}
+    </dialog>
+  );
+}
+
+// Show the original quantity beside any monthly conversion or unresolved time period.
+function volumeNote(row: ExtractedRow) {
+  if (row.requests === null || row.period === "month") return null;
+  const amount = formatCount(row.requests);
+  if (row.period === "unknown")
+    return amount + " requests with no clear period. Enter the monthly total.";
+  const basis = { week: "52 weeks", day: "365 days", year: "one year" };
+  return (
+    amount + " per " + row.period + " averaged over 12 months using " + basis[row.period] + "."
+  );
+}
+
+// Each row must pass manual validation before advancing. No cost engine runs on these drafts.
+function Review({ Fields, apply, count, text, result }: Props & { text: string; result: Result }) {
+  const [rows, setRows] = useState(() => result.draft.rows.map(reviewDraft));
+  const [index, select] = useState(0);
+  const [replace, setReplace] = useState(false);
+  const title = useRef<HTMLHeadingElement>(null);
+  const source = result.draft.rows[index]!;
+  const row = rows[index]!;
+  const { errors, valid } = validate(rows);
+  const last = index === rows.length - 1;
+  const overflow = !replace && count + rows.length > 30;
+  useEffect(() => {
+    // Announce the next row and reset the scroll position on small screens.
+    title.current?.focus({ preventScroll: true });
+    title.current?.closest("dialog")?.scrollTo(0, 0);
+  }, [index]);
+
+  return (
+    <>
+      <h3 ref={title} tabIndex={-1}>
+        Workload {index + 1} of {rows.length}
+        {result.reused && " · Reused in this tab"}
+      </h3>
+      <p>
+        Check estimated values and fill in blank fields. Advanced options start with the manual
+        defaults.
+      </p>
+      <details className="mt-3">
+        <summary>Original description</summary>
+        <p className="whitespace-pre-wrap">{text}</p>
+      </details>
+      {/* Unrecognized model phrases and ambiguous periods are hints, never billing inputs. */}
+      {source.modelMention && !source.model && (
+        <p>“{source.modelMention}” needs an exact provider and model.</p>
+      )}
+      {volumeNote(source) && <p>{volumeNote(source)}</p>}
+      <Fields
+        key={index}
+        row={row}
+        review={source}
+        errors={errors[index]!}
+        update={(next) => setRows(rows.map((item, i) => (i === index ? next : item)))}
+      />
+      {/* Adding is the default. Replacement requires a separate, explicit choice. */}
+      {last && count > 0 && (
+        <div className="intake-target">
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={replace}
+              onChange={(event) => setReplace(event.target.checked)}
+            />
+            Replace {count} existing workload{count === 1 ? "" : "s"}
+          </label>
+          <p>
+            {overflow
+              ? "Adding would exceed 30 workloads. Replace existing workloads or cancel and free up space."
+              : replace
+                ? "Confirmation will remove your existing workloads."
+                : "Confirmation will add the draft to your existing workloads."}
+          </p>
+        </div>
+      )}
+      <div className="intake-actions">
+        {index > 0 && <button onClick={() => select(index - 1)}>Previous</button>}
+        {last ? (
+          <button
+            className="primary"
+            disabled={!valid || overflow}
+            onClick={() => apply(rows, replace)}
+          >
+            Confirm and calculate
+          </button>
+        ) : (
+          <button
+            className="primary"
+            disabled={Object.keys(errors[index]!).length > 0}
+            onClick={() => select(index + 1)}
+          >
+            Next workload <ArrowRight size={16} />
+          </button>
+        )}
+      </div>
+    </>
+  );
+}

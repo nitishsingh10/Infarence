@@ -29,7 +29,7 @@ export default function Home() {
         <footer className="flex flex-wrap items-center justify-between gap-3">
           <span className="flex items-center gap-2">
             <ShieldCheck size={16} />
-            Inputs stay on this device. No API key needed.
+            Manual estimates run locally. AI descriptions go to Groq.
           </span>
           <span>USD · Rates checked {checkedOn}</span>
         </footer>

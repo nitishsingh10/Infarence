@@ -568,3 +568,80 @@ dialog p {
     grid-template-columns: auto minmax(0, 1fr) minmax(60px, 44%);
   }
 }
+
+/* Make AI intake optional and keep the manual workload actions visible alongside it. */
+.describe {
+  width: 100%;
+  background: #f3f0ff;
+  border: 1px solid #e3dcff;
+  padding: 11px 14px;
+  margin: 14px 0 4px;
+  border-radius: 10px;
+}
+.describe:hover {
+  background: #eae5ff;
+}
+.intake {
+  width: min(94%, 610px);
+  max-height: 92dvh;
+  overscroll-behavior: contain;
+}
+.intake textarea {
+  display: block;
+  border: 1px solid #cfd2e0;
+  border-radius: 10px;
+  padding: 12px;
+  width: 100%;
+  resize: vertical;
+}
+.intake .caption {
+  margin-top: -7px;
+  font-size: 12px;
+}
+.intake .error {
+  color: #a71c35;
+  font-size: 13px;
+}
+/* Distinguish inferred values from missing entries without relying on color alone. */
+.inferred {
+  display: inline-block;
+  margin-left: 5px;
+  border-radius: 6px;
+  padding: 1px 5px;
+  background: #fff1d8;
+  color: #814511;
+  font-size: 11px;
+}
+.intake .fields label:has(.inferred) {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.intake-target {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  margin-top: 18px;
+}
+.intake-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 22px;
+}
+.intake-actions .primary {
+  width: auto;
+  padding: 8px 18px;
+  margin-left: auto;
+}
+@media (max-width: 560px) {
+  .intake {
+    padding: 18px;
+  }
+  .intake h2 {
+    font-size: 18px;
+  }
+  .intake .volume {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

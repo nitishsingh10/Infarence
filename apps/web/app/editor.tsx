@@ -7,10 +7,14 @@ import {
   resolveModel,
   sample,
   tasks,
+  type ExtractedRow,
   type Row,
 } from "@infarence/engine";
 import { draft, type Draft } from "./drafts";
 import { formatCount, readCount } from "./display";
+
+import Intake from "./intake";
+import { clearIntake, reviewDraft } from "./intake-client";
 
 type Errors = Partial<Record<keyof Row, string>>;
 type Props = {
@@ -56,6 +60,7 @@ export default function Editor({ rows, errors, active, select, save }: Props) {
       )
     )
       return;
+    clearIntake();
     save(loadSample ? sample.map(draft) : []);
     select(loadSample ? 1 : 0);
   }
@@ -79,6 +84,15 @@ export default function Editor({ rows, errors, active, select, save }: Props) {
           </button>
         </div>
       </div>
+      {/* Append only reviewed workloads unless the visitor explicitly opts into replacement. */}
+      <Intake
+        count={rows.length}
+        Fields={Fields}
+        apply={(added, replaceAll) => {
+          save(replaceAll ? added : [...rows, ...added]);
+          select(replaceAll ? 0 : rows.length);
+        }}
+      />
       {!rows.length && (
         <p className="hint">Add a workload or load the support and ticket tagging sample.</p>
       )}
@@ -154,11 +168,14 @@ function Fields({
   row,
   errors,
   update,
+  review,
 }: {
+  review?: ExtractedRow;
   row: Draft;
   errors: Errors;
   update: (row: Draft) => void;
 }) {
+  const original = review && reviewDraft(review);
   const available = models.filter((m) => m.provider === row.provider);
   const selected = resolveModel(row.provider, row.model);
   const advanced = [
@@ -173,24 +190,42 @@ function Fields({
   // Provider changes must never retain a model from another host.
   function set(key: keyof Row, value: string | boolean) {
     const next = { ...row, [key]: value };
-    if (key === "provider") next.model = models.find((m) => m.provider === value)!.id;
+    if (key === "provider") next.model = review ? "" : models.find((m) => m.provider === value)!.id;
     update(next);
   }
 
   // Use native controls for keyboard and mobile input with field-specific error descriptions.
   function input(key: keyof Row, label: string, options?: readonly string[], percent = false) {
-    const issue = errors[key];
+    // Keep review controls separate from their manual counterparts behind the dialog.
+    const id = review ? "review-" + key : key;
     const value = String(row[key]);
+    const issue = review && !value.trim() ? "Enter a value." : errors[key];
+    const estimated =
+      review &&
+      original?.[key] === value &&
+      value &&
+      (review.inferred.some(
+        (field) => (field === "requests" ? "monthlyRequests" : field) === key,
+      ) ||
+        (key === "monthlyRequests" && review.period !== "month"));
     const attrs = {
-      id: key,
+      id,
       "aria-invalid": !!issue,
-      "aria-describedby": issue ? key + "-error" : undefined,
+      "aria-describedby": issue ? id + "-error" : undefined,
     };
     return (
       <div className="min-w-0">
-        <label htmlFor={key}>{label}</label>
+        <label htmlFor={id}>
+          {label}
+          {estimated && <span className="inferred">Estimated</span>}
+        </label>
         {options ? (
           <select {...attrs} value={value} onChange={(e) => set(key, e.target.value)}>
+            {review && !value && (
+              <option disabled value="">
+                Choose…
+              </option>
+            )}
             {options.map((option) => (
               <option key={option} value={option}>
                 {key === "model" && !flashAliases.includes(option)
@@ -228,7 +263,7 @@ function Fields({
           </div>
         )}
         {issue && (
-          <p className="error" id={key + "-error"}>
+          <p className="error" id={id + "-error"}>
             {value.trim() ? issue : "Enter a value."}
           </p>
         )}
