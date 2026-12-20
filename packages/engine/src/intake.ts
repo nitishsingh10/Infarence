@@ -77,12 +77,60 @@ function standaloneModel(text: string, name: string) {
   return false;
 }
 
+// Match whole words in workload names. Do not let "tags" match an unrelated word or model ID.
+function words(text: string) {
+  return " " + (text.match(/[\p{L}\p{N}]+/gu) ?? []).join(" ") + " ";
+}
+
+// Find a unique sentence, list item or clause using workload evidence independent of the model.
+// Keep version numbers and grouped counts intact. Never assume the LLM returned rows in order.
+function workloadPassages(rows: ExtractedRow[], description: string) {
+  const passages = description
+    .toLowerCase()
+    .split(/(?:[;\r\n]+|[.!?]\s+)/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  // When several workloads occupy a single passage, a model could belong to any of them.
+  if (passages.length < rows.length) return [];
+  if (passages.length === 1) return passages;
+
+  // A literal name or a distinctive volume can establish the passage. Conflicting evidence
+  // and two rows claiming the same passage both require a manual identity choice.
+  const claims = rows.map((row) => {
+    const name = words(row.name.toLowerCase());
+    const count = row.requests;
+    const distinct =
+      count !== null &&
+      !row.inferred.includes("requests") &&
+      rows.filter((other) => other.requests === count).length === 1;
+    const matches = passages.filter((passage) => {
+      if (name.trim() && words(passage).includes(name)) return true;
+      if (!distinct) return false;
+      const quantities = passage.matchAll(
+        /\b(\d[\d,]*)\s+(?:(?:daily|weekly|monthly|annual|yearly)\s+)?(?:requests?|calls?|chats?|tickets?|queries|messages?)\b/g,
+      );
+      return Array.from(quantities).some(
+        (match) => Number(match[1]!.replaceAll(",", "")) === count,
+      );
+    });
+    // For a single workload with an inferred name, accept only one occurrence across passages.
+    if (!matches.length && rows.length === 1 && row.modelMention) {
+      const mention = row.modelMention.toLowerCase();
+      const quoted = passages.filter((p) => p.includes(mention));
+      return quoted.length === 1 ? quoted[0] : undefined;
+    }
+    return matches.length === 1 ? matches[0] : undefined;
+  });
+  return claims.map((p) => (claims.filter((other) => other === p).length === 1 ? p : undefined));
+}
+
 // Require a literal model reference before accepting a catalog ID. A family name cannot select a SKU.
 export function validateExtraction(raw: unknown, description: string): Extraction {
   const extraction = extractionSchema.parse(raw);
-  const text = description.toLowerCase();
+  const passages = workloadPassages(extraction.rows, description);
   return {
-    rows: extraction.rows.map((row) => {
+    rows: extraction.rows.map((row, index) => {
+      const text = passages[index] ?? "";
       const model = row.model && row.provider ? resolveModel(row.provider, row.model) : null;
       const mention = row.modelMention?.toLowerCase();
       const quoted = mention && text.includes(mention);
@@ -91,8 +139,14 @@ export function validateExtraction(raw: unknown, description: string): Extractio
         model &&
         [model.name, model.id, row.model].some((name) => name?.toLowerCase() === mention) &&
         standaloneModel(text, mention);
+      // Remove unsupported provider guesses together with their inference markers. The cleaned
+      // draft must pass the same schema when the browser reads it from the private cache.
+      const provider =
+        exact || (!row.model && text && !row.inferred.includes("provider")) ? row.provider : null;
       return {
         ...row,
+        provider,
+        inferred: provider ? row.inferred : row.inferred.filter((field) => field !== "provider"),
         model: exact ? row.model : null,
         modelMention: quoted ? row.modelMention : null,
       };

@@ -69,6 +69,25 @@ it("books first, sends one strict request, returns only the validated draft", as
   expect(reservationNanoUsd).toBe(131072 * 170 + body.max_completion_tokens * 360);
 });
 
+// A syntactically valid provider response can still attribute a model to the wrong workload.
+it("withholds a copied identity before returning a multi-workload draft to the browser", async () => {
+  const rows = [row, { ...row, name: "Tagging", requests: 20000 }];
+  const api = setup(async () => response(JSON.stringify({ rows })));
+  const result = await request(api)
+    .post("/intake")
+    .send({
+      description:
+        "Support uses GPT-5.4 mini for 100 requests. Tagging uses GPT-4-class for 20,000 requests.",
+    })
+    .expect(200);
+  expect(result.body.draft.rows[0]).toEqual(row);
+  expect(result.body.draft.rows[1]).toMatchObject({
+    provider: null,
+    model: null,
+    modelMention: null,
+  });
+});
+
 // No paid path is reachable through oversized, malformed or cross-origin input.
 it("rejects invalid submissions before admission and keeps the version probe free", async () => {
   const send = vi.fn<typeof fetch>();
