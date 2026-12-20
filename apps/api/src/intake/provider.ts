@@ -69,7 +69,7 @@ export const extractionVersion = createHash("sha256")
       settings,
       intakePrompt,
       jsonSchema,
-      contract: 6,
+      contract: 7,
       catalogVersion,
       qualityVersion,
     }),

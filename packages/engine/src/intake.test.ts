@@ -59,6 +59,43 @@ it("keeps a single workload's model and recovers an explicit daily period", () =
   }
 });
 
+// The same literal workload must yield the same volume for every possible provider period.
+it.each(["unknown", "day", "week", "month", "year"])(
+  "prefers every day over provider period %s",
+  (period) => {
+    const description = "Support uses GPT-6.3 Astra. We process 120 chats every day.";
+    const source = {
+      ...row,
+      model: "gpt-6.3-astra",
+      modelMention: "GPT-6.3 Astra",
+      requests: 120,
+      period,
+    };
+    const result = validateExtraction({ rows: [source] }, description);
+    expect(result.rows[0]?.period).toBe("day");
+    expect(monthlyVolume(result.rows[0]!)).toBe(3650);
+    expect(validateExtraction(result, description)).toEqual(result);
+  },
+);
+
+// Explicit units only apply to their own count, even when two rows have the same volume.
+it("resolves periods per workload and withholds conflicting units", () => {
+  const support = { ...row, requests: 120, period: "year" };
+  const rows = [support, { ...support, name: "Tagging" }];
+  const result = validateExtraction(
+    { rows },
+    "Support handles 120 chats each week. Tagging handles 120 monthly requests.",
+  );
+  expect(result.rows.map(monthlyVolume)).toEqual([520, 120]);
+  for (const text of [
+    "120 chats per day or week",
+    "120 daily chats per month",
+    "120 chats daily and 120 chats weekly",
+  ]) {
+    expect(validateExtraction({ rows: [support] }, text).rows[0]?.period).toBe("unknown");
+  }
+});
+
 // Never borrow a period from a different count or resolve an ambiguous time basis.
 it("leaves unclear volume descriptions for manual review", () => {
   for (const description of [

@@ -141,6 +141,30 @@ test("cancel preserves manual edits, exact resubmission reuses the draft and res
   expect(calls).toEqual({ versions: 3, descriptions: [text, text] });
 });
 
+// A wrong provider period cannot silently turn a daily workload into a monthly one.
+test("uses the explicit daily count in the reviewed draft and final bill", async ({ page }) => {
+  await setup(page, [
+    {
+      ...chat,
+      name: "Support",
+      model: "gpt-6.3-astra",
+      modelMention: "GPT-6.3 Astra",
+      period: "month",
+      inputTokens: 923,
+      outputTokens: 100,
+    },
+  ]);
+  const dialog = await describe(
+    page,
+    "Support uses GPT-6.3 Astra. We process 120 chats every day.",
+  );
+  await dialog.getByText("Create draft").click();
+  await expect(dialog.getByLabel("Monthly requests")).toHaveValue("3,650");
+  await dialog.getByLabel("Replace 2 existing workloads").check();
+  await dialog.getByText("Confirm and calculate").click();
+  await expect(page.locator(".metrics")).toContainText("$41.55");
+});
+
 // A shared name must never let the provider's guess through to the calculator.
 test("requires an explicit host and hosted model for shared Flash names", async ({ page }) => {
   const flash = "DeepSeek V4.1 Flash 1214";

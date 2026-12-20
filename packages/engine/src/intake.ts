@@ -82,23 +82,56 @@ function words(text: string) {
   return " " + (text.match(/[\p{L}\p{N}]+/gu) ?? []).join(" ") + " ";
 }
 
-// Recover an explicit period only when one request count has a clear unit. A following
-// alternative such as "per day or week" and multiple counts both require manual review.
-function statedPeriod(text: string, row: ExtractedRow): ExtractedRow["period"] {
-  if (row.period !== "unknown" || row.requests === null) return row.period;
-  const quantities = Array.from(
-    text.matchAll(/\b(\d[\d,]*)\s+(?:requests?|calls?|chats?|tickets?|queries|messages?)\b/gi),
+// Match the same grouped count and workload units for passage selection and period checking.
+function requestQuantities(text: string) {
+  return Array.from(
+    text.matchAll(
+      /\b(\d{1,3}(?:,\d{3})+|\d+)\s+(?:(daily|weekly|monthly|annual|yearly)\s+)?(?:requests?|calls?|chats?|tickets?|queries|messages?)\b/g,
+    ),
+    (match) => ({
+      count: Number(match[1]!.replaceAll(",", "")),
+      prefix: match[2],
+      end: match.index + match[0].length,
+    }),
   );
-  const match = quantities[0];
-  if (quantities.length !== 1 || !match || Number(match[1]!.replaceAll(",", "")) !== row.requests)
+}
+
+// A stated unit overrides even a confident provider response. Map both "daily chats" and
+// "chats every day" to the original period before computing any monthly average.
+const periods: Record<string, ExtractedRow["period"]> = {
+  day: "day",
+  daily: "day",
+  week: "week",
+  weekly: "week",
+  month: "month",
+  monthly: "month",
+  year: "year",
+  yearly: "year",
+  annual: "year",
+  annually: "year",
+};
+function statedPeriod(text: string, row: ExtractedRow): ExtractedRow["period"] {
+  if (row.requests === null) return row.period;
+  const source = text.toLowerCase();
+  const quantities = requestQuantities(source);
+  if (!quantities.length) return row.period;
+  // A second, different volume cannot supply or erase the unit on this exact count.
+  const matches = quantities.filter((quantity) => quantity.count === row.requests);
+  const match = matches[0];
+  if (!match || matches.length !== 1) return "unknown";
+  const suffix = source.slice(match.end);
+  const unit =
+    /^(?:(?:\s+(?:every|each|per|a)\s+|\s*\/\s*)(day|week|month|year)|\s+(daily|weekly|monthly|yearly|annually))\b/.exec(
+      suffix,
+    );
+  const before = periods[match.prefix ?? ""];
+  const after = periods[unit?.[1] ?? unit?.[2] ?? ""];
+
+  // Never guess between alternative or contradictory units, even if the AI picked one.
+  if (before && after && before !== after) return "unknown";
+  if ((before || after) && /^\s*(?:or\b|\/)/.test(suffix.slice(unit?.[0].length ?? 0)))
     return "unknown";
-  const suffix = text.slice(match.index + match[0].length).toLowerCase();
-  const unit = /^\s+(?:every|each|per|a)\s+(day|week|month|year)(?=\s*(?:[.!?;]|$))/.exec(
-    suffix,
-  )?.[1];
-  return unit === "day" || unit === "week" || unit === "month" || unit === "year"
-    ? unit
-    : "unknown";
+  return before ?? after ?? row.period;
 }
 
 // Find a unique sentence, list item or clause using workload evidence independent of the model.
@@ -134,12 +167,7 @@ function workloadPassages(rows: ExtractedRow[], description: string) {
     const matches = passages.filter((passage) => {
       if (name.trim() && words(passage).includes(name)) return true;
       if (!distinct) return false;
-      const quantities = passage.matchAll(
-        /\b(\d[\d,]*)\s+(?:(?:daily|weekly|monthly|annual|yearly)\s+)?(?:requests?|calls?|chats?|tickets?|queries|messages?)\b/g,
-      );
-      return Array.from(quantities).some(
-        (match) => Number(match[1]!.replaceAll(",", "")) === count,
-      );
+      return requestQuantities(passage).some((quantity) => quantity.count === count);
     });
     return matches.length === 1 ? matches[0] : undefined;
   });
