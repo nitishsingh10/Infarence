@@ -59,10 +59,10 @@ async function setup(page: Page, rows: unknown[] = [chat], error?: string) {
 }
 
 // Real clicks and keystrokes exercise the same submission gate on phones and desktops.
-async function describe(page: Page) {
+async function describe(page: Page, description = text) {
   await page.getByRole("button", { name: "Describe workloads with AI" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Workload description").fill(text);
+  await dialog.getByLabel("Workload description").fill(description);
   return dialog;
 }
 
@@ -139,6 +139,40 @@ test("cancel preserves manual edits, exact resubmission reuses the draft and res
   await dialog.getByText("Create draft").click();
   await expect(dialog.getByText("Workload 1 of 1")).toBeVisible();
   expect(calls).toEqual({ versions: 3, descriptions: [text, text] });
+});
+
+// A shared name must never let the provider's guess through to the calculator.
+test("requires an explicit host and hosted model for shared Flash names", async ({ page }) => {
+  const flash = "DeepSeek V4.1 Flash 1214";
+  await setup(page, [
+    {
+      ...chat,
+      provider: "DeepSeek",
+      model: "deepseek-flash",
+      modelMention: flash,
+      requests: 100000,
+      period: "month",
+      inputTokens: 1000,
+      outputTokens: 200,
+    },
+  ]);
+  const dialog = await describe(
+    page,
+    "We use " + flash + " for 100,000 monthly requests with 1,000 input and 200 output tokens.",
+  );
+  await dialog.getByText("Create draft").click();
+  const confirm = dialog.getByText("Confirm and calculate");
+  const provider = dialog.getByLabel("Provider", { exact: true });
+  const model = dialog.getByLabel("Model", { exact: true });
+  await expect(provider).toHaveValue("");
+  await expect(model).toHaveValue("");
+  await expect(confirm).toBeDisabled();
+  await provider.selectOption("Together AI");
+  await expect(confirm).toBeDisabled();
+  await model.selectOption("deepseek-ai/DeepSeek-V4.1-Flash-1214");
+  await dialog.getByLabel("Replace 2 existing workloads").check();
+  await confirm.click();
+  await expect(page.locator(".metrics")).toContainText("$43.20");
 });
 
 // A timed-out API call must leave the original form accessible with no silent retry.

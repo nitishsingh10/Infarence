@@ -87,6 +87,56 @@ it("does not resolve an invented mention or fill missing identity", () => {
   );
 });
 
+// A shared display name alone cannot establish which host billed the workload.
+const flash = "DeepSeek V4.1 Flash 1214";
+const hosts = [
+  ["DeepSeek", "deepseek-flash"],
+  ["Together AI", "deepseek-ai/DeepSeek-V4.1-Flash-1214"],
+] as const;
+it.each(hosts)("requires independent host evidence for a %s suggestion", (provider, model) => {
+  const candidate: ExtractedRow = {
+    ...row,
+    provider,
+    model,
+    modelMention: flash,
+    inferred: ["provider"],
+  };
+  const resolve = (text: string) => validateExtraction({ rows: [candidate] }, text).rows[0];
+  const ambiguous = { provider: null, model: null, modelMention: flash, inferred: [] };
+  expect(
+    resolve(
+      "We use " + flash + " for 100,000 monthly requests with 1,000 input and 200 output tokens.",
+    ),
+  ).toMatchObject(ambiguous);
+  expect(resolve(flash + " via DeepSeek or Together AI")).toMatchObject(ambiguous);
+  expect(resolve(flash + " is not hosted by " + provider)).toMatchObject(ambiguous);
+  expect(resolve(flash + " via " + provider)).toMatchObject({ provider, model });
+  expect(
+    resolve(flash + " on " + (provider === "DeepSeek" ? "Together AI" : "DeepSeek")),
+  ).toMatchObject(ambiguous);
+  expect(
+    validateExtraction({ rows: [{ ...candidate, model: null, inferred: [] }] }, flash).rows[0],
+  ).toMatchObject(ambiguous);
+  expect(
+    validateExtraction({ rows: [{ ...candidate, modelMention: model }] }, model).rows[0],
+  ).toMatchObject({ provider, model });
+});
+
+// Multiple hosts can appear in one description. A cue must belong to the matching workload.
+it("keeps hosting evidence local and preserves direct Flash aliases", () => {
+  const hosted = { ...row, provider: "Together AI", model: hosts[1][1], modelMention: flash };
+  const result = validateExtraction(
+    { rows: [hosted, { ...hosted, name: "Tagging" }] },
+    "Support uses " + flash + " on Together AI. Tagging uses " + flash + ".",
+  );
+  expect(result.rows[0]).toMatchObject(hosted);
+  expect(result.rows[1]).toMatchObject({ provider: null, model: null });
+  for (const model of ["deepseek-v4-flash", "deepseek-v4-flash-vision-exp"]) {
+    const alias = { ...row, provider: "DeepSeek", model, modelMention: model };
+    expect(validateExtraction({ rows: [alias] }, model).rows[0]).toEqual(alias);
+  }
+});
+
 // A provider may quote just the known substring of an unknown model. Leave that ID unresolved.
 it("requires a complete model phrase even when the extractor supplies a shorter quote", () => {
   const resolve = (text: string) => validateExtraction({ rows: [row] }, text).rows[0]?.model;

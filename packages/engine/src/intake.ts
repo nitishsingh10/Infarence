@@ -124,6 +124,28 @@ function workloadPassages(rows: ExtractedRow[], description: string) {
   return claims.map((p) => (claims.filter((other) => other === p).length === 1 ? p : undefined));
 }
 
+// Remove the model phrase before checking the host. The "DeepSeek" in a Flash display name
+// identifies the model creator and is not independent evidence of a direct API bill.
+function explicitHost(text: string, mention: string | undefined, provider: string) {
+  // Also mask names if the extractor omitted the quotation or supplied a shortened phrase.
+  for (const model of models) text = text.replaceAll(model.name.toLowerCase(), " model ");
+  const context = words(mention ? text.replaceAll(mention, " model ") : text);
+  if (/\b(?:not|never|either|or|maybe|possibly|unsure|instead|versus|vs|without)\b/.test(context))
+    return false;
+  const host = provider.toLowerCase();
+  if (
+    models.some((m) => m.provider !== provider && context.includes(words(m.provider.toLowerCase())))
+  )
+    return false;
+  // Prefer asking the user over treating an incidental provider mention as a hosting statement.
+  const before = ["via", "on", "through", "from", "hosted by", "provider", "direct", "using"];
+  const after = ["api", "s api", "direct", "hosts", "hosted"];
+  return (
+    before.some((cue) => context.includes(" " + cue + " " + host + " ")) ||
+    after.some((cue) => context.includes(" " + host + " " + cue + " "))
+  );
+}
+
 // Require a literal model reference before accepting a catalog ID. A family name cannot select a SKU.
 export function validateExtraction(raw: unknown, description: string): Extraction {
   const extraction = extractionSchema.parse(raw);
@@ -139,15 +161,23 @@ export function validateExtraction(raw: unknown, description: string): Extractio
         model &&
         [model.name, model.id, row.model].some((name) => name?.toLowerCase() === mention) &&
         standaloneModel(text, mention);
+      // Unique IDs and direct aliases identify a host. Shared display names require a separate cue.
+      const shared = models.some(
+        (m) => m.provider !== row.provider && m.name.toLowerCase() === mention,
+      );
+      const supported =
+        row.provider &&
+        text &&
+        (exact || !row.model) &&
+        ((exact && !shared) || explicitHost(text, mention, row.provider));
       // Remove unsupported provider guesses together with their inference markers. The cleaned
       // draft must pass the same schema when the browser reads it from the private cache.
-      const provider =
-        exact || (!row.model && text && !row.inferred.includes("provider")) ? row.provider : null;
+      const provider = supported ? row.provider : null;
       return {
         ...row,
         provider,
         inferred: provider ? row.inferred : row.inferred.filter((field) => field !== "provider"),
-        model: exact ? row.model : null,
+        model: exact && provider ? row.model : null,
         modelMention: quoted ? row.modelMention : null,
       };
     }),
