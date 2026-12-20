@@ -64,18 +64,33 @@ export const extractionSchema = z.strictObject({ rows: z.array(extractionRow).mi
 export type Extraction = z.infer<typeof extractionSchema>;
 export type ExtractedRow = Extraction["rows"][number];
 
+// A shorter catalog name inside a different version, hosted ID or family is not an exact match.
+function standaloneModel(text: string, name: string) {
+  for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + name.length)) {
+    const before = text.slice(0, at);
+    const after = text.slice(at + name.length);
+    if (/[\p{L}\p{N}_./-]$/u.test(before)) continue;
+    if (/^(?:[\p{L}\p{N}_/-]|\.[\p{L}\p{N}]|\s+(?:class|family|equivalent|like)\b)/u.test(after))
+      continue;
+    return true;
+  }
+  return false;
+}
+
 // Require a literal model reference before accepting a catalog ID. A family name cannot select a SKU.
 export function validateExtraction(raw: unknown, description: string): Extraction {
   const extraction = extractionSchema.parse(raw);
+  const text = description.toLowerCase();
   return {
     rows: extraction.rows.map((row) => {
       const model = row.model && row.provider ? resolveModel(row.provider, row.model) : null;
       const mention = row.modelMention?.toLowerCase();
-      const quoted = mention && description.toLowerCase().includes(mention);
+      const quoted = mention && text.includes(mention);
       const exact =
         quoted &&
         model &&
-        [model.name, model.id, row.model].some((name) => name?.toLowerCase() === mention);
+        [model.name, model.id, row.model].some((name) => name?.toLowerCase() === mention) &&
+        standaloneModel(text, mention);
       return {
         ...row,
         model: exact ? row.model : null,

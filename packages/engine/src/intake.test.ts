@@ -42,6 +42,19 @@ it("does not resolve an invented mention or fill missing identity", () => {
   ).toBe("GPT-4-class");
 });
 
+// A provider may quote just the known substring of an unknown model. Leave that ID unresolved.
+it("requires a complete model phrase even when the extractor supplies a shorter quote", () => {
+  const resolve = (text: string) => validateExtraction({ rows: [row] }, text).rows[0]?.model;
+  for (const text of [
+    "GPT-5.4 mini-class",
+    "GPT-5.4 mini family",
+    "GPT-5.4 mini-v2",
+    "host/GPT-5.4 mini",
+  ])
+    expect(resolve(text)).toBeNull();
+  expect(resolve("GPT-5.4 mini-class or GPT-5.4 MINI.")).toBe(row.model);
+});
+
 // Reject the entire extraction on a single invalid row, including injected financial fields.
 it.each([
   { model: "unknown" },

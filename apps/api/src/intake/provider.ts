@@ -50,7 +50,7 @@ export const extractionVersion = createHash("sha256")
       settings,
       intakePrompt,
       jsonSchema,
-      contract: 1,
+      contract: 2,
       catalogVersion,
       qualityVersion,
     }),
