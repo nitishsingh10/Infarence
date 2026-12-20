@@ -1,3 +1,4 @@
+import { intakeConfig, intakeRouter } from "./intake/router.ts";
 import express, { type ErrorRequestHandler } from "express";
 import {
   estimateMonthlyCost,
@@ -10,6 +11,10 @@ import {
 // The server never accepts catalog data or client-computed totals.
 export const app = express();
 app.disable("x-powered-by");
+// Only trust addresses in an explicitly configured reverse proxy network.
+if (process.env.TRUSTED_PROXY_CIDRS) app.set("trust proxy", process.env.TRUSTED_PROXY_CIDRS);
+app.use("/intake", intakeRouter(intakeConfig()));
+
 // Expose a credential-free liveness check for local and production builds.
 app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
@@ -42,11 +47,9 @@ app.post("/estimate", express.json({ limit: "4kb" }), (req, res) => {
 app.post("/optimize", express.json({ limit: "64kb" }), (req, res) => {
   const rows = reportSchema.safeParse(req.body);
   if (!rows.success) {
-    res
-      .status(400)
-      .json({
-        errors: rows.error.issues.map((issue) => ({ path: issue.path, message: issue.message })),
-      });
+    res.status(400).json({
+      errors: rows.error.issues.map((issue) => ({ path: issue.path, message: issue.message })),
+    });
     return;
   }
 
