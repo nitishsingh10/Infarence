@@ -1,5 +1,6 @@
 import express from "express";
 import request from "supertest";
+import { inferable } from "@infarence/engine";
 import { expect, it, vi } from "vitest";
 import { app } from "../app.ts";
 import { intakeRouter } from "./router.ts";
@@ -26,6 +27,12 @@ const row = {
   preference: null,
   inferred: ["name", "task"],
 };
+
+// The provider returns fixed flags. API clients continue to receive validated field names.
+const providerRow = {
+  ...row,
+  inferred: Object.fromEntries(inferable.map((key) => [key, row.inferred.includes(key)])),
+};
 function response(content: string, finish = "stop") {
   return Response.json({
     model: intakeRate.model,
@@ -42,7 +49,7 @@ function setup(send: typeof fetch, overrides: Partial<Parameters<typeof intakeRo
 // Only the untrusted user message includes the description. Validate server pricing and token caps.
 it("books first, sends one strict request, returns only the validated draft", async () => {
   const reserve = vi.fn(async () => "reserved" as const);
-  const send = vi.fn<typeof fetch>(async () => response(JSON.stringify({ rows: [row] })));
+  const send = vi.fn<typeof fetch>(async () => response(JSON.stringify({ rows: [providerRow] })));
   const res = await request(setup(send, { reserve }))
     .post("/intake")
     .set("Origin", origin)
@@ -66,12 +73,17 @@ it("books first, sends one strict request, returns only the validated draft", as
   const schema = body.response_format.json_schema.schema.properties.rows.items;
   expect(schema.additionalProperties).toBe(false);
   expect(schema.required).toEqual(Object.keys(schema.properties));
+  const flags = schema.properties.inferred;
+  expect(flags.type).toBe("object");
+  expect(flags.required).toEqual(inferable);
+  expect(flags.additionalProperties).toBe(false);
+  for (const key of inferable) expect(flags.properties[key]).toEqual({ type: "boolean" });
   expect(reservationNanoUsd).toBe(131072 * 170 + body.max_completion_tokens * 360);
 });
 
 // A syntactically valid provider response can still attribute a model to the wrong workload.
 it("withholds a copied identity before returning a multi-workload draft to the browser", async () => {
-  const rows = [row, { ...row, name: "Tagging", requests: 20000 }];
+  const rows = [providerRow, { ...providerRow, name: "Tagging", requests: 20000 }];
   const api = setup(async () => response(JSON.stringify({ rows })));
   const result = await request(api)
     .post("/intake")
@@ -144,8 +156,37 @@ it("fails closed without a key or when a reservation is uncertain", async () => 
 // Incomplete, malformed, rate-limited and injected provider responses have safe public errors.
 it.each([
   ["invalid_output", () => response("broken")],
-  ["invalid_output", () => response(JSON.stringify({ rows: [{ ...row, savings: 50 }] }))],
-  ["invalid_output", () => response(JSON.stringify({ rows: [row] }), "length")],
+  ["invalid_output", () => response(JSON.stringify({ rows: [{ ...providerRow, savings: 50 }] }))],
+  ["invalid_output", () => response(JSON.stringify({ rows: [providerRow] }), "length")],
+  ["invalid_output", () => response(JSON.stringify({ rows: [row] }))],
+  [
+    "invalid_output",
+    () =>
+      response(
+        JSON.stringify({
+          rows: [{ ...providerRow, inferred: { ...providerRow.inferred, price: true } }],
+        }),
+      ),
+  ],
+  [
+    "invalid_output",
+    () =>
+      response(
+        JSON.stringify({
+          rows: [{ ...providerRow, inferred: { ...providerRow.inferred, preference: true } }],
+        }),
+      ),
+  ],
+  // Reject the exact class of failure observed with live Groq. Never leak its failed generation.
+  [
+    "invalid_output",
+    () =>
+      Response.json(
+        { error: { code: "json_validate_failed", failed_generation: "private" } },
+        { status: 400 },
+      ),
+  ],
+  ["provider", () => new Response("internal", { status: 400 })],
   ["provider_limit", () => new Response("internal", { status: 429 })],
   ["provider", () => new Response("internal", { status: 500 })],
 ] as const)("handles %s without retry", async (code, reply) => {
