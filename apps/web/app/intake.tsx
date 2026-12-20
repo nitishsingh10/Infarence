@@ -3,7 +3,7 @@ import { ArrowRight, Sparkles, X } from "lucide-react";
 import type { ExtractedRow, Row } from "@infarence/engine";
 import { validate, type Draft } from "./drafts";
 import { formatCount } from "./display";
-import { explainFailure, requestDraft, reviewDraft } from "./intake-client";
+import { explainFailure, refreshIntakeExpiry, requestDraft, reviewDraft } from "./intake-client";
 
 // Only a confirmed set of editable fields can cross into the manual estimator.
 type Props = {
@@ -21,6 +21,12 @@ type Result = Awaited<ReturnType<typeof requestDraft>>;
 // Keep the opener mounted so native dialog focus restoration works after a cancel or confirmation.
 export default function Intake(props: Props) {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    // Prune expired drafts even if this visit stays entirely in the manual form.
+    refreshIntakeExpiry();
+    window.addEventListener("pageshow", refreshIntakeExpiry);
+    return () => window.removeEventListener("pageshow", refreshIntakeExpiry);
+  }, []);
   return (
     <>
       <button className="describe" aria-haspopup="dialog" onClick={() => setOpen(true)}>

@@ -1,5 +1,5 @@
 import { it, expect, afterEach, vi } from "vitest";
-import { clearIntake, requestDraft, reviewDraft, ttl } from "./intake-client";
+import { clearIntake, refreshIntakeExpiry, requestDraft, reviewDraft, ttl } from "./intake-client";
 
 // Isolate the simulated browser session. Only mocked network responses are allowed here.
 const row = {
@@ -18,6 +18,8 @@ const row = {
   inferred: ["name"],
 };
 function session() {
+  vi.stubGlobal("location", { hostname: "localhost" });
+  vi.stubEnv("NEXT_PUBLIC_API_ORIGIN", "");
   const storage = new Map<string, string>();
   vi.stubGlobal("sessionStorage", {
     getItem: (key: string) => storage.get(key),
@@ -30,6 +32,7 @@ afterEach(() => {
   clearIntake();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 const submit = (text: string) => requestDraft(text, new AbortController().signal);
 
@@ -62,6 +65,32 @@ it("reuses only identical, version-matched data in one session for under 30 minu
   session();
   expect((await submit(text + " 2")).reused).toBe(false);
   expect(calls).toBe(7);
+});
+
+// Restore timers on reload and delete expired entries without another submission.
+it("clears the cache after reload even when the user never asks for a second draft", async () => {
+  vi.useFakeTimers();
+  const store = session();
+  vi.stubGlobal("fetch", async () => Response.json({ version: "v1", draft: { rows: [row] } }));
+  await submit("support");
+  vi.clearAllTimers();
+  vi.advanceTimersByTime(ttl - 1);
+  refreshIntakeExpiry();
+  expect(store.size).toBe(1);
+  vi.advanceTimersByTime(1);
+  expect(store.size).toBe(0);
+});
+
+// A missing or insecure production setting fails before sending a description anywhere.
+it("disables extraction on a public site without a secure API origin", async () => {
+  session();
+  vi.stubGlobal("location", { hostname: "public.example" });
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  await expect(submit("private")).rejects.toThrow("unavailable");
+  vi.stubEnv("NEXT_PUBLIC_API_ORIGIN", "http://localhost:4000");
+  await expect(submit("private")).rejects.toThrow("unavailable");
+  expect(fetch).not.toHaveBeenCalled();
 });
 
 // Malformed server data must never be reusable or silently submitted as manual fields.

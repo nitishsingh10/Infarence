@@ -29,9 +29,8 @@ async function fingerprint(text: string, version: string) {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-// Restore only fresh, valid data. Never extend the original lifetime on a read.
-function cached(text: string, key: string | null): Extraction | null {
-  if (!key) return null;
+// Reloading a tab loses its timers but preserves storage. Restore only the original time remaining.
+export function refreshIntakeExpiry(): { key: string; draft: unknown } | null {
   try {
     const raw = sessionStorage.getItem(cacheKey);
     if (!raw) return null;
@@ -43,7 +42,19 @@ function cached(text: string, key: string | null): Extraction | null {
     }
     clearTimeout(expiry);
     expiry = setTimeout(clearIntake, ttl - age);
-    return entry.key === key ? validateExtraction(entry.draft, text) : null;
+    return entry;
+  } catch {
+    clearIntake();
+    return null;
+  }
+}
+
+// Recheck expiry on every read, even if a background tab's timer was suspended.
+function cached(text: string, key: string | null): Extraction | null {
+  const entry = refreshIntakeExpiry();
+  if (!key || entry?.key !== key) return null;
+  try {
+    return validateExtraction(entry.draft, text);
   } catch {
     clearIntake();
     return null;
@@ -52,8 +63,12 @@ function cached(text: string, key: string | null): Extraction | null {
 
 // Only the explicit extraction action reaches this function. A version check is free.
 export async function requestDraft(description: string, cancel: AbortSignal) {
-  const base = process.env.NEXT_PUBLIC_API_ORIGIN || "http://localhost:4000";
+  // A deployed frontend without a configured API must never send data to a visitor's localhost.
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+  const base = process.env.NEXT_PUBLIC_API_ORIGIN || (local ? "http://localhost:4000" : "");
+  if (!base) throw new Error("unavailable");
   const url = new URL("/intake", base);
+  if (!local && url.protocol !== "https:") throw new Error("unavailable");
   const signal = AbortSignal.any([cancel, AbortSignal.timeout(32000)]);
   const options = { signal, cache: "no-store", credentials: "omit", redirect: "error" } as const;
   const info = await fetch(url + "/version", options);
