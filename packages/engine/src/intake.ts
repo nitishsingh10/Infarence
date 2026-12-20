@@ -1,0 +1,93 @@
+import { z } from "zod";
+import { flashAliases, models, resolveModel } from "./catalog.ts";
+import { tasks, preferences } from "./quality.ts";
+import { rowFields } from "./workloads.ts";
+
+// These are the only attributes the extractor can infer. Billing decisions never cross this boundary.
+export const inferable = [
+  "name",
+  "provider",
+  "task",
+  "preference",
+  "requests",
+  "inputTokens",
+  "outputTokens",
+  "prefix",
+  "delay",
+] as const;
+export const descriptionSchema = z.strictObject({
+  description: z
+    .string()
+    .max(4000)
+    .refine((s) => s.trim().length > 0),
+});
+
+// Every key is required for strict structured output. Unknown values must be explicit nulls.
+const fields = rowFields.shape;
+const extractionRow = z
+  .strictObject({
+    name: fields.name,
+    provider: z.enum([...new Set(models.map((m) => m.provider))]).nullable(),
+    model: z.enum([...models.map((m) => m.id), ...flashAliases]).nullable(),
+    modelMention: z.string().min(1).max(120).nullable(),
+    task: z.enum(tasks).nullable(),
+    preference: z.enum(preferences).nullable(),
+    requests: fields.monthlyRequests.nullable(),
+    period: z.enum(["month", "week", "day", "year", "unknown"]),
+    inputTokens: fields.inputTokens.nullable(),
+    outputTokens: fields.outputTokens.nullable(),
+    prefix: fields.prefix.nullable(),
+    delay: fields.delay.nullable(),
+    inferred: z.array(z.enum(inferable)).max(inferable.length),
+  })
+  .superRefine((row, ctx) => {
+    // Reject mismatched hosts and made-up exact identities. Free-form mentions are review hints only.
+    if (row.model && (!row.provider || !resolveModel(row.provider, row.model))) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["model"],
+        message: "Unsupported model and provider pair.",
+      });
+    }
+    if (
+      new Set(row.inferred).size !== row.inferred.length ||
+      row.inferred.some((key) => row[key] === null)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["inferred"],
+        message: "Only mark populated fields once.",
+      });
+    }
+  });
+export const extractionSchema = z.strictObject({ rows: z.array(extractionRow).min(1).max(8) });
+export type Extraction = z.infer<typeof extractionSchema>;
+export type ExtractedRow = Extraction["rows"][number];
+
+// Require a literal model reference before accepting a catalog ID. A family name cannot select a SKU.
+export function validateExtraction(raw: unknown, description: string): Extraction {
+  const extraction = extractionSchema.parse(raw);
+  return {
+    rows: extraction.rows.map((row) => {
+      const model = row.model && row.provider ? resolveModel(row.provider, row.model) : null;
+      const mention = row.modelMention?.toLowerCase();
+      const quoted = mention && description.toLowerCase().includes(mention);
+      const exact =
+        quoted &&
+        model &&
+        [model.name, model.id, row.model].some((name) => name?.toLowerCase() === mention);
+      return {
+        ...row,
+        model: exact ? row.model : null,
+        modelMention: quoted ? row.modelMention : null,
+      };
+    }),
+  };
+}
+
+// Convert only explicit periods, retaining the original amount for inspection during review.
+export function monthlyVolume(row: ExtractedRow) {
+  if (row.requests === null || row.period === "unknown") return null;
+  const periods = { month: 12, week: 52, day: 365, year: 1 };
+  return Math.round((row.requests * periods[row.period]) / 12);
+}
