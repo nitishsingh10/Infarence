@@ -1,0 +1,151 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// No production or developer API may receive a test save or lead.
+const backend = "http://127.0.0.1:4197";
+const enabled = !!process.env.TEST_DATABASE_URL;
+const id = "eb51285a-d048-4cb3-8ce3-9cc3d21d13ab";
+const headers = { "Access-Control-Allow-Origin": "*" };
+async function start(page: Page) {
+  await page.goto("/");
+  await expect(page.locator(".savings")).toContainText("$534.92");
+}
+
+// At the two extremes, call and alert signups must remain separate from transactional email.
+test("offers a call or alerts without bundling consent", async ({ page }) => {
+  const leads: unknown[] = [];
+  await page.route("**/reports**", (route) => {
+    const lead = route.request().url().endsWith("/contact");
+    if (lead) leads.push(route.request().postDataJSON());
+    return route.fulfill({
+      headers,
+      json: lead ? { stored: true, delivery: "not_requested" } : { id },
+    });
+  });
+  await start(page);
+  await page.locator("#monthlyRequests").fill("2000000");
+  await page.getByRole("button", { name: "Request a Meterline call" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Contact me", { exact: false })).toBeChecked();
+  await dialog.getByLabel("Email address").fill("person@example.org");
+  await dialog.getByText("Save my request").click();
+  await expect(dialog.getByRole("status")).toContainText("call request");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Remove Live support assistant" }).click();
+  await page.locator("#monthlyRequests").fill("1000");
+  await page.getByRole("button", { name: "Get price alerts" }).click();
+  await dialog.getByLabel("Email address").fill("person@example.org");
+  await dialog.getByText("Save my request").click();
+  await expect(dialog.getByRole("status")).toContainText("alert signup");
+  expect(leads).toEqual([
+    { email: "person@example.org", delivery: false, followUp: true, alerts: false },
+    { email: "person@example.org", delivery: false, followUp: false, alerts: true },
+  ]);
+});
+
+// A failed save never produces a fake link, and a failed email never loses a real saved link.
+test("retains a saved link and retries only the failed step", async ({ page }) => {
+  const keys: string[] = [];
+  let attempts = 0;
+  await page.route("**/reports**", (route) => {
+    const request = route.request();
+    if (request.url().endsWith("/contact")) {
+      attempts++;
+      return route.fulfill({
+        headers,
+        json: { stored: true, delivery: attempts === 1 ? "failed" : "accepted" },
+      });
+    }
+    keys.push(request.postDataJSON().requestId);
+    return route.fulfill({
+      headers,
+      status: keys.length === 1 ? 503 : 201,
+      json: keys.length === 1 ? { error: "unavailable" } : { id },
+    });
+  });
+  await start(page);
+  await page.getByRole("button", { name: "Email report" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Email address").fill("reader@example.org");
+  await dialog.getByText("Save my request").click();
+  await expect(dialog.getByRole("alert")).toContainText("couldn’t confirm the save");
+  await expect(dialog.getByLabel("Saved report link")).toHaveCount(0);
+  await dialog.getByText("Save my request").click();
+  await expect(dialog.getByRole("status")).toContainText("couldn’t confirm email");
+  await expect(dialog.getByLabel("Saved report link")).toHaveValue(new RegExp(id));
+  await dialog.getByText("Submit again").click();
+  await expect(dialog.getByRole("status")).toContainText("accepted");
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toBe(keys[1]);
+  expect(attempts).toBe(2);
+});
+
+// Route browser writes to the same isolated Express instance as the server-rendered page.
+test("saves privately, renders crawler metadata and forks a report without changing the original", async ({
+  page,
+  request,
+  context,
+}) => {
+  test.skip(!enabled, "Requires the isolated PostgreSQL test service");
+  await page.route("**/reports**", async (route) => {
+    const req = route.request();
+    const response = await route.fetch({ url: backend + new URL(req.url()).pathname });
+    await route.fulfill({ response, headers });
+  });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await start(page);
+  await page.locator("#name").fill("ConfidentialWorkload");
+  await page.getByRole("button", { name: "Save & share" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Anyone with it can see");
+  await expect(dialog.getByLabel("Email address")).toHaveCount(0);
+  await dialog.getByText("Create report link").click();
+  const link = await dialog.getByLabel("Saved report link").inputValue();
+  await dialog.getByText("Copy link").click();
+  await expect(dialog.getByText("Copied", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+
+  // Attach a lead, then inspect both public API data and the entire pre-hydration HTML.
+  await dialog.getByText("Email & contact options").click();
+  await dialog.getByLabel("Email address").fill("private@example.org");
+  await dialog.getByText("Company details (optional)").click();
+  await dialog.getByLabel("Company", { exact: true }).fill("SecretBusiness");
+  await dialog.getByLabel("Role", { exact: true }).fill("PrivateRole");
+  await dialog.getByText("Save my request").click();
+  await expect(dialog.getByRole("status")).toContainText("Email delivery is unavailable");
+  const html = await (await request.get(link, { headers: { "User-Agent": "Twitterbot" } })).text();
+  const payload = await (await request.get(backend + "/reports/" + link.split("/").at(-1))).text();
+  for (const privateField of [
+    "ConfidentialWorkload",
+    "private@example.org",
+    "SecretBusiness",
+    "PrivateRole",
+  ]) {
+    expect(html).not.toContain(privateField);
+    expect(payload).not.toContain(privateField);
+  }
+  const head = html.split("</head>")[0]!;
+  expect(head).toContain('property="og:image" content="' + link + '/card"');
+  expect(head).toContain('name="twitter:card" content="summary_large_image"');
+  expect(head).toContain("$534.92");
+  const card = await request.get(link + "/card");
+  expect(card.headers()["content-type"]).toContain("image/png");
+  const png = await card.body();
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+
+  // Editing must use a new save key, with the previous public bill and private editor unchanged.
+  await page.goto(link);
+  await expect(page.locator(".savings")).toContainText("$534.92");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByText("Edit a copy").click();
+  await page.locator("#monthlyRequests").fill("50000");
+  await page.getByRole("button", { name: "Save & share" }).click();
+  await dialog.getByText("Create report link").click();
+  const fork = await dialog.getByLabel("Saved report link").inputValue();
+  expect(fork).not.toBe(link);
+  await page.goto(fork);
+  await expect(page.locator(".savings")).toContainText("$449.96");
+  await page.goto(link);
+  await expect(page.locator(".savings")).toContainText("$534.92");
+  await page.goto("/");
+  await expect(page.locator(".row-title").last()).toContainText("ConfidentialWorkload");
+});
