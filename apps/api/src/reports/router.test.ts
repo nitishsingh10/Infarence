@@ -2,8 +2,9 @@ import { readFile } from "node:fs/promises";
 import express from "express";
 import pg from "pg";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { sample, USD, reportId } from "@infarence/engine";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { sample, USD, reportId, snapshot } from "@infarence/engine";
+import { resend } from "./email.ts";
 import { reportRouter } from "./router.ts";
 import { reportStore } from "./store.ts";
 
@@ -18,6 +19,10 @@ it("rejects untrusted origins, oversized requests and unavailable storage", asyn
     .send({ rows: ["a".repeat(70000)] })
     .expect(413);
   await api.post("/reports").send({}).expect(503);
+  await api
+    .post("/reports/" + crypto.randomUUID() + "/contact")
+    .send({ company: "x".repeat(4500) })
+    .expect(413);
   await api.get("/reports/1").expect(404);
 });
 
@@ -74,6 +79,82 @@ describe.skipIf(!url)("report storage", () => {
     await api.post(path + "/copied").expect(204);
     expect((await api.get(path)).body).toEqual(publicData.body);
     await api.get("/reports/" + crypto.randomUUID()).expect(404);
+  });
+
+  // Mock only the Resend transport. The HTTP routes and shared delivery lock use PostgreSQL.
+  it("stores a private lead before delivery and retries failures with one stable key", async () => {
+    const id = await store.save(crypto.randomUUID(), snapshot(sample));
+    const path = "/reports/" + id;
+    const lead = {
+      email: "Test@Example.org",
+      delivery: true,
+      company: "PrivateCompany",
+      role: "Engineer",
+      band: "Under $1,000",
+      followUp: true,
+      alerts: false,
+    };
+    const send = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new Error("private provider error"))
+      .mockResolvedValueOnce(Response.json({ id: "accepted-id" }));
+    const mail = resend("fake", "reports@example.org", "https://example.org", send);
+    const backend = request(express().use("/reports", reportRouter({ origin, store, mail })));
+    const submit = () => backend.post(path + "/contact").send(lead);
+    await submit().expect(200, { stored: true, delivery: "failed" });
+    const retries = await Promise.all([submit(), submit()]);
+    expect(retries.map((r) => r.body.delivery)).toContain("accepted");
+    await submit().expect(200, { stored: true, delivery: "accepted" });
+    expect(send).toHaveBeenCalledTimes(2);
+    const options = send.mock.calls[0]![1]!;
+    expect(options.headers).toEqual(send.mock.calls[1]![1]!.headers);
+    expect(new Headers(options.headers).get("Idempotency-Key")).toMatch(/^infarence-report\//);
+    expect(String(options.body)).toContain("https://example.org/r/" + id);
+    expect(String(options.body)).not.toContain(lead.company);
+    const stored = await pool.query(
+      "SELECT email,follow_up,alerts,delivery FROM report_leads WHERE report_id=$1",
+      [id],
+    );
+    expect(stored.rows).toEqual([
+      { email: "test@example.org", follow_up: true, alerts: false, delivery: "accepted" },
+    ]);
+    const publicData = await backend.get(path).expect(200);
+    for (const value of [
+      "test@example.org",
+      lead.company,
+      lead.role,
+      lead.band,
+      "follow_up",
+      "delivery",
+    ])
+      expect(publicData.text).not.toContain(value);
+  });
+
+  // Use a separate limiter namespace to exercise unconfigured and opt-in-only flows.
+  it("never claims delivery without a configured mailer and rejects invalid contacts", async () => {
+    const isolated = reportStore(pool, "z".repeat(32));
+    const backend = request(express().use("/reports", reportRouter({ origin, store: isolated })));
+    const id = await isolated.save(crypto.randomUUID(), snapshot(sample));
+    const path = "/reports/" + id + "/contact";
+    const lead = { email: "alerts@example.org", delivery: false, alerts: true, followUp: false };
+    await backend
+      .post(path)
+      .send({ ...lead, email: "wrong" })
+      .expect(400);
+    await backend
+      .post(path)
+      .send({ ...lead, extra: true })
+      .expect(400);
+    await backend.post(path).send(lead).expect(200, { stored: true, delivery: "not_requested" });
+    await backend
+      .post(path)
+      .send({ ...lead, delivery: true })
+      .expect(200, { stored: true, delivery: "unavailable" });
+    await backend
+      .post("/reports/" + crypto.randomUUID() + "/contact")
+      .send(lead)
+      .expect(404);
+    await backend.post(path).send(lead).expect(429);
   });
 
   // Test the shared limit independently of the database connection that writes the report.

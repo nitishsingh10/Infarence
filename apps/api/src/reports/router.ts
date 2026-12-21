@@ -1,20 +1,38 @@
 import express from "express";
-import { reportId, saveSchema, serializeSnapshot, snapshot } from "@infarence/engine";
+import {
+  contactSchema,
+  reportId,
+  saveSchema,
+  serializeSnapshot,
+  snapshot,
+} from "@infarence/engine";
+import { resend, type Mailer } from "./email.ts";
 import { browserOrigin } from "../origin.ts";
 import { connectReports, type ReportStore } from "./store.ts";
 
-type Config = { origin: string; store?: ReportStore };
+type Config = { origin: string; store?: ReportStore; mail?: Mailer };
 
 // Database credentials and rate-limit keys are backend-only. No local success fallback.
 export function reportConfig(): Config {
-  const { DATABASE_URL: url, INTAKE_IP_SECRET: secret, WEB_ORIGIN: origin } = process.env;
+  const {
+    DATABASE_URL: url,
+    INTAKE_IP_SECRET: secret,
+    WEB_ORIGIN: origin,
+    RESEND_API_KEY: key,
+    RESEND_FROM: from,
+  } = process.env;
   return {
     origin: origin ?? "http://localhost:3000",
     store: url && secret && secret.length >= 32 ? connectReports(url, secret) : undefined,
+    // A localhost URL is unusable to a recipient on another device.
+    mail:
+      key && from && origin && origin.startsWith("https://")
+        ? resend(key, from, origin)
+        : undefined,
   };
 }
 
-export function reportRouter({ store, origin }: Config) {
+export function reportRouter({ store, origin, mail }: Config) {
   const router = express.Router();
   router.use(browserOrigin(origin));
   // Validate URL tokens before querying the database. No enumeration or list route.
@@ -38,6 +56,31 @@ export function reportRouter({ store, origin }: Config) {
     const id = await store.save(parsed.data.requestId, snapshot(parsed.data.rows));
     if (!id) return res.status(409).json({ error: "conflict" });
     res.status(201).json({ id });
+  });
+
+  // Persist explicit requests before contacting Resend. Responses never include lead data.
+  router.post("/:id/contact", express.json({ limit: "4kb", inflate: false }), async (req, res) => {
+    if (!store) return res.status(503).json({ error: "unavailable" });
+    if (!(await store.allow(req.ip ?? "", "contact")))
+      return res.status(429).json({ error: "rate" });
+    const parsed = contactSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "invalid" });
+    const lead = await store.capture(req.params.id, parsed.data);
+    if (!lead) return res.status(404).json({ error: "missing" });
+    const saved = (delivery: string) => res.json({ stored: true, delivery });
+    if (!parsed.data.delivery) return saved("not_requested");
+    if (!mail) return saved("unavailable");
+    // Duplicate and in-flight submissions share one send. A network timeout can be retried
+    // manually with the original idempotency key even if acceptance was uncertain.
+    try {
+      const status = await store.claim(lead);
+      if (status !== "claimed") return saved(status);
+      const accepted = await mail(parsed.data.email, req.params.id, lead).catch(() => false);
+      await store.finish(lead, accepted);
+      return saved(accepted ? "accepted" : "failed");
+    } catch {
+      return saved("pending");
+    }
   });
 
   // Clipboard events contain only the public link ID. No IP or visitor profile is recorded.
