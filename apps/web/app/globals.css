@@ -726,3 +726,51 @@ dialog p {
     padding: 8px;
   }
 }
+
+/* Separate the frozen report from a locally editable copy on every screen size. */
+.report-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 36px 0;
+}
+.report-heading p {
+  font-size: 15px;
+  color: var(--muted);
+  margin-top: 10px;
+}
+.report-heading button {
+  border: 1px solid #cec6fc;
+  border-radius: 10px;
+  padding: 10px 16px;
+  background: white;
+  color: #5234ce;
+}
+.saved-report #breakdown {
+  margin-top: 0;
+  min-width: 0;
+}
+.saved-report #breakdown h2 {
+  font-size: 22px;
+}
+.saved-report .recommendation {
+  padding-top: 14px;
+}
+.saved-report .recommendation h4 {
+  margin-top: 0 !important;
+}
+.saved-report #breakdown code {
+  overflow-wrap: anywhere;
+}
+@media (min-width: 1024px) {
+  .saved-report aside {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .saved-report #breakdown {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
