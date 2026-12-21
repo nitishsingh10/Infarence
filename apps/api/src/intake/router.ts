@@ -1,3 +1,4 @@
+import { browserOrigin } from "../origin.ts";
 import express from "express";
 import { descriptionSchema } from "@infarence/engine";
 import { connectGuard, type Reserve } from "./guard.ts";
@@ -29,19 +30,7 @@ export function intakeConfig(): IntakeConfig {
 // Keep the endpoint independently testable with injected transport and admission control.
 export function intakeRouter(config: IntakeConfig) {
   const router = express.Router();
-  router.use((req, res, next) => {
-    // Allow only the configured web origin. Non-browser clients still face the shared guards.
-    res.set("Cache-Control", "private, no-store").vary("Origin");
-    const origin = req.get("origin");
-    if (origin && origin !== config.origin) return res.status(403).json({ error: "origin" });
-    if (origin) res.set("Access-Control-Allow-Origin", origin);
-    if (req.method === "OPTIONS") {
-      res.set("Access-Control-Allow-Methods", "GET, POST");
-      res.set("Access-Control-Allow-Headers", "Content-Type");
-      return res.sendStatus(204);
-    }
-    next();
-  });
+  router.use(browserOrigin(config.origin));
   // This free check lets a tab reject stale drafts after a backend release.
   router.get("/version", (_req, res) => {
     res.json({ version: extractionVersion });

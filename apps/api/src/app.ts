@@ -1,3 +1,4 @@
+import { reportConfig, reportRouter } from "./reports/router.ts";
 import { intakeConfig, intakeRouter } from "./intake/router.ts";
 import express, { type ErrorRequestHandler } from "express";
 import {
@@ -14,6 +15,7 @@ app.disable("x-powered-by");
 // Only trust addresses in an explicitly configured reverse proxy network.
 if (process.env.TRUSTED_PROXY_CIDRS) app.set("trust proxy", process.env.TRUSTED_PROXY_CIDRS);
 app.use("/intake", intakeRouter(intakeConfig()));
+app.use("/reports", reportRouter(reportConfig()));
 
 // Expose a credential-free liveness check for local and production builds.
 app.get("/health", (_req, res) => {
