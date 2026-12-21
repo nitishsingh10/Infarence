@@ -1,3 +1,5 @@
+// Owns browser drafts and live pricing. Shared copies stay isolated from local storage.
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -12,7 +14,7 @@ import Breakdown from "./breakdown";
 export default function Estimator({ copy }: { copy?: Draft[] }) {
   const [rows, setRows] = useState(() => copy ?? examples());
   const [active, select] = useState(copy ? 0 : 1);
-  const [warning, warn] = useState("");
+  const [warning, setWarning] = useState("");
   const [ready, setReady] = useState(!!copy);
 
   useEffect(() => {
@@ -20,6 +22,7 @@ export default function Estimator({ copy }: { copy?: Draft[] }) {
     if (copy) {
       return;
     }
+
     // Avoid writing the sample over stored drafts during an initial render or Strict Mode replay.
     queueMicrotask(() => {
       try {
@@ -31,33 +34,40 @@ export default function Estimator({ copy }: { copy?: Draft[] }) {
           select(0);
         }
       } catch {
-        warn("Saved inputs could not be read. Showing the sample.");
+        setWarning("Saved inputs could not be read. Showing the sample.");
       }
       setReady(true);
     });
   }, [copy]);
 
   // Storage failures leave the in-memory form usable. Reset removes the persisted user data.
-  function save(next: Draft[]) {
+  function saveLocalDrafts(next: Draft[]) {
     setRows(next);
     if (copy) {
       return;
     }
+
     try {
       if (next.length) {
         localStorage.setItem(storageKey, JSON.stringify(next));
       } else {
         localStorage.removeItem(storageKey);
       }
-      warn("");
+      setWarning("");
     } catch {
-      warn("Device storage unavailable. Changes only last until reload.");
+      setWarning("Device storage unavailable. Changes only last until reload.");
     }
   }
 
   // Recompute from validated values. No requests leave the browser and no invalid row is omitted.
   const { valid, errors } = validate(rows);
   const report = valid ? optimize(valid) : null;
+
+  // Reopen the matching editor and wait for its input to mount before restoring focus.
+  function editFromBreakdown(index: number) {
+    select(index);
+    requestAnimationFrame(() => document.getElementById("name")?.focus());
+  }
 
   if (!ready) {
     return <p role="status">Loading workloads…</p>;
@@ -66,9 +76,16 @@ export default function Estimator({ copy }: { copy?: Draft[] }) {
     <>
       {warning && <p role="alert">{warning}</p>}
       <div className="cards grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.14fr_1fr]">
-        <Editor rows={rows} active={active} select={select} save={save} errors={errors} />
+        <Editor
+          rows={rows}
+          active={active}
+          select={select}
+          saveLocalDrafts={saveLocalDrafts}
+          errors={errors}
+        />
         {report ? (
           <Summary report={report}>
+            {/* Changing an input resets the public link. Only Share can persist a snapshot. */}
             <Share
               key={JSON.stringify(valid)}
               rows={valid}
@@ -87,15 +104,7 @@ export default function Estimator({ copy }: { copy?: Draft[] }) {
         )}
       </div>
       {/* Return directly to the selected row for keyboard and pointer users. */}
-      {report && (
-        <Breakdown
-          report={report}
-          edit={(index) => {
-            select(index);
-            requestAnimationFrame(() => document.getElementById("name")?.focus());
-          }}
-        />
-      )}
+      {report && <Breakdown report={report} edit={editFromBreakdown} />}
     </>
   );
 }

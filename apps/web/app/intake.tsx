@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState, type ComponentType } from "react";
+// Keeps AI suggestions in a temporary dialog until every row is reviewed and confirmed.
+
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Sparkles, X } from "lucide-react";
-import { monthlyAverage, type ExtractedRow, type Row } from "@infarence/engine";
+import { monthlyAverage, type ExtractedRow } from "@infarence/engine";
 import { validate, type Draft } from "./drafts";
+import WorkloadFields from "./workload-fields";
 import { formatCount, readCount } from "./display";
 import { explainFailure, refreshIntakeExpiry, requestDraft, reviewDraft } from "./intake-client";
 
@@ -10,24 +13,21 @@ type Props = {
   count: number;
   personalCount: number;
   apply: (rows: Draft[], replace: boolean) => void;
-  Fields: ComponentType<{
-    row: Draft;
-    errors: Partial<Record<keyof Row, string>>;
-    update: (row: Draft) => void;
-    review: ExtractedRow;
-  }>;
 };
+
 type Result = Awaited<ReturnType<typeof requestDraft>>;
 
 // Keep the opener mounted so native dialog focus restoration works after a cancel or confirmation.
 export default function Intake(props: Props) {
   const [open, setOpen] = useState(false);
+
   useEffect(() => {
     // Prune expired drafts even if this visit stays entirely in the manual form.
     refreshIntakeExpiry();
     window.addEventListener("pageshow", refreshIntakeExpiry);
     return () => window.removeEventListener("pageshow", refreshIntakeExpiry);
   }, []);
+
   return (
     <>
       <button className="describe" aria-haspopup="dialog" onClick={() => setOpen(true)}>
@@ -47,6 +47,7 @@ function IntakeDialog({ dismiss, apply, ...props }: Props & { dismiss: () => voi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
+
   useEffect(() => {
     // Never continue a browser request after navigating away.
     dialog.current?.showModal();
@@ -195,9 +196,29 @@ function volumeNote(row: ExtractedRow, entered: string) {
   );
 }
 
+// Describe the exact merge behavior implemented by the editor before changing any rows.
+function confirmationNote(
+  count: number,
+  personalCount: number,
+  replace: boolean,
+  overflow: boolean,
+) {
+  if (overflow) {
+    return "Adding would exceed 30 workloads. Replace existing workloads or cancel and free up space.";
+  }
+  if (replace) {
+    return personalCount === 0
+      ? "Confirmation will replace the sample workloads with your draft."
+      : "Confirmation will remove your existing workloads.";
+  }
+  if (personalCount > 0 && personalCount < count) {
+    return "Confirmation will keep your work and replace only untouched samples.";
+  }
+  return "Confirmation will add the draft to your existing workloads.";
+}
+
 // Each row must pass manual validation before advancing. No cost engine runs on these drafts.
 function Review({
-  Fields,
   apply,
   count,
   personalCount,
@@ -209,12 +230,14 @@ function Review({
   // Preselect full replacement only when every existing row is an untouched example.
   const [replace, setReplace] = useState(count > 0 && personalCount === 0);
   const title = useRef<HTMLHeadingElement>(null);
+
   const source = result.draft.rows[index]!;
   const row = rows[index]!;
   const note = volumeNote(source, row.monthlyRequests);
   const { errors, valid } = validate(rows);
   const last = index === rows.length - 1;
   const overflow = !replace && (personalCount || count) + rows.length > 30;
+
   useEffect(() => {
     // Announce the next row and reset the scroll position on small screens.
     title.current?.focus({ preventScroll: true });
@@ -240,7 +263,7 @@ function Review({
         <p>“{source.modelMention}” needs an exact provider and model.</p>
       )}
       {note && <p>{note}</p>}
-      <Fields
+      <WorkloadFields
         key={index}
         row={row}
         review={source}
@@ -258,17 +281,7 @@ function Review({
             />
             Replace {count} existing workload{count === 1 ? "" : "s"}
           </label>
-          <p>
-            {overflow
-              ? "Adding would exceed 30 workloads. Replace existing workloads or cancel and free up space."
-              : replace && personalCount === 0
-                ? "Confirmation will replace the sample workloads with your draft."
-                : replace
-                  ? "Confirmation will remove your existing workloads."
-                  : personalCount > 0 && personalCount < count
-                    ? "Confirmation will keep your work and replace only untouched samples."
-                    : "Confirmation will add the draft to your existing workloads."}
-          </p>
+          <p>{confirmationNote(count, personalCount, replace, overflow)} </p>
         </div>
       )}
       <div className="intake-actions">

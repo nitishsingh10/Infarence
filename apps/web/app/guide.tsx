@@ -1,3 +1,5 @@
+// Explains estimator assumptions and catalog limitations in the home page help dialog.
+
 "use client";
 import { useRef } from "react";
 import { CircleHelp, X } from "lucide-react";

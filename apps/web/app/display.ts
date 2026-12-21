@@ -1,3 +1,5 @@
+// Parses and formats whole request and token counts for the editor and results.
+
 // Show monthly volumes with stable group separators regardless of browser locale.
 export const formatCount = (count: number) => count.toLocaleString("en-US");
 

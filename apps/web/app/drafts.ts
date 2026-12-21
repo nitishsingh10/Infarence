@@ -1,3 +1,5 @@
+// Converts between editor strings and validated engine rows, including older local drafts.
+
 import { defaults, reportSchema, sample, type Row } from "@infarence/engine";
 import { formatCount, readCount } from "./display";
 
@@ -6,8 +8,11 @@ export type Draft = { -readonly [K in keyof Row]: Row[K] extends boolean ? boole
   // Editor-only provenance. Validation below projects just the billable row fields.
   example: boolean;
 };
+
 export const storageKey = "infarence.manual.v2";
 const keys = Object.keys(defaults) as (keyof Row)[];
+
+// Never format a draft again during restore. It may contain deliberately empty fields.
 export function draft(row: Row): Draft {
   const fields = Object.fromEntries(
     keys.map((key) => {
@@ -23,23 +28,28 @@ export function examples(): Draft[] {
   return sample.map((row) => ({ ...draft(row), example: true }));
 }
 
+// Allow the optional provenance flag in older drafts but reject any other extra key.
+function hasDraftFields(item: unknown): item is Omit<Draft, "example"> & { example?: boolean } {
+  if (!item || typeof item !== "object") {
+    return false;
+  }
+
+  const fields = item as Record<string, unknown>;
+  const expectedCount = keys.length + Number(typeof fields.example === "boolean");
+  const template = draft(defaults);
+  return (
+    Object.keys(fields).length === expectedCount &&
+    keys.every((key) => typeof fields[key] === typeof template[key])
+  );
+}
+
 // Check the shape before restoring any fields from this browser. Never restore computed prices.
 export function restore(raw: string): Draft[] {
   const rows: unknown = JSON.parse(raw);
-  const template = draft(defaults);
-  if (
-    !Array.isArray(rows) ||
-    rows.length > 30 ||
-    !rows.every(
-      (item) =>
-        item &&
-        typeof item === "object" &&
-        Object.keys(item).length === keys.length + Number(typeof item.example === "boolean") &&
-        keys.every((key) => typeof item[key] === typeof template[key]),
-    )
-  ) {
+  if (!Array.isArray(rows) || rows.length > 30 || !rows.every(hasDraftFields)) {
     throw new Error("Unreadable saved workload");
   }
+
   // Older arrays have no flag. Recognize their exact original sample rows only in place.
   // A stale flag alone can never discard an edited or partially filled workload.
   const originals = examples();
@@ -53,18 +63,21 @@ export function restore(raw: string): Draft[] {
   });
 }
 
-// Normalize only numeric fields. Let the shared strict schema check all ranges and model identities.
-export function validate(rows: Draft[]) {
-  const parsed = reportSchema.safeParse(
-    rows.map((row) =>
-      Object.fromEntries(
-        keys.map((key) => [
-          key,
-          typeof defaults[key] === "number" ? readCount(String(row[key])) : row[key],
-        ]),
-      ),
-    ),
+// Project only engine fields. This keeps the sample marker and any browser metadata local.
+function engineInputs(row: Draft) {
+  return Object.fromEntries(
+    keys.map((key) => {
+      const numeric = typeof defaults[key] === "number";
+      const value = numeric ? readCount(String(row[key])) : row[key];
+      return [key, value];
+    }),
   );
+}
+
+// Only the shared engine decides whether every row is ready to price.
+export function validate(rows: Draft[]) {
+  const parsed = reportSchema.safeParse(rows.map(engineInputs));
+
   // Index messages by row and field so collapsed editors can still signal issues.
   const errors = rows.map(() => ({}) as Partial<Record<keyof Row, string>>);
   for (const issue of parsed.error?.issues ?? []) {

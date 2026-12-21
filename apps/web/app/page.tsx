@@ -1,3 +1,5 @@
+// Renders the home page shell and mounts the interactive estimator.
+
 import Image from "next/image";
 import { ShieldCheck } from "lucide-react";
 import { checkedOn } from "@infarence/engine";

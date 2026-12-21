@@ -1,3 +1,5 @@
+// Checks the tab-private extraction cache and sends explicit draft requests to Express.
+
 import {
   monthlyVolume,
   defaults,
@@ -5,13 +7,17 @@ import {
   type ExtractedRow,
   type Extraction,
 } from "@infarence/engine";
+import { browserApiOrigin } from "./api-origin";
 import { draft, type Draft } from "./drafts";
 import { formatCount } from "./display";
 
 // Cache only the last validated extraction in this tab. Never store the raw description.
 const cacheKey = "infarence.intake.v1";
 export const ttl = 30 * 60 * 1000;
+
 let expiry: ReturnType<typeof setTimeout> | undefined;
+
+// Also cancel the timer so resetting the editor cannot expire a later draft.
 export function clearIntake() {
   clearTimeout(expiry);
   try {
@@ -54,7 +60,7 @@ export function refreshIntakeExpiry(): { key: string; draft: unknown } | null {
 }
 
 // Recheck expiry on every read, even if a background tab's timer was suspended.
-function cached(text: string, key: string | null): Extraction | null {
+function readCachedExtraction(text: string, key: string | null): Extraction | null {
   const entry = refreshIntakeExpiry();
   if (!key || entry?.key !== key) {
     return null;
@@ -67,31 +73,49 @@ function cached(text: string, key: string | null): Extraction | null {
   }
 }
 
-// Only the explicit extraction action reaches this function. A version check is free.
-export async function requestDraft(description: string, cancel: AbortSignal) {
-  // A deployed frontend without a configured API must never send data to a visitor's localhost.
-  const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
-  const base = process.env.NEXT_PUBLIC_API_ORIGIN || (local ? "http://localhost:4000" : "");
-  if (!base) {
+// Keep the original timestamp when reading a hit. Only a successful new extraction
+// starts another 30-minute window. Storage failures leave the reviewed draft usable.
+function cacheExtraction(key: string, draft: Extraction) {
+  clearIntake();
+  try {
+    sessionStorage.setItem(cacheKey, JSON.stringify({ key, created: Date.now(), draft }));
+    expiry = setTimeout(clearIntake, ttl);
+  } catch {
+    // Private browsing may disable storage.
+  }
+}
+
+// This inexpensive request invalidates an old tab cache after a prompt or catalog release.
+async function fetchExtractionVersion(url: URL, options: RequestInit): Promise<string> {
+  const response = await fetch(url + "/version", options);
+  if (!response.ok) {
     throw new Error("unavailable");
   }
+
+  const { version } = await response.json();
+  if (typeof version !== "string" || !version) {
+    throw new Error("unavailable");
+  }
+  return version;
+}
+
+/**
+ * Handle one explicit draft request. A fresh, revalidated cache hit avoids a paid POST.
+ * Cancellation and the deadline cover both network calls. Never retry a paid extraction.
+ */
+export async function requestDraft(description: string, cancel: AbortSignal) {
+  const { base, local } = browserApiOrigin();
   const url = new URL("/intake", base);
   if (!local && url.protocol !== "https:") {
     throw new Error("unavailable");
   }
+
   const signal = AbortSignal.any([cancel, AbortSignal.timeout(32000)]);
   const options = { signal, cache: "no-store", credentials: "omit", redirect: "error" } as const;
-  const info = await fetch(url + "/version", options);
-  if (!info.ok) {
-    throw new Error("unavailable");
-  }
-  const { version } = await info.json();
-  if (typeof version !== "string" || !version) {
-    throw new Error("unavailable");
-  }
+  const version = await fetchExtractionVersion(url, options);
   const key = await fingerprint(description, version);
   signal.throwIfAborted();
-  const hit = cached(description, key);
+  const hit = readCachedExtraction(description, key);
   if (hit) {
     return { draft: hit, reused: true };
   }
@@ -113,6 +137,7 @@ export async function requestDraft(description: string, cancel: AbortSignal) {
   if (result.version !== version) {
     throw new Error("changed");
   }
+
   signal.throwIfAborted();
   let data: Extraction;
   try {
@@ -120,21 +145,16 @@ export async function requestDraft(description: string, cancel: AbortSignal) {
   } catch {
     throw new Error("invalid_output");
   }
+
   if (key) {
-    clearIntake();
-    try {
-      sessionStorage.setItem(cacheKey, JSON.stringify({ key, created: Date.now(), draft: data }));
-      expiry = setTimeout(clearIntake, ttl);
-    } catch {
-      /* Validated data can still be reviewed without storage. */
-    }
+    cacheExtraction(key, data);
   }
   return { draft: data, reused: false };
 }
 
 // Build editable strings with blanks for unknowns. Advanced options use the same manual defaults.
 export function reviewDraft(row: ExtractedRow): Draft {
-  const number = (value: number | null) => (value === null ? "" : formatCount(value));
+  const displayCount = (value: number | null) => (value === null ? "" : formatCount(value));
   return {
     ...draft(defaults),
     name: row.name,
@@ -142,11 +162,11 @@ export function reviewDraft(row: ExtractedRow): Draft {
     model: row.model ?? "",
     task: row.task ?? "",
     preference: row.preference ?? "",
-    monthlyRequests: number(monthlyVolume(row)),
-    inputTokens: number(row.inputTokens),
-    outputTokens: number(row.outputTokens),
-    prefix: number(row.prefix),
-    delay: number(row.delay),
+    monthlyRequests: displayCount(monthlyVolume(row)),
+    inputTokens: displayCount(row.inputTokens),
+    outputTokens: displayCount(row.outputTokens),
+    prefix: displayCount(row.prefix),
+    delay: displayCount(row.delay),
   };
 }
 

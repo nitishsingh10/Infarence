@@ -1,5 +1,6 @@
 "use client";
 
+import { browserApiOrigin } from "./api-origin";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Bell, Check, Copy, ExternalLink, Link2, Mail, Phone, X } from "lucide-react";
 import {
@@ -14,9 +15,8 @@ import {
 // Use the configured Express origin only. Deployed clients never fall back to the visitor's computer.
 async function reportRequest(path: string, body?: unknown) {
   const check = path === "/availability";
-  const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
-  const base = process.env.NEXT_PUBLIC_API_ORIGIN || (local ? "http://localhost:4000" : "");
-  if (!base || (!local && !base.startsWith("https://"))) {
+  const { base, local } = browserApiOrigin();
+  if (!local && !base.startsWith("https://")) {
     throw new Error("unavailable");
   }
   const response = await fetch(new URL("/reports" + path, base), {
