@@ -176,3 +176,68 @@ test("saves privately, renders crawler metadata and forks a report without chang
   await page.goto("/");
   await expect(page.locator(".row-title").last()).toContainText("ConfidentialWorkload");
 });
+
+// Resolve a previous submission only once a different dialog has loaded its contact options.
+for (const step of ["save", "contact", "failure"]) {
+  test("ignores a late " + step + " response after reopening email", async ({ page }) => {
+    const pending = Promise.withResolvers<void>();
+    const blocked = Promise.withResolvers<void>();
+    const contacts: string[] = [];
+    await page.route("**/reports**", async (route) => {
+      const req = route.request();
+      if (req.url().endsWith("/availability"))
+        return route.fulfill({ headers, json: { contact: true, delivery: true } });
+      const contact = req.url().endsWith("/contact");
+      if (contact) contacts.push(req.postDataJSON().email);
+      // Delay only the previous attempt. A second submission should be independent.
+      if (contact === (step !== "save") && contacts.length <= 1) {
+        blocked.resolve();
+        await pending.promise;
+        if (step === "failure")
+          return route.fulfill({ headers, status: 503, json: { error: "unavailable" } });
+      }
+      await route.fulfill({
+        headers,
+        json: contact ? { stored: true, delivery: "accepted" } : { id },
+      });
+    });
+    await start(page);
+    const open = page.getByRole("button", { name: "Email report" });
+    await open.click();
+    const dialog = page.getByRole("dialog");
+    const email = dialog.getByLabel("Email address");
+    await email.fill("first@example.org");
+    await dialog.getByText("Save my request").click();
+    await blocked.promise;
+    if (step === "failure") await dialog.getByRole("button", { name: "Close sharing" }).click();
+    else await page.keyboard.press("Escape");
+    await expect(dialog).not.toBeVisible();
+    await open.click();
+    await expect(email).toBeEnabled();
+    await expect(email).toHaveValue("");
+    await email.fill("second@example.org");
+
+    // Allow the old response to reach the browser before checking the new form and its lock.
+    const finished = page.waitForEvent(
+      "requestfinished",
+      (req) =>
+        req.method() === "POST" && req.url().endsWith(step === "save" ? "/reports" : "/contact"),
+    );
+    pending.resolve();
+    await finished;
+    await page.evaluate(
+      () =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done())),
+        ),
+    );
+    await expect(email).toBeEnabled();
+    await expect(email).toHaveValue("second@example.org");
+    await expect(dialog.getByRole("status")).toHaveCount(0);
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    expect(contacts).toEqual(step === "save" ? [] : ["first@example.org"]);
+    await dialog.getByText("Save my request").click();
+    await expect(dialog.getByRole("status")).toContainText("accepted");
+    expect(contacts.at(-1)).toBe("second@example.org");
+  });
+}

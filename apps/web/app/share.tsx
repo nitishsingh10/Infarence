@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Bell, Check, Copy, ExternalLink, Link2, Mail, Phone, X } from "lucide-react";
 import {
   bands,
@@ -53,14 +53,15 @@ const messages: Record<string, string> = {
 export default function Share({ action, rows, savedId }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const retry = useRef<string | null>(null);
-  const lock = useRef(false);
+  const session = useRef(0);
+  const lock = useRef(0);
   const [mode, setMode] = useState<Mode>("share");
   const [id, setId] = useState(savedId);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
-  const [open, setOpen] = useState(false);
+  const [opening, setOpening] = useState(0);
   const [options, setOptions] = useState<"checking" | "offline" | "contact" | "email">("checking");
   const [complete, setComplete] = useState(false);
   const special = action === "call" || action === "alerts";
@@ -68,34 +69,37 @@ export default function Share({ action, rows, savedId }: Props) {
   const showForm = mode !== "share";
   const ready = options === "contact" || options === "email";
 
+  // A close event can arrive after the next showModal. Check both the native dialog and
+  // the opening captured by this render before continuing any asynchronous action.
+  const current = useCallback(() => {
+    return session.current === opening && !!dialog.current?.open;
+  }, [opening]);
+
   // Check configuration before asking for personal data. Ignore stale responses after closing.
   useEffect(() => {
-    if (!open || !showForm) return;
-    let active = true;
+    if (!opening || !showForm) return;
     void reportRequest("/availability")
       .then((result) => {
-        if (active)
+        if (current())
           setOptions(
             result?.contact !== true ? "offline" : result.delivery === true ? "email" : "contact",
           );
       })
       .catch(() => {
-        if (active) setOptions("offline");
+        if (current()) setOptions("offline");
       });
-    return () => {
-      active = false;
-    };
-  }, [open, showForm]);
+  }, [opening, showForm, current]);
 
   // Only the visible dialog holds contact fields. Discard private values on close.
   function show(next: Mode) {
+    setOpening(++session.current);
+    setBusy(false);
     setOptions("checking");
     setComplete(false);
     setError("");
     setStatus("");
     setCopied(false);
     setMode(next);
-    setOpen(true);
     dialog.current?.showModal();
   }
 
@@ -105,15 +109,13 @@ export default function Share({ action, rows, savedId }: Props) {
     if (!rows) throw new Error("unavailable");
     retry.current ??= crypto.randomUUID();
     const result = await reportRequest("", { requestId: retry.current, rows: publicRows(rows) });
-    const created = reportId.parse(result?.id);
-    setId(created);
-    return created;
+    return reportId.parse(result?.id);
   }
 
   // Saving a public report and storing a lead are distinct operations. Keep the link if mail fails.
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (lock.current || complete || (showForm && !ready)) return;
+    if (lock.current === opening || complete || (showForm && !ready)) return;
     const data = new FormData(event.currentTarget);
     const contact = contactSchema.safeParse({
       email: data.get("email"),
@@ -134,14 +136,18 @@ export default function Share({ action, rows, savedId }: Props) {
       );
       return;
     }
-    lock.current = true;
+    lock.current = opening;
     setBusy(true);
     let saved = !!id;
     try {
-      const current = await save();
+      const report = await save();
+      // A closed form must never start a second request containing the old address.
+      if (!current()) return;
+      setId(report);
       saved = true;
       if (!showForm || !contact.success) return;
-      const result = await reportRequest("/" + current + "/contact", contact.data);
+      const result = await reportRequest("/" + report + "/contact", contact.data);
+      if (!current()) return;
       if (result?.stored !== true || !Object.hasOwn(messages, result.delivery))
         throw new Error("unavailable");
       // Once confirmed, remove the private fields and avoid inviting another submission.
@@ -157,6 +163,7 @@ export default function Share({ action, rows, savedId }: Props) {
           messages[result.delivery],
       );
     } catch (e) {
+      if (!current()) return;
       const reason = e instanceof Error ? e.message : "";
       if (reason === "conflict") retry.current = null;
       setError(
@@ -169,8 +176,11 @@ export default function Share({ action, rows, savedId }: Props) {
               : "We couldn’t confirm the save. Your estimate is unchanged. Please try again.",
       );
     } finally {
-      lock.current = false;
-      setBusy(false);
+      // A stale request cannot unlock a submission in the new dialog.
+      if (current()) {
+        lock.current = 0;
+        setBusy(false);
+      }
     }
   }
 
@@ -178,12 +188,13 @@ export default function Share({ action, rows, savedId }: Props) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(location.origin + path);
+      if (!current()) return;
       setCopied(true);
       void reportRequest("/" + id + "/copied").catch(() => {
         /* Analytics never block the visitor. */
       });
     } catch {
-      setError("Select the report link below and copy it manually.");
+      if (current()) setError("Select the report link below and copy it manually.");
     }
   }
 
@@ -224,10 +235,12 @@ export default function Share({ action, rows, savedId }: Props) {
         ref={dialog}
         className="sharing"
         aria-labelledby="share-title"
-        onClose={() => setOpen(false)}
+        onClose={(event) => {
+          if (!event.currentTarget.open) setOpening(0);
+        }}
       >
-        {open && (
-          <form onSubmit={submit}>
+        {opening !== 0 && (
+          <form key={opening} onSubmit={submit}>
             <div className="flex items-center justify-between gap-2">
               <h2 id="share-title">
                 {mode === "call"
