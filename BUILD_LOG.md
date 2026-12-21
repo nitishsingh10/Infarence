@@ -92,3 +92,40 @@
 - Implement public shareable report URLs with privacy protection.
 - Implement dynamic Open Graph previews.
 - Continue engineering documentation and schedule customer conversations.
+
+
+
+## Day 4 — 2026-12-21
+**Hours worked:** 3 hours
+
+**Shipped today:**
+- Implemented server-side report generation and persistence using Neon PostgreSQL.
+- Implemented immutable report snapshots with pricing and engine versions.
+- Implemented public shareable report URLs with privacy protection.
+- Integrated Resend for transactional email delivery.
+- Implemented email-based lead capture with separate consent for follow-ups and price alerts.
+- Added dynamic Open Graph previews for shared reports.
+- Implemented duplicate submission protection and API rate limiting.
+- Added server-side recalculation before saving reports.
+- Improved batch optimization to account for rounded cache hits.
+
+**Learned:**
+- Client-side calculations improve responsiveness, while server-side recalculation protects the integrity of saved reports.
+- Immutable snapshots preserve historical estimates even when model pricing changes.
+- Idempotency prevents duplicate database records and repeated email deliveries during retries.
+- Public report data and private customer information should be stored separately.
+
+**Stuck on:**
+- Batch optimization — Comparing only the minimum and maximum batching percentages could overlook cheaper intermediate combinations due to rounded cache hits. Improved the optimization algorithm.
+- Sample workload persistence — Interacting with sample input fields without changing their values could cause them to be retained during AI intake. Further regression testing is required.
+- Email submission handling — Delayed responses from previous submissions could affect newly opened dialogs. Resolved by isolating submission sessions.
+- Code readability — Identified duplicated validation helpers, ambiguous naming and insufficient separation between logical blocks. Planned a readability refactor.
+
+**Tomorrow:**
+- Complete the code readability and maintainability refactor.
+- Resolve remaining identified bugs.
+- Finalize UI/UX and visual design.
+- Improve mobile responsiveness and accessibility.
+- Deploy the frontend and backend.
+- Verify production functionality and Lighthouse scores.
+- Continue assignment documentation and customer interviews.
