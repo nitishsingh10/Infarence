@@ -1,3 +1,5 @@
+// Pins the original single-model rate and source for the backwards-compatible /estimate route.
+
 // Standard global text processing, without caching, batching or tool calls.
 // A thousandth of a dollar per million tokens equals one nanodollar per token.
 export const price = {

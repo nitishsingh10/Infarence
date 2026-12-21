@@ -1,9 +1,13 @@
+// Stores billable model versions, rate schedules and provider-specific cache constraints.
+
 import { price } from "./pricing.ts";
 
 // Every monetary rate is USD per million text tokens. Null means no verified saving.
 export const catalogVersion = "2026-12-19.3";
 export const checkedOn = "2026-12-19";
+
 export type Rates = Readonly<{ input: number; output: number }>;
+
 export type Cache = Readonly<{
   minimum: number;
   step: number;
@@ -48,12 +52,12 @@ const deep = "https://api-docs.deepseek.com/";
 const together = "https://docs.together.ai/docs/";
 
 // Only use the half-price schedule on hosts that publish it for both token types.
-function half(input: number, output: number) {
+function halfPriceBatch(input: number, output: number) {
   return { online: { input, output }, batch: { input: input / 2, output: output / 2 } };
 }
 
 // Model the default retention option and one reusable, exact text prefix.
-function prefix(
+function cachePolicy(
   minimum: number,
   read: number,
   write: number,
@@ -83,9 +87,9 @@ function gpt(id: string, name: string, input: number, read: number, small = fals
     context: 1050000,
     maxInput: 922000,
     maxOutput: 128000,
-    ...half(input, input * 5),
+    ...halfPriceBatch(input, input * 5),
     long: { above: 272000, inputFactor: 2, outputFactor: 1.5 },
-    cache: prefix(1024, read, input * 1.25, "30 min"),
+    cache: cachePolicy(1024, read, input * 1.25, "30 min"),
     note: "Explicit prefix breakpoint, standard processing. Long rates apply to the entire request.",
     sources: [
       open + "models/" + id,
@@ -106,8 +110,8 @@ function anthropic(id: string, name: string, input: number, read: number, small 
     context: 1000000,
     maxInput: 1000000,
     maxOutput: 128000,
-    ...half(input, input * 5),
-    cache: prefix(512, read, input * 1.25, "5 min"),
+    ...halfPriceBatch(input, input * 5),
+    cache: cachePolicy(512, read, input * 1.25, "5 min"),
     long: small ? { above: 100000, inputFactor: 5, outputFactor: 5 } : undefined,
     note: "Five-minute cache. Verify token counts after switching tokenizers.",
     sources: [
@@ -130,8 +134,8 @@ function gemini(name: string, input: number, small = false): Model {
     context: 1048576,
     maxInput: 1048576,
     maxOutput: 65536,
-    ...half(input, input * 5),
-    cache: prefix(4096, input / 20, input, "Implicit, up to 24 h in RAM, best effort"),
+    ...halfPriceBatch(input, input * 5),
+    cache: cachePolicy(4096, input / 20, input, "Implicit, up to 24 h in RAM, best effort"),
     note: "Default output limit. Implicit caching only. Recheck before the January 12, 2027 pricing change.",
     sources: [google + "pricing", google + "models/" + id, google + "caching"],
   };
@@ -156,8 +160,8 @@ function mistralModel(
     context,
     maxInput: context,
     maxOutput: context,
-    ...half(input, output),
-    cache: large ? { ...prefix(64, 0.07, input, "Provider-managed", false), step: 64 } : null,
+    ...halfPriceBatch(input, output),
+    cache: large ? { ...cachePolicy(64, 0.07, input, "Provider-managed", false), step: 64 } : null,
     note:
       "Shared context limit. Batch and cache stacking unverified." +
       (large ? "" : " No listed cache rate."),
@@ -192,7 +196,7 @@ function deepseek(
     online: { input, output },
     offPeak: 0.5,
     batch: null,
-    cache: { ...prefix(1, read, input, "Best effort, hours to days", false), coldRequests: 2 },
+    cache: { ...cachePolicy(1, read, input, "Best effort, hours to days", false), coldRequests: 2 },
     note: "Peak rates assumed unless adjusted. Cache requires an exact persisted prefix. No verified batch rate.",
     sources: [deep + "quick_start/pricing/", deep + "guides/kv_cache"],
   };
@@ -248,7 +252,7 @@ export const models: readonly Model[] = [
     context: price.contextWindow,
     maxInput: price.contextWindow,
     maxOutput: price.maxOutputTokens,
-    ...half(price.inputMilliUsd / 1000, price.outputMilliUsd / 1000),
+    ...halfPriceBatch(price.inputMilliUsd / 1000, price.outputMilliUsd / 1000),
     cache: null,
     unverifiedCache: { read: 0.075 },
     note: "Cached reads $0.075/M. Minimum depends on settings, so cache savings are excluded.",
@@ -271,7 +275,7 @@ export const models: readonly Model[] = [
     context: 1048576 + 65536,
     maxInput: 1048576,
     maxOutput: 65536,
-    ...half(0.25, 1.5),
+    ...halfPriceBatch(0.25, 1.5),
     cache: null,
     unverifiedCache: {
       read: 0.025,
@@ -301,7 +305,9 @@ export const models: readonly Model[] = [
 
 // Only aliases explicitly accepted by the direct API are resolved.
 export const flashAliases = ["deepseek-v4-flash", "deepseek-v4-flash-vision-exp"];
+
+/** Resolve an exact hosted ID or a documented direct Flash alias. Names can span hosts. */
 export function resolveModel(provider: string, id: string, catalog = models) {
-  const key = provider === "DeepSeek" && flashAliases.includes(id) ? "deepseek-flash" : id;
-  return catalog.find((item) => item.provider === provider && item.id === key);
+  const canonicalId = provider === "DeepSeek" && flashAliases.includes(id) ? "deepseek-flash" : id;
+  return catalog.find((item) => item.provider === provider && item.id === canonicalId);
 }

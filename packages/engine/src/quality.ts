@@ -1,3 +1,5 @@
+// Maps each model and task to a documented quality floor, independently of price.
+
 // The tuple order follows this list. Zero explicitly withholds an unsupported recommendation.
 export const tasks = [
   "Chat",
@@ -18,6 +20,7 @@ export const preferences = [
 
 export const tiers = ["Unverified", "Supported", "General", "Frontier"];
 export const qualityVersion = "2026-12-19.3";
+
 type Level = 0 | 1 | 2 | 3;
 
 type Levels = readonly [Level, Level, Level, Level, Level, Level];
@@ -255,8 +258,10 @@ export const quality: Readonly<Record<string, Assessment>> = Object.fromEntries(
 // A missing or withheld rating cannot pass a quality floor. Indirect evidence stays labeled.
 export function evidence(id: string, task: Task, profiles = quality) {
   const profile = profiles[id];
+  // Tuple positions follow the public task list. Zero withholds unsupported recommendations.
   const level = profile?.levels[tasks.indexOf(task)] ?? 0;
-  const specific = profile?.byTask?.[task];
+  const taskSource = profile?.byTask?.[task];
+
   if (!level) {
     return {
       level,
@@ -265,10 +270,11 @@ export function evidence(id: string, task: Task, profiles = quality) {
       judgment: "Insufficient evidence for this task. Excluded from recommendations.",
     };
   }
+
   return {
     level,
-    source: specific?.source ?? profile?.source,
-    basis: specific?.basis ?? "Indirect evidence",
-    judgment: specific?.rationale ?? [rubric[task], profile?.judgment].join(" "),
+    source: taskSource?.source ?? profile?.source,
+    basis: taskSource?.basis ?? "Indirect evidence",
+    judgment: taskSource?.rationale ?? [rubric[task], profile?.judgment].join(" "),
   };
 }

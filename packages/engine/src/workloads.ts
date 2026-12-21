@@ -1,15 +1,12 @@
+// Defines billable rows, provider limits and the sample used by the interactive estimator.
+
 import { z } from "zod";
 import { resolveModel, type Model } from "./catalog.ts";
 import { tasks, preferences } from "./quality.ts";
+import { integerInRange, maximumMonthlyRequests } from "./validation.ts";
 
-// Inputs are whole tokens, requests and percentage points. Blank fields are never coerced to zero.
-const count = (min: number, max: number) =>
-  z
-    .int("Enter a whole number.")
-    .min(min, "Minimum " + min + ".")
-    .max(max, "Maximum " + max.toLocaleString("en-US") + ".");
-
-const percent = count(0, 100);
+// Percentages are whole points. The batch optimizer relies on this discrete range.
+const percent = integerInRange(0, 100);
 
 export const rowFields = z.strictObject({
   name: z.string().trim().min(1, "Name this workload.").max(60),
@@ -17,9 +14,9 @@ export const rowFields = z.strictObject({
   model: z.string(),
   task: z.enum(tasks),
   preference: z.enum(preferences),
-  monthlyRequests: count(0, 1_000_000_000),
-  inputTokens: count(1, 1050000),
-  outputTokens: count(0, 384000),
+  monthlyRequests: integerInRange(0, maximumMonthlyRequests),
+  inputTokens: integerInRange(1, 1_050_000),
+  outputTokens: integerInRange(0, 384_000),
   prefix: percent,
   delay: percent,
   onlineHit: percent,
@@ -55,7 +52,9 @@ export function prefixTokens(row: Row, model: Model) {
   if (!cache) {
     return 0;
   }
-  const tokens = Math.floor((row.inputTokens * row.prefix) / (100 * cache.step)) * cache.step;
+  // A switch can change both the cache block size and its minimum reusable prefix.
+  const completeBlocks = Math.floor((row.inputTokens * row.prefix) / (100 * cache.step));
+  const tokens = completeBlocks * cache.step;
   return tokens >= cache.minimum ? tokens : 0;
 }
 
@@ -67,16 +66,20 @@ export const rowSchema = rowFields.superRefine((row, ctx) => {
   if (!current) {
     return error("model", "Select a supported model from this provider.");
   }
+
   const limit = capacity(row, current);
   if (limit) {
     error(row.outputTokens > current.maxOutput ? "outputTokens" : "inputTokens", limit);
   }
+
+  // Reject impossible baseline discounts before comparing alternatives.
   if (row.currentBatch > row.delay) {
     error("currentBatch", "Include existing batches in the delay-tolerant share.");
   }
   if (row.currentBatch && !current.batch) {
     error("currentBatch", "No verified discounted batch rate for this model.");
   }
+
   if (row.currentCache && !prefixTokens(row, current)) {
     error(
       "currentCache",
@@ -89,6 +92,7 @@ export const rowSchema = rowFields.superRefine((row, ctx) => {
     error("currentCache", "This model has no verified batch cache rate.");
   }
 });
+
 export const reportSchema = z.array(rowSchema).min(1).max(30);
 
 // Explicit scenario defaults keep unconfirmed routing and speculative warm hits out of totals.
