@@ -1,5 +1,5 @@
 import { it, expect, afterEach, vi } from "vitest";
-import { clearIntake, refreshIntakeExpiry, requestDraft, reviewDraft, ttl } from "./intake-client";
+import { clearIntake, refreshIntakeExpiry, requestDraft, reviewDraft, ttl } from "../app/intake-client";
 
 // Isolate the simulated browser session. Only mocked network responses are allowed here.
 const row = {

@@ -2,10 +2,10 @@ import express from "express";
 import request from "supertest";
 import { inferable } from "@infarence/engine";
 import { expect, it, vi } from "vitest";
-import { app } from "../app.ts";
-import { intakeRouter } from "./router.ts";
-import { extractionVersion } from "./provider.ts";
-import { intakeRate, reservationNanoUsd } from "./rates.ts";
+import { app } from "../../src/app.ts";
+import { intakeRouter } from "../../src/intake/router.ts";
+import { extractionVersion } from "../../src/intake/provider.ts";
+import { intakeRate, reservationNanoUsd } from "../../src/intake/rates.ts";
 
 // Never use process credentials in these tests. Every provider request is intercepted.
 const origin = "http://localhost:3000";

@@ -4,9 +4,9 @@ import pg from "pg";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sample, USD, reportId, snapshot } from "@infarence/engine";
-import { resend } from "./email.ts";
-import { reportRouter } from "./router.ts";
-import { reportStore } from "./store.ts";
+import { resend } from "../../src/reports/email.ts";
+import { reportRouter } from "../../src/reports/router.ts";
+import { reportStore } from "../../src/reports/store.ts";
 
 // Route-level guards must operate before any database connection or paid provider call.
 const origin = "http://localhost:3000";

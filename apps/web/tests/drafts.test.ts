@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { defaults, sample } from "@infarence/engine";
-import { draft, restore, validate } from "./drafts";
+import { draft, restore, validate } from "../app/drafts";
 
 // Preserve exact strings and booleans through a browser storage round trip.
 it("round trips multiple rows and their assumptions", () => {

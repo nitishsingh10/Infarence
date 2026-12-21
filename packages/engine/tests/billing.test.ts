@@ -1,7 +1,7 @@
 import { it, expect } from "vitest";
-import { defaults, rowSchema, sample } from "./workloads.ts";
-import { resolveModel } from "./catalog.ts";
-import { USD, destination } from "./billing.ts";
+import { defaults, rowSchema, sample } from "../src/workloads.ts";
+import { resolveModel } from "../src/catalog.ts";
+import { USD, destination } from "../src/billing.ts";
 
 // Use controlled bills where one request consumes exactly 1,000 input tokens.
 const model = resolveModel("Anthropic", "claude-sonnet-5-5")!;

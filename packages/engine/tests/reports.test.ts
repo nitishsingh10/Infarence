@@ -9,7 +9,7 @@ import {
   contactSchema,
   saveSchema,
   publicRows,
-} from "./index.ts";
+} from "../src/index.ts";
 
 // Neither an identifying name nor nested private columns should survive a public read.
 it("returns only allowed inputs and exact frozen amounts", () => {

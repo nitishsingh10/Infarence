@@ -1,8 +1,8 @@
 import { it, expect } from "vitest";
-import { catalog, optimize, nextAction } from "./plans.ts";
-import { defaults, sample, type Row } from "./workloads.ts";
-import { models, type Model } from "./catalog.ts";
-import { USD } from "./billing.ts";
+import { catalog, optimize, nextAction } from "../src/plans.ts";
+import { defaults, sample, type Row } from "../src/workloads.ts";
+import { models, type Model } from "../src/catalog.ts";
+import { USD } from "../src/billing.ts";
 
 // Controlled, non-production rates make 100 million input tokens cost exactly $100 or $60.
 const first: Model = { ...models[0]!, online: { input: 1, output: 1 }, batch: null, cache: null };

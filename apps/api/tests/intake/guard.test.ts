@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import pg from "pg";
 import { it, expect } from "vitest";
-import { makeReserve } from "./guard.ts";
-import { dailyLimitNanoUsd, reservationNanoUsd } from "./rates.ts";
+import { makeReserve } from "../../src/intake/guard.ts";
+import { dailyLimitNanoUsd, reservationNanoUsd } from "../../src/intake/rates.ts";
 
 // Use only the explicitly isolated local test instance. A separate schema protects unrelated data.
 const url = process.env.TEST_DATABASE_URL;

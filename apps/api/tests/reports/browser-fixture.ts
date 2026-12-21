@@ -1,8 +1,8 @@
 import express from "express";
 import pg from "pg";
 import { readFile } from "node:fs/promises";
-import { reportStore } from "./store.ts";
-import { reportRouter } from "./router.ts";
+import { reportStore } from "../../src/reports/store.ts";
+import { reportRouter } from "../../src/reports/router.ts";
 
 // Playwright only. Never import production configuration, contact Resend or use DATABASE_URL.
 const connectionString = process.env.TEST_DATABASE_URL;

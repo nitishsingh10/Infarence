@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateMonthlyCost, price, workloadSchema } from "./index.ts";
+import { estimateMonthlyCost, price, workloadSchema } from "../src/index.ts";
 
 // Lock the original example to its verified price snapshot.
 const example = {

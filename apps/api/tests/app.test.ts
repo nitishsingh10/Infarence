@@ -1,7 +1,7 @@
 import { sample, USD } from "@infarence/engine";
 import request from "supertest";
 import { expect, it } from "vitest";
-import { app } from "./app.ts";
+import { app } from "../src/app.ts";
 
 // Ensure health probes work before credentials are configured.
 it("reports health without requiring credentials", async () => {

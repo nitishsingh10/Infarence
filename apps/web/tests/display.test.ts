@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { defaults, optimize, sample, USD } from "@infarence/engine";
-import { money, precision } from "./amounts";
-import { readCount } from "./display";
+import { money, precision } from "../app/amounts";
+import { readCount } from "../app/display";
 
 // Two $0.006 rows each display as one cent in isolation, but together are worth $0.012.
 it("finds a common precision for sub-cent workloads instead of adding rounded prices", () => {

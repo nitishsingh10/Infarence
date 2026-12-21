@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { monthlyVolume, validateExtraction, type ExtractedRow } from "./intake.ts";
+import { monthlyVolume, validateExtraction, type ExtractedRow } from "../src/intake.ts";
 
 // A generated draft is never a confirmed workload. The server verifies the quoted model against the text.
 const text = "GPT-5.4 mini handles support. A GPT-4-class job tags 120 tickets per day.";

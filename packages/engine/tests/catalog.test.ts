@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { flashAliases, models, resolveModel } from "./catalog.ts";
-import { evidence, quality, tasks } from "./quality.ts";
+import { flashAliases, models, resolveModel } from "../src/catalog.ts";
+import { evidence, quality, tasks } from "../src/quality.ts";
 
 // Verify host identity and complete evidence for every selectable model.
 it("keeps versions, primary sources and explicit task assessments together", () => {

@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 // Run the built frontend in isolation so the developer's running server and drafts are untouched.
 export default defineConfig({
-  testDir: "./browser",
+  testDir: "./tests/browser",
   testMatch: "**/*.e2e.ts",
   use: { baseURL: "http://127.0.0.1:3197" },
   webServer: [
@@ -15,7 +15,7 @@ export default defineConfig({
     ...(process.env.TEST_DATABASE_URL
       ? [
           {
-            command: "node ../api/src/reports/browser-fixture.ts",
+            command: "node ../api/tests/reports/browser-fixture.ts",
             url: "http://127.0.0.1:4197/health",
             gracefulShutdown: { signal: "SIGTERM" as const, timeout: 5000 },
           },
