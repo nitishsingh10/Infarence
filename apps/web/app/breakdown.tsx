@@ -1,3 +1,5 @@
+// Explains each live recommendation, eligible alternatives and the underlying token charges.
+
 import { ArrowUpRight, Pencil } from "lucide-react";
 import {
   tiers,
@@ -11,7 +13,7 @@ import { formatCount } from "./display";
 import { money, precision } from "./amounts";
 
 // A destination's name always includes its actual host. Route percentages are rounded down to requests.
-function change(plan: Plan) {
+function planLabel(plan: Plan) {
   const { model, requests } = plan.target;
   const destination = model.provider + " · " + model.name;
   if (plan.kind === "route") {
@@ -21,25 +23,26 @@ function change(plan: Plan) {
 }
 
 // Display a complete group as disjoint token categories. Each rate uses the same million-token unit.
-function Arithmetic({ group: g }: { group: Group }) {
+function Arithmetic({ group }: { group: Group }) {
   const term = (tokens: number, rate: number) =>
     formatCount(tokens) + " × $" + Number(rate.toFixed(6)) + "/M";
   return (
     <p className="math">
       <b>
-        {g.batch ? "Batch" : "Online"} · {formatCount(g.requests)} requests
+        {group.batch ? "Batch" : "Online"} · {formatCount(group.requests)} requests
       </b>
       <span>
-        Input {term(g.ordinary, g.inputRate)} · Output {term(g.output, g.outputRate)}
+        Input {term(group.ordinary, group.inputRate)} · Output{" "}
+        {term(group.output, group.outputRate)}
       </span>
-      {g.prefix > 0 && (
+      {group.prefix > 0 && (
         <span>
-          Writes {term(g.writes, g.writeRate)} · Reads {term(g.reads, g.readRate)} (
-          {formatCount(g.hits)} hits)
+          Writes {term(group.writes, group.writeRate)} · Reads {term(group.reads, group.readRate)} (
+          {formatCount(group.hits)} hits)
         </span>
       )}
-      {g.offPeakSaving > 0n && <span>Off-peak reduction {money(g.offPeakSaving)}</span>}
-      <span>Subtotal {money(g.total)} before negotiated discounts</span>
+      {group.offPeakSaving > 0n && <span>Off-peak reduction {money(group.offPeakSaving)}</span>}
+      <span>Subtotal {money(group.total)} before negotiated discounts</span>
     </p>
   );
 }
@@ -53,8 +56,8 @@ function Destination({ bill }: { bill: Analysis["baseline"] }) {
         {model.provider} · {model.name}
       </b>{" "}
       <code>{model.id}</code>
-      {bill.groups.map((g) => (
-        <Arithmetic group={g} key={String(g.batch)} />
+      {bill.groups.map((group) => (
+        <Arithmetic group={group} key={String(group.batch)} />
       ))}
       {bill.discount > 0 && (
         <p>
@@ -82,84 +85,96 @@ function Destination({ bill }: { bill: Analysis["baseline"] }) {
 }
 
 // Explain why a seemingly cheaper feature was skipped on each winning destination.
-function constraints(a: Analysis, bill: Analysis["baseline"]) {
-  const { row } = a;
+function constraintNotes(analysis: Analysis, bill: Analysis["baseline"]) {
+  const { row } = analysis;
   const { model, batches } = bill;
   const notes = [];
+  // A batch reversal already has an explanation in the recommendation.
+  const alreadyExplained = analysis.winner?.kind === "keep" && analysis.baseline.batches > 0;
+
   if (!row.delay) {
     notes.push("All requests need an immediate response.");
   } else if (!model.batch) {
     notes.push("No verified discounted batch rate.");
-  }
-  // When the recommendation already explains a batch reversal, avoid a second generic message.
-  else if (!batches && !(a.winner?.kind === "keep" && a.baseline.batches > 0)) {
+  } else if (!batches && !alreadyExplained) {
     notes.push("Batching did not reduce the final bill or no full request qualified.");
   }
+
   if (!row.prefix) {
     notes.push("No repeated input.");
   } else if (!model.cache) {
     notes.push("Cache terms could not be verified.");
   } else if (!prefixTokens(row, model)) {
     notes.push("Repeated prefix below " + formatCount(model.cache.minimum) + " tokens.");
-  } else if (!bill.groups.some((g) => g.reads)) {
+  } else if (!bill.groups.some((group) => group.reads)) {
     notes.push(
       bill.penalty
         ? "Writes would cost more than reuse saves."
         : "No cheaper warm hits under this split and hit rate.",
     );
   }
+
   return notes.join(" ");
 }
 
 // Rank entire workloads on equivalent terms. Cautious mode keeps replacement prices informational.
-function Options({ a }: { a: Analysis }) {
-  const count = a.alternatives.length;
+function Options({ analysis }: { analysis: Analysis }) {
+  const count = analysis.alternatives.length;
   return (
     <details>
       <summary>Compare models · {count} eligible</summary>
       <p>
         Showing {Math.min(count, 3)} of {count} distinct full-workload options.{" "}
-        {a.row.allowSwitch ? "" : "Switching is disabled. Replacements are for comparison only."}{" "}
+        {analysis.row.allowSwitch
+          ? ""
+          : "Switching is disabled. Replacements are for comparison only."}{" "}
         Hosted variants count once.
       </p>
-      {a.alternatives.slice(0, 3).map((p) => (
-        <div className="option" key={p.target.model.id}>
+      {analysis.alternatives.slice(0, 3).map((option) => (
+        <div className="option" key={option.target.model.id}>
           <div className="flex flex-wrap justify-between gap-2">
             <b>
-              {p.target.model.provider} · {p.target.model.name}
+              {option.target.model.provider} · {option.target.model.name}
             </b>
-            <strong>{money(p.total)}/mo</strong>
+            <strong>{money(option.total)}/mo</strong>
           </div>
           <p>
-            {tiers[p.proof.level]} for {a.row.task} ·{" "}
-            {p.target.batches ? formatCount(p.target.batches) + " batched" : "Online only"} ·{" "}
-            {p.kind === "keep" ? "No migration" : "Requires migration"}
+            {tiers[option.proof.level]} for {analysis.row.task} ·{" "}
+            {option.target.batches
+              ? formatCount(option.target.batches) + " batched"
+              : "Online only"}{" "}
+            · {option.kind === "keep" ? "No migration" : "Requires migration"}
           </p>
           {/* Describe the source separately from our tier so a proxy cannot look like a measured score. */}
           <p>
-            <b>{p.proof.basis}</b> · {p.proof.judgment}
+            <b>{option.proof.basis}</b> · {option.proof.judgment}
           </p>
-          <a href={p.proof.source} target="_blank" rel="noreferrer">
+          <a href={option.proof.source} target="_blank" rel="noreferrer">
             Quality evidence <ArrowUpRight size={13} />
           </a>
-          <a className="ml-4" href={p.target.model.sources[0]} target="_blank" rel="noreferrer">
+          <a
+            className="ml-4"
+            href={option.target.model.sources[0]}
+            target="_blank"
+            rel="noreferrer"
+          >
             Rates <ArrowUpRight size={13} />
           </a>
         </div>
       ))}
       <details>
         <summary>Eligibility by host</summary>
-        {a.checks.map((c) => (
-          <details key={c.model.id}>
+        {analysis.checks.map((check) => (
+          <details key={check.model.id}>
             <summary>
-              {c.model.provider} · {c.model.name} — {c.reason ?? "Eligible"}
+              {check.model.provider} · {check.model.name} — {check.reason ?? "Eligible"}
             </summary>
             <p>
-              {tiers[c.proof.level]} for {a.row.task} · {c.proof.basis}
+              {tiers[check.proof.level]} for {analysis.row.task} · {check.proof.basis}
             </p>
-            <p>{c.proof.judgment}</p>
-            {c.proof.source && (
-              <a href={c.proof.source} target="_blank" rel="noreferrer">
+            <p>{check.proof.judgment}</p>
+            {check.proof.source && (
+              <a href={check.proof.source} target="_blank" rel="noreferrer">
                 View source <ArrowUpRight size={13} />
               </a>
             )}
@@ -171,9 +186,10 @@ function Options({ a }: { a: Analysis }) {
 }
 
 // The four successive bills mirror the exact order used by the engine.
-function Audit({ a, digits }: { a: Analysis; digits: number }) {
-  const w = a.winner;
+function Audit({ analysis, digits }: { analysis: Analysis; digits: number }) {
+  const winner = analysis.winner;
   const cash = (value: bigint) => money(value, digits);
+
   return (
     <details>
       <summary>Inspect bill and assumptions</summary>
@@ -181,43 +197,44 @@ function Audit({ a, digits }: { a: Analysis; digits: number }) {
         Each change uses the previous bill. Allocations use the same token lengths and delay share.
         Split different request types into separate rows.
       </p>
-      {w && (
+      {winner && (
         <div className="stages">
           <span>
-            Current <b>{cash(a.baseline.total)}</b>
+            Current <b>{cash(analysis.baseline.total)}</b>
           </span>
           <span>
-            After allocation <b>{cash(w.allocated)}</b>
+            After allocation <b>{cash(winner.allocated)}</b>
           </span>
           <span>
-            After batch <b>{cash(w.batched)}</b>
+            After batch <b>{cash(winner.batched)}</b>
           </span>
           <span>
-            After cache <b>{cash(w.total)}</b>
+            After cache <b>{cash(winner.total)}</b>
           </span>
         </div>
       )}
       <p>
-        Online hits {a.row.onlineHit}% · Batch hits {a.row.batchHit}% · Repeated prefix{" "}
-        {a.row.prefix}% · Can wait {a.row.delay}% · DeepSeek off-peak {a.row.offPeak}%.
+        Online hits {analysis.row.onlineHit}% · Batch hits {analysis.row.batchHit}% · Repeated
+        prefix {analysis.row.prefix}% · Can wait {analysis.row.delay}% · DeepSeek off-peak{" "}
+        {analysis.row.offPeak}%.
       </p>
-      {a.row.discount > 0 && w && w.kind !== "keep" && (
+      {analysis.row.discount > 0 && winner && winner.kind !== "keep" && (
         <p>
-          Moved traffic loses the original {a.row.discount}% discount. The baseline discount was{" "}
-          {cash(a.baseline.discountAmount)}.
+          Moved traffic loses the original {analysis.row.discount}% discount. The baseline discount
+          was {cash(analysis.baseline.discountAmount)}.
         </p>
       )}
       {/* Show the baseline even if there is no qualifying destination. */}
       <h4>Current charges</h4>
-      {!a.row.currentBatch && !a.row.currentCache && !a.row.discount && (
+      {!analysis.row.currentBatch && !analysis.row.currentCache && !analysis.row.discount && (
         <p>Standard online text pricing with no existing discounts.</p>
       )}
-      <Destination bill={a.baseline} />
-      {w && (
+      <Destination bill={analysis.baseline} />
+      {winner && (
         <>
           <h4>Proposed charges</h4>
-          {w.parts.map((p) => (
-            <Destination bill={p.best} key={p.best.model.id} />
+          {winner.parts.map((part) => (
+            <Destination bill={part.best} key={part.best.model.id} />
           ))}
         </>
       )}
@@ -235,6 +252,7 @@ export default function Breakdown({
 }) {
   const digits = precision(report);
   const cash = (value: bigint) => money(value, digits);
+
   return (
     <section id="breakdown">
       <h2>Workload breakdown</h2>
@@ -242,51 +260,55 @@ export default function Breakdown({
         Quality tiers are evidence-based judgments. Test representative requests and recount tokens
         on each candidate before migrating.
       </p>
-      {report.analyses.map((a, index) => {
-        const w = a.winner;
+      {report.analyses.map((analysis, index) => {
+        const winner = analysis.winner;
         return (
           <article className="panel editor" key={index}>
             <div className="flex flex-wrap justify-between items-center gap-2">
-              <h3>{a.row.name}</h3>
+              <h3>{analysis.row.name}</h3>
               <button onClick={() => edit(index)}>
                 <Pencil size={14} />
                 Edit workload
               </button>
             </div>
             <p>
-              {a.original.model.provider} · {a.original.model.name} · {a.row.task} ·{" "}
-              {a.row.preference}
+              {analysis.original.model.provider} · {analysis.original.model.name} ·{" "}
+              {analysis.row.task} · {analysis.row.preference}
             </p>
-            {a.original.reason && <p className="error">Current model — {a.original.reason}</p>}
+            {analysis.original.reason && (
+              <p className="error">Current model — {analysis.original.reason}</p>
+            )}
             <div className="recommendation">
-              <h4>{w ? change(w) : "No eligible plan"}</h4>
+              <h4>{winner ? planLabel(winner) : "No eligible plan"}</h4>
               <strong>
-                {cash(a.baseline.total)}{" "}
-                {w && (
+                {cash(analysis.baseline.total)}{" "}
+                {winner && (
                   <>
-                    → {cash(w.total)} / month ·{" "}
-                    {w.saving < 0n ? cash(-w.saving) + " increase" : cash(w.saving) + " saved"}
+                    → {cash(winner.total)} / month ·{" "}
+                    {winner.saving < 0n
+                      ? cash(-winner.saving) + " increase"
+                      : cash(winner.saving) + " saved"}
                   </>
                 )}
               </strong>
-              <p>{a.reason}</p>
-              {w?.parts.map(({ best }) => (
+              <p>{analysis.reason}</p>
+              {winner?.parts.map(({ best }) => (
                 <p key={best.model.id}>
                   {best.model.name} · {formatCount(best.batches)} batched ·{" "}
-                  {formatCount(best.groups.reduce((n, g) => n + g.hits, 0))} cache hits.{" "}
-                  {constraints(a, best)}
+                  {formatCount(best.groups.reduce((sum, group) => sum + group.hits, 0))} cache hits.{" "}
+                  {constraintNotes(analysis, best)}
                 </p>
               ))}
             </div>
             {/* A pilot never contributes to the headline without explicit confirmation. */}
-            {a.pilot && (
+            {analysis.pilot && (
               <p>
-                Illustrative {a.row.easy}% routing pilot · {change(a.pilot)} for{" "}
-                {cash(a.pilot.total)}/month. Excluded until confirmed.
+                Illustrative {analysis.row.easy}% routing pilot · {planLabel(analysis.pilot)} for{" "}
+                {cash(analysis.pilot.total)}/month. Excluded until confirmed.
               </p>
             )}
-            <Options a={a} />
-            <Audit a={a} digits={digits} />
+            <Options analysis={analysis} />
+            <Audit analysis={analysis} digits={digits} />
           </article>
         );
       })}

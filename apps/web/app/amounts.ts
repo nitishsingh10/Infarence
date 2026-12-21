@@ -1,42 +1,52 @@
+// Formats exact engine amounts without introducing inconsistent totals in the visible bill.
+
 import { USD, type Report, type Snapshot } from "@infarence/engine";
 
 // Round signed changes symmetrically. All inputs remain exact until this display boundary.
-const abs = (value: bigint) => (value < 0n ? -value : value);
+const absolute = (value: bigint) => (value < 0n ? -value : value);
 
 function rounded(value: bigint, digits: number) {
   const unit = USD / 10n ** BigInt(digits);
-  return ((abs(value) + unit / 2n) / unit) * (value < 0n ? -1n : 1n);
+  return ((absolute(value) + unit / 2n) / unit) * (value < 0n ? -1n : 1n);
 }
 
 // Add precision if independently rounded line items would contradict the visible bill.
 export function precision(report: Report | Snapshot) {
-  const s = report.summary;
-  if (!s) {
+  const summary = report.summary;
+  if (!summary) {
     return 2;
   }
+
+  // Compare the headline with row totals, the four contributions and the separate offer.
   const rows = report.analyses;
-  const sums: [bigint, bigint[]][] = [
-    [report.current, rows.map((a) => a.baseline.total)],
-    [s.optimized, rows.map((a) => a.winner!.total)],
-    [report.current, [s.optimized, s.saving]],
-    [s.saving, s.contributions.map((c) => c.value)],
-    [s.saving, rows.map((a) => a.winner!.saving)],
-    [s.optimized, [s.committed, s.commitment]],
-    ...rows.map((a): [bigint, bigint[]] => [a.baseline.total, [a.winner!.total, a.winner!.saving]]),
+  const reconciliations: [bigint, bigint[]][] = [
+    [report.current, rows.map((analysis) => analysis.baseline.total)],
+    [summary.optimized, rows.map((analysis) => analysis.winner!.total)],
+    [report.current, [summary.optimized, summary.saving]],
+    [summary.saving, summary.contributions.map((contribution) => contribution.value)],
+    [summary.saving, rows.map((analysis) => analysis.winner!.saving)],
+    [summary.optimized, [summary.committed, summary.commitment]],
+    ...rows.map((analysis): [bigint, bigint[]] => [
+      analysis.baseline.total,
+      [analysis.winner!.total, analysis.winner!.saving],
+    ]),
   ];
-  // Stop at the first precision where both line items and the total agree.
+
+  // Start at cents. Additional digits are needed when an item would disappear or
+  // when rounding the parts separately gives a different answer from rounding the sum.
   for (let digits = 2; digits < 17; digits++) {
-    const r = (v: bigint) => rounded(v, digits);
-    if (
-      sums.every(
-        ([total, items]) =>
-          items.every((v) => !v || r(v) !== 0n) &&
-          r(total) === items.reduce((sum, v) => sum + r(v), 0n),
-      )
-    ) {
+    const round = (amount: bigint) => rounded(amount, digits);
+    const consistent = reconciliations.every(([total, items]) => {
+      const allVisible = items.every((item) => item === 0n || round(item) !== 0n);
+      const displayedSum = items.reduce((sum, item) => sum + round(item), 0n);
+      return allVisible && round(total) === displayedSum;
+    });
+
+    if (consistent) {
       return digits;
     }
   }
+
   return 17;
 }
 
@@ -47,12 +57,16 @@ export function money(value: bigint, digits = 2) {
   }
   const scaled = rounded(value, digits);
   const scale = 10n ** BigInt(digits);
-  const fraction = (abs(scaled) % scale)
+  const fraction = (absolute(scaled) % scale)
     .toString()
     .padStart(digits, "0")
     .replace(/0+$/, "")
     .padEnd(2, "0");
   return (
-    (scaled < 0n ? "−" : "") + "$" + (abs(scaled) / scale).toLocaleString("en-US") + "." + fraction
+    (scaled < 0n ? "−" : "") +
+    "$" +
+    (absolute(scaled) / scale).toLocaleString("en-US") +
+    "." +
+    fraction
   );
 }

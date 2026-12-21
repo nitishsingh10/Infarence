@@ -1,3 +1,5 @@
+// Loads the public snapshot for server rendering, metadata and the social preview.
+
 import { cache } from "react";
 import { reportId, snapshotSchema, type Snapshot } from "@infarence/engine";
 import { money, precision } from "../../amounts";
@@ -30,9 +32,13 @@ export const readReport = cache(async (id: string) => {
 
 // Use the same signs and precision in the metadata, image and headline.
 export function headline(data: Snapshot) {
-  const s = data.summary;
-  const amount = s?.saving ?? data.current;
-  const label = !s ? "Current monthly bill" : amount < 0n ? "Monthly increase" : "Monthly savings";
+  const summary = data.summary;
+  const amount = summary?.saving ?? data.current;
+  let label = "Current monthly bill";
+  if (summary) {
+    label = amount < 0n ? "Monthly increase" : "Monthly savings";
+  }
+
   const value = money(amount < 0n ? -amount : amount, precision(data));
   return { label, value, title: label + " of " + value + " · Infarence" };
 }

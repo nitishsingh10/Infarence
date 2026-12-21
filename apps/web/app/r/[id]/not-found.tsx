@@ -1,3 +1,5 @@
+// Gives visitors a path back to the estimator when a report link is missing.
+
 import Link from "next/link";
 
 // Avoid reflecting the requested token or exposing any other reports.

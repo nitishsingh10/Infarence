@@ -1,3 +1,5 @@
+// Presents a saved report and opens an isolated, editable copy on request.
+
 "use client";
 
 import { useState } from "react";
@@ -9,6 +11,12 @@ import { draft } from "../../drafts";
 import Estimator from "../../estimator";
 import Share from "../../share";
 import { Summary } from "../../summary";
+
+const recommendationTitles = {
+  keep: "Keep the current model",
+  switch: "Switch models",
+  route: "Route easy requests",
+};
 
 // Public pages never retrieve private labels or lead fields. Each editable copy uses new names.
 export default function ReportView({ data, id }: { data: Snapshot; id: string }) {
@@ -31,8 +39,8 @@ export default function ReportView({ data, id }: { data: Snapshot; id: string })
           </button>
         </div>
         <Estimator
-          copy={data.analyses.map((a, index) =>
-            draft({ ...a.inputs, name: "Workload " + (index + 1) }),
+          copy={data.analyses.map((analysis, index) =>
+            draft({ ...analysis.inputs, name: "Workload " + (index + 1) }),
           )}
         />
       </>
@@ -61,127 +69,132 @@ export default function ReportView({ data, id }: { data: Snapshot; id: string })
         </Summary>
         <section id="breakdown">
           <h2>Workload breakdown</h2>
-          {data.analyses.map(
-            (
-              { inputs: r, baseline: b, winner: w, reason, alternatives, excluded, eligible },
-              i,
-            ) => (
-              <article className="panel editor" key={i}>
-                <h3>
-                  Workload {i + 1} · {r.task}
-                </h3>
-                <p>
-                  {b.model.provider} · {b.model.name} · {r.preference}
-                </p>
-                <p>
-                  {formatCount(r.monthlyRequests)} monthly requests · {formatCount(r.inputTokens)}{" "}
-                  input and {formatCount(r.outputTokens)} output tokens per request
-                </p>
-                {/* Render the saved allocation, including both destinations of a routing plan. */}
-                <div className="recommendation">
-                  <h4>
-                    {!w
-                      ? "No eligible plan"
-                      : w.kind === "keep"
-                        ? "Keep the current model"
-                        : w.kind === "switch"
-                          ? "Switch models"
-                          : "Route easy requests"}
-                  </h4>
-                  <strong>
-                    {cash(b.total)}
-                    {w && " → " + cash(w.total)} / month
-                  </strong>
-                  {w && (
-                    <p>
-                      {cash(w.saving < 0n ? -w.saving : w.saving)}{" "}
-                      {w.saving < 0n ? "increase" : "saved"} per month
-                    </p>
-                  )}
-                  <p>{reason}</p>
-                  {w?.parts.map((part) => (
-                    <p key={part.model.id}>
-                      <b>
-                        {part.model.provider} · {part.model.name}
-                      </b>
-                      <br />
-                      {formatCount(part.requests)} requests · {formatCount(part.batches)} batched ·{" "}
-                      {formatCount(part.hits)} cache hits · {cash(part.total)}
-                    </p>
-                  ))}
-                </div>
-                {/* Historical decisions and sources stay tied to this report's catalog versions. */}
-                <details>
-                  <summary>Compare models · {eligible} eligible</summary>
-                  {alternatives.map((o) => (
-                    <div className="option" key={o.model.id}>
-                      <b>
-                        {o.model.provider} · {o.model.name} · {cash(o.total)}/mo
-                      </b>
-                      <p>
-                        {o.tier} · {o.basis} · {formatCount(o.batches)} batched
-                      </p>
-                      <p>{o.judgment}</p>
-                      {o.source && (
-                        <a href={o.source} target="_blank" rel="noreferrer">
-                          Quality evidence <ArrowUpRight size={14} />
-                        </a>
-                      )}
-                    </div>
-                  ))}
-                  {excluded.length > 0 && (
-                    <details>
-                      <summary>Excluded options</summary>
-                      {excluded.map((o) => (
-                        <p key={o.model.id}>
-                          {o.model.provider} · {o.model.name} — {o.reason}
-                        </p>
-                      ))}
-                    </details>
-                  )}
-                </details>
-                <details>
-                  <summary>Inspect bill and assumptions</summary>
-                  <p>
-                    Current model ID <code>{r.model}</code> · {r.currentBatch}% already batched ·{" "}
-                    {r.currentCache ? "Existing cache" : "No existing cache"} · {r.discount}%
-                    existing discount
-                  </p>
-                  <p>
-                    Repeated input {r.prefix}% · Online hits {r.onlineHit}% · Batch hits{" "}
-                    {r.batchHit}% · Can wait {r.delay}% · Off-peak {r.offPeak}%
-                  </p>
-                  <p>
-                    {r.allowSwitch ? "Full switch allowed" : "No full switch"} · {r.easy}% easy
-                    share {r.confirmed ? "confirmed" : "excluded from savings"}
-                  </p>
-                  {w && (
-                    <p>
-                      After allocation {cash(w.allocated)} · After batch {cash(w.batched)} · After
-                      cache {cash(w.total)}
-                    </p>
-                  )}
-                  <p>
-                    <a href={b.rates} target="_blank" rel="noreferrer">
-                      Original rates <ArrowUpRight size={14} />
-                    </a>
-                  </p>
-                  {w?.parts.map((part) => (
-                    <p key={part.model.id}>
-                      <a href={part.rates} target="_blank" rel="noreferrer">
-                        {part.model.id} rates <ArrowUpRight size={14} />
-                      </a>
-                    </p>
-                  ))}
-                </details>
-              </article>
-            ),
-          )}
+          {data.analyses.map((analysis, index) => (
+            <SavedWorkload key={index} analysis={analysis} number={index + 1} cash={cash} />
+          ))}
         </section>
       </div>
       <footer>
         Engine {data.engineVersion} · Prices {data.pricingVersion} · Quality {data.qualityVersion}
       </footer>
     </>
+  );
+}
+
+// This view reads the saved values directly. Editing a copy is the only path back
+// to the current engine, whose catalog may differ from the stored report.
+function SavedWorkload({
+  analysis,
+  number,
+  cash,
+}: {
+  analysis: Snapshot["analyses"][number];
+  number: number;
+  cash: (amount: bigint) => string;
+}) {
+  const { inputs, baseline, winner, reason, alternatives, excluded, eligible } = analysis;
+
+  return (
+    <article className="panel editor">
+      <h3>
+        Workload {number} · {inputs.task}
+      </h3>
+      <p>
+        {baseline.model.provider} · {baseline.model.name} · {inputs.preference}
+      </p>
+      <p>
+        {formatCount(inputs.monthlyRequests)} monthly requests · {formatCount(inputs.inputTokens)}{" "}
+        input and {formatCount(inputs.outputTokens)} output tokens per request
+      </p>
+      {/* Render the saved allocation, including both destinations of a routing plan. */}
+      <div className="recommendation">
+        <h4>{winner ? recommendationTitles[winner.kind] : "No eligible plan"}</h4>
+        <strong>
+          {cash(baseline.total)}
+          {winner && " → " + cash(winner.total)} / month
+        </strong>
+        {winner && (
+          <p>
+            {cash(winner.saving < 0n ? -winner.saving : winner.saving)}{" "}
+            {winner.saving < 0n ? "increase" : "saved"} per month
+          </p>
+        )}
+        <p>{reason}</p>
+        {winner?.parts.map((part) => (
+          <p key={part.model.id}>
+            <b>
+              {part.model.provider} · {part.model.name}
+            </b>
+            <br />
+            {formatCount(part.requests)} requests · {formatCount(part.batches)} batched ·{" "}
+            {formatCount(part.hits)} cache hits · {cash(part.total)}
+          </p>
+        ))}
+      </div>
+      {/* Historical decisions and sources stay tied to this report's catalog versions. */}
+      <details>
+        <summary>Compare models · {eligible} eligible</summary>
+        {alternatives.map((option) => (
+          <div className="option" key={option.model.id}>
+            <b>
+              {option.model.provider} · {option.model.name} · {cash(option.total)}/mo
+            </b>
+            <p>
+              {option.tier} · {option.basis} · {formatCount(option.batches)} batched
+            </p>
+            <p>{option.judgment}</p>
+            {option.source && (
+              <a href={option.source} target="_blank" rel="noreferrer">
+                Quality evidence <ArrowUpRight size={14} />
+              </a>
+            )}
+          </div>
+        ))}
+        {excluded.length > 0 && (
+          <details>
+            <summary>Excluded options</summary>
+            {excluded.map((option) => (
+              <p key={option.model.id}>
+                {option.model.provider} · {option.model.name} — {option.reason}
+              </p>
+            ))}
+          </details>
+        )}
+      </details>
+      <details>
+        <summary>Inspect bill and assumptions</summary>
+        <p>
+          Current model ID <code>{inputs.model}</code> · {inputs.currentBatch}% already batched ·{" "}
+          {inputs.currentCache ? "Existing cache" : "No existing cache"} · {inputs.discount}%
+          existing discount
+        </p>
+        <p>
+          Repeated input {inputs.prefix}% · Online hits {inputs.onlineHit}% · Batch hits{" "}
+          {inputs.batchHit}% · Can wait {inputs.delay}% · Off-peak {inputs.offPeak}%
+        </p>
+        <p>
+          {inputs.allowSwitch ? "Full switch allowed" : "No full switch"} · {inputs.easy}% easy
+          share {inputs.confirmed ? "confirmed" : "excluded from savings"}
+        </p>
+        {winner && (
+          <p>
+            After allocation {cash(winner.allocated)} · After batch {cash(winner.batched)} · After
+            cache {cash(winner.total)}
+          </p>
+        )}
+        <p>
+          <a href={baseline.rates} target="_blank" rel="noreferrer">
+            Original rates <ArrowUpRight size={14} />
+          </a>
+        </p>
+        {winner?.parts.map((part) => (
+          <p key={part.model.id}>
+            <a href={part.rates} target="_blank" rel="noreferrer">
+              {part.model.id} rates <ArrowUpRight size={14} />
+            </a>
+          </p>
+        ))}
+      </details>
+    </article>
   );
 }

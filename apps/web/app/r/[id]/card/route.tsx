@@ -1,3 +1,5 @@
+// Generates the public preview image from stored amounts, without any private lead data.
+
 import { ImageResponse } from "next/og";
 import { readReport, headline } from "../data";
 

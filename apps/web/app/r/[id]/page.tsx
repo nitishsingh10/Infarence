@@ -1,3 +1,5 @@
+// Renders the public report and social metadata on the server for browsers and crawlers.
+
 import Link from "next/link";
 import type { Metadata } from "next";
 import Image from "next/image";
