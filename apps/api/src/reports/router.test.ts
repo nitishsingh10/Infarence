@@ -13,6 +13,7 @@ const origin = "http://localhost:3000";
 const url = process.env.TEST_DATABASE_URL;
 it("rejects untrusted origins, oversized requests and unavailable storage", async () => {
   const api = request(express().use("/reports", reportRouter({ origin })));
+  await api.get("/reports/availability").expect(200, { contact: false, delivery: false });
   await api.post("/reports").set("Origin", "https://other.example").send({}).expect(403);
   await api
     .post("/reports")
@@ -100,6 +101,7 @@ describe.skipIf(!url)("report storage", () => {
       .mockResolvedValueOnce(Response.json({ id: "accepted-id" }));
     const mail = resend("fake", "reports@example.org", "https://example.org", send);
     const backend = request(express().use("/reports", reportRouter({ origin, store, mail })));
+    await backend.get("/reports/availability").expect(200, { contact: true, delivery: true });
     const submit = () => backend.post(path + "/contact").send(lead);
     await submit().expect(200, { stored: true, delivery: "failed" });
     const retries = await Promise.all([submit(), submit()]);
@@ -134,6 +136,7 @@ describe.skipIf(!url)("report storage", () => {
   it("never claims delivery without a configured mailer and rejects invalid contacts", async () => {
     const isolated = reportStore(pool, "z".repeat(32));
     const backend = request(express().use("/reports", reportRouter({ origin, store: isolated })));
+    await backend.get("/reports/availability").expect(200, { contact: true, delivery: false });
     const id = await isolated.save(crypto.randomUUID(), snapshot(sample));
     const path = "/reports/" + id + "/contact";
     const lead = { email: "alerts@example.org", delivery: false, alerts: true, followUp: false };

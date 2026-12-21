@@ -35,6 +35,11 @@ export function reportConfig(): Config {
 export function reportRouter({ store, origin, mail }: Config) {
   const router = express.Router();
   router.use(browserOrigin(origin));
+  // Let visitors check available contact options without submitting an address or creating a report.
+  router.get("/availability", (_req, res) => {
+    res.json({ contact: !!store, delivery: !!store && !!mail });
+  });
+
   // Validate URL tokens before querying the database. No enumeration or list route.
   router.param("id", (_req, res, next, id) => {
     if (!reportId.safeParse(id).success) return res.status(404).json({ error: "missing" });

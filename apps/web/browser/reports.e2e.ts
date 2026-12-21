@@ -14,6 +14,8 @@ async function start(page: Page) {
 test("offers a call or alerts without bundling consent", async ({ page }) => {
   const leads: unknown[] = [];
   await page.route("**/reports**", (route) => {
+    if (route.request().url().endsWith("/availability"))
+      return route.fulfill({ headers, json: { contact: true, delivery: false } });
     const lead = route.request().url().endsWith("/contact");
     if (lead) leads.push(route.request().postDataJSON());
     return route.fulfill({
@@ -42,12 +44,31 @@ test("offers a call or alerts without bundling consent", async ({ page }) => {
   ]);
 });
 
+// Do not solicit personal information when the service cannot confirm which requests it supports.
+test("checks contact availability before collecting private details", async ({ page }) => {
+  const methods: string[] = [];
+  await page.route("**/reports**", (route) => {
+    methods.push(route.request().method());
+    return route.fulfill({ headers, status: 503, json: { error: "unavailable" } });
+  });
+  await start(page);
+  await page.getByRole("button", { name: "Email report" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("alert")).toContainText("Contact options are unavailable");
+  await expect(dialog.getByLabel("Email address")).toHaveCount(0);
+  await dialog.getByText("Share without email").click();
+  await expect(dialog.getByText("Create report link")).toBeEnabled();
+  expect(methods).toEqual(["GET"]);
+});
+
 // A failed save never produces a fake link, and a failed email never loses a real saved link.
 test("retains a saved link and retries only the failed step", async ({ page }) => {
   const keys: string[] = [];
   let attempts = 0;
   await page.route("**/reports**", (route) => {
     const request = route.request();
+    if (request.url().endsWith("/availability"))
+      return route.fulfill({ headers, json: { contact: true, delivery: true } });
     if (request.url().endsWith("/contact")) {
       attempts++;
       return route.fulfill({
@@ -72,8 +93,11 @@ test("retains a saved link and retries only the failed step", async ({ page }) =
   await dialog.getByText("Save my request").click();
   await expect(dialog.getByRole("status")).toContainText("couldn’t confirm email");
   await expect(dialog.getByLabel("Saved report link")).toHaveValue(new RegExp(id));
-  await dialog.getByText("Submit again").click();
+  await dialog.getByText("Retry email").click();
   await expect(dialog.getByRole("status")).toContainText("accepted");
+  await expect(dialog.getByLabel("Email address")).toHaveCount(0);
+  await dialog.getByText("Done").click();
+  await expect(dialog).not.toBeVisible();
   expect(keys).toHaveLength(2);
   expect(keys[0]).toBe(keys[1]);
   expect(attempts).toBe(2);
@@ -106,12 +130,15 @@ test("saves privately, renders crawler metadata and forks a report without chang
 
   // Attach a lead, then inspect both public API data and the entire pre-hydration HTML.
   await dialog.getByText("Email & contact options").click();
+  await expect(dialog).toContainText("Email delivery is unavailable");
+  await expect(dialog.getByLabel("Email me the report link")).toBeDisabled();
+  await dialog.getByLabel("Sign me up for model price drops").check();
   await dialog.getByLabel("Email address").fill("private@example.org");
   await dialog.getByText("Company details (optional)").click();
   await dialog.getByLabel("Company", { exact: true }).fill("SecretBusiness");
   await dialog.getByLabel("Role", { exact: true }).fill("PrivateRole");
   await dialog.getByText("Save my request").click();
-  await expect(dialog.getByRole("status")).toContainText("Email delivery is unavailable");
+  await expect(dialog.getByRole("status")).toContainText("price alert signup");
   const html = await (await request.get(link, { headers: { "User-Agent": "Twitterbot" } })).text();
   const payload = await (await request.get(backend + "/reports/" + link.split("/").at(-1))).text();
   for (const privateField of [

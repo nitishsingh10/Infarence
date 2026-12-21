@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Bell, Check, Copy, ExternalLink, Link2, Mail, Phone, X } from "lucide-react";
 import {
   bands,
@@ -12,16 +12,17 @@ import {
 } from "@infarence/engine";
 
 // Use the configured Express origin only. Deployed clients never fall back to the visitor's computer.
-async function post(path: string, body?: unknown) {
+async function reportRequest(path: string, body?: unknown) {
+  const check = path === "/availability";
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
   const base = process.env.NEXT_PUBLIC_API_ORIGIN || (local ? "http://localhost:4000" : "");
   if (!base || (!local && !base.startsWith("https://"))) throw new Error("unavailable");
   const response = await fetch(new URL("/reports" + path, base), {
-    method: "POST",
+    method: check ? "GET" : "POST",
     credentials: "omit",
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(25000),
+    signal: AbortSignal.timeout(check ? 5000 : 25000),
     ...(body
       ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
       : {}),
@@ -60,12 +61,36 @@ export default function Share({ action, rows, savedId }: Props) {
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [open, setOpen] = useState(false);
+  const [options, setOptions] = useState<"checking" | "offline" | "contact" | "email">("checking");
+  const [complete, setComplete] = useState(false);
   const special = action === "call" || action === "alerts";
   const path = id ? "/r/" + id : "";
   const showForm = mode !== "share";
+  const ready = options === "contact" || options === "email";
+
+  // Check configuration before asking for personal data. Ignore stale responses after closing.
+  useEffect(() => {
+    if (!open || !showForm) return;
+    let active = true;
+    void reportRequest("/availability")
+      .then((result) => {
+        if (active)
+          setOptions(
+            result?.contact !== true ? "offline" : result.delivery === true ? "email" : "contact",
+          );
+      })
+      .catch(() => {
+        if (active) setOptions("offline");
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, showForm]);
 
   // Only the visible dialog holds contact fields. Discard private values on close.
   function show(next: Mode) {
+    setOptions("checking");
+    setComplete(false);
     setError("");
     setStatus("");
     setCopied(false);
@@ -79,7 +104,7 @@ export default function Share({ action, rows, savedId }: Props) {
     if (id) return id;
     if (!rows) throw new Error("unavailable");
     retry.current ??= crypto.randomUUID();
-    const result = await post("", { requestId: retry.current, rows: publicRows(rows) });
+    const result = await reportRequest("", { requestId: retry.current, rows: publicRows(rows) });
     const created = reportId.parse(result?.id);
     setId(created);
     return created;
@@ -88,7 +113,7 @@ export default function Share({ action, rows, savedId }: Props) {
   // Saving a public report and storing a lead are distinct operations. Keep the link if mail fails.
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (lock.current) return;
+    if (lock.current || complete || (showForm && !ready)) return;
     const data = new FormData(event.currentTarget);
     const contact = contactSchema.safeParse({
       email: data.get("email"),
@@ -116,9 +141,11 @@ export default function Share({ action, rows, savedId }: Props) {
       const current = await save();
       saved = true;
       if (!showForm || !contact.success) return;
-      const result = await post("/" + current + "/contact", contact.data);
+      const result = await reportRequest("/" + current + "/contact", contact.data);
       if (result?.stored !== true || !Object.hasOwn(messages, result.delivery))
         throw new Error("unavailable");
+      // Once confirmed, remove the private fields and avoid inviting another submission.
+      setComplete(result.delivery !== "failed" && result.delivery !== "pending");
       const requests = [
         contact.data.followUp ? "call request" : "",
         contact.data.alerts ? "price alert signup" : "",
@@ -152,7 +179,7 @@ export default function Share({ action, rows, savedId }: Props) {
     try {
       await navigator.clipboard.writeText(location.origin + path);
       setCopied(true);
-      void post("/" + id + "/copied").catch(() => {
+      void reportRequest("/" + id + "/copied").catch(() => {
         /* Analytics never block the visitor. */
       });
     } catch {
@@ -227,7 +254,18 @@ export default function Share({ action, rows, savedId }: Props) {
               models, volumes, assumptions and costs. Workload names, descriptions and contact
               details stay private.
             </p>
-            {showForm && (
+            {/* A link works independently of the mailer. Keep calls and alerts opt-in. */}
+            {showForm && options === "checking" && <p role="status">Checking contact options…</p>}
+            {showForm && options === "offline" && (
+              <p role="alert">Contact options are unavailable. Please try again later.</p>
+            )}
+            {showForm && options === "contact" && !complete && (
+              <p className="saved-note">
+                Email delivery is unavailable. You can still save a link without email, request a
+                call or sign up for price alerts.
+              </p>
+            )}
+            {showForm && ready && !complete && (
               <fieldset disabled={busy} className="fields">
                 <p>
                   Meterline stores your address and optional details privately as a lead. Choose how
@@ -273,7 +311,12 @@ export default function Share({ action, rows, savedId }: Props) {
                 {/* Only a deliberate request can authorize each independent contact purpose. */}
                 <div className="grid gap-1">
                   <label className="toggle">
-                    <input type="checkbox" name="delivery" defaultChecked={mode === "email"} />
+                    <input
+                      type="checkbox"
+                      name="delivery"
+                      disabled={options !== "email"}
+                      defaultChecked={mode === "email" && options === "email"}
+                    />
                     Email me the report link
                   </label>
                   <label className="toggle">
@@ -320,13 +363,13 @@ export default function Share({ action, rows, savedId }: Props) {
                 </div>
               </div>
             )}
-            {(!id || showForm) && (
+            {(!showForm ? !id : ready && !complete) && (
               <button type="submit" className="primary mt-5" disabled={busy}>
                 {busy
                   ? "Saving…"
                   : showForm
                     ? status
-                      ? "Submit again"
+                      ? "Retry email"
                       : "Save my request"
                     : "Create report link"}
               </button>
@@ -335,9 +378,11 @@ export default function Share({ action, rows, savedId }: Props) {
               type="button"
               className="mode-switch"
               disabled={busy}
-              onClick={() => show(showForm ? "share" : "email")}
+              onClick={() =>
+                complete ? dialog.current?.close() : show(showForm ? "share" : "email")
+              }
             >
-              {showForm ? "Share without email" : "Email & contact options"}
+              {complete ? "Done" : showForm ? "Share without email" : "Email & contact options"}
             </button>
           </form>
         )}
