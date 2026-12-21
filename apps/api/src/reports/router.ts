@@ -36,8 +36,10 @@ export function reportRouter({ store, origin, mail }: Config) {
   const router = express.Router();
   router.use(browserOrigin(origin));
   // Let visitors check available contact options without submitting an address or creating a report.
-  router.get("/availability", (_req, res) => {
-    res.json({ contact: !!store, delivery: !!store && !!mail });
+  router.get("/availability", async (_req, res) => {
+    // Both actions must be able to persist the lead before any email is attempted.
+    const contact = store ? await store.ready() : false;
+    res.json({ contact, delivery: contact && !!mail });
   });
 
   // Validate URL tokens before querying the database. No enumeration or list route.

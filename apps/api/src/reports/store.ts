@@ -19,7 +19,30 @@ export function connectReports(url: string, secret: string) {
 
 export function reportStore(pool: pg.Pool, secret: string) {
   const db = drizzle(pool);
+  let readiness: Promise<boolean> | undefined;
   return {
+    // Check connectivity and the reporting tables without reading or writing any rows.
+    // The 1.5s deadline includes pool checkout, connection setup and query execution.
+    ready() {
+      if (readiness) return readiness;
+      readiness = new Promise<boolean>((resolve) => {
+        const timer = setTimeout(() => resolve(false), 1500);
+        // Keep sharing even a timed-out probe until pg settles it under the pool's own
+        // connection and query deadlines. An outage cannot queue a probe per visitor.
+        void pool
+          .query("SELECT 1 FROM public_reports, report_leads, report_limits LIMIT 0")
+          .then(
+            () => resolve(true),
+            () => resolve(false),
+          )
+          .finally(() => {
+            clearTimeout(timer);
+            readiness = undefined;
+          });
+      });
+      return readiness;
+    },
+
     // Admit at most five contact attempts or ten saves/copy events in each shared IP minute.
     async allow(ip: string, action: "contact" | "save" | "copy") {
       if (!ip || secret.length < 32) return false;

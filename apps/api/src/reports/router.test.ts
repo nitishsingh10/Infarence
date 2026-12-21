@@ -160,6 +160,37 @@ describe.skipIf(!url)("report storage", () => {
     await backend.post(path).send(lead).expect(429);
   });
 
+  // Exhaust a real single-connection pool. All visitors should share one bounded check.
+  it("bounds readiness while waiting for a pool slot and recovers after release", async () => {
+    const blocked = new pg.Pool({
+      connectionString: url,
+      options: "-c search_path=" + schema,
+      max: 1,
+      connectionTimeoutMillis: 4000,
+    });
+    const store = reportStore(blocked, "r".repeat(32));
+    const backend = request(express().use("/reports", reportRouter({ origin, store })));
+    const client = await blocked.connect();
+    try {
+      try {
+        const check = () =>
+          backend
+            .get("/reports/availability")
+            .timeout(3000)
+            .expect(200, { contact: false, delivery: false });
+        await Promise.all([check(), check(), check()]);
+        expect(blocked.waitingCount).toBe(1);
+      } finally {
+        client.release();
+      }
+      // Drain the original probe before requesting a fresh readiness result.
+      await blocked.query("SELECT 1");
+      await backend.get("/reports/availability").expect(200, { contact: true, delivery: false });
+    } finally {
+      await blocked.end();
+    }
+  });
+
   // Test the shared limit independently of the database connection that writes the report.
   it("limits concurrent contact attempts by network and operation", async () => {
     const decisions = await Promise.all(
@@ -169,4 +200,21 @@ describe.skipIf(!url)("report storage", () => {
     expect(await store.allow("client", "save")).toBe(true);
     expect(await store.allow("other", "contact")).toBe(true);
   });
+});
+
+// A configured pool can fail before connecting. A configured mailer still needs a stored lead.
+it("reports unavailable when the configured database refuses connections", async () => {
+  const pool = new pg.Pool({ host: "127.0.0.1", port: 1, connectionTimeoutMillis: 500 });
+  try {
+    const store = reportStore(pool, "x".repeat(32));
+    const mail = vi.fn(async () => true);
+    const api = request(express().use("/reports", reportRouter({ origin, store, mail })));
+    await api
+      .get("/reports/availability")
+      .timeout(2500)
+      .expect(200, { contact: false, delivery: false });
+    expect(mail).not.toHaveBeenCalled();
+  } finally {
+    await pool.end();
+  }
 });
