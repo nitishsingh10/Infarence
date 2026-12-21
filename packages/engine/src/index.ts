@@ -55,3 +55,6 @@ export { USD, type Group } from "./billing.ts";
 
 // Export the draft contract separately from confirmed billable rows.
 export * from "./intake.ts";
+
+// Public reporting and private lead contracts share validation across both apps.
+export * from "./reports.ts";
