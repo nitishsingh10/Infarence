@@ -15,7 +15,7 @@ export default function ReportView({ data, id }: { data: Snapshot; id: string })
   const [editing, setEditing] = useState(false);
   const digits = precision(data);
   const cash = (value: bigint) => money(value, digits);
-  if (editing)
+  if (editing) {
     return (
       <>
         <div className="report-heading">
@@ -37,6 +37,7 @@ export default function ReportView({ data, id }: { data: Snapshot; id: string })
         />
       </>
     );
+  }
 
   return (
     <>

@@ -4,7 +4,9 @@ import { money, precision } from "../../amounts";
 
 // Read the same stored snapshot for the document and its head. Never recalculate with new rates.
 export const readReport = cache(async (id: string) => {
-  if (!reportId.safeParse(id).success) return null;
+  if (!reportId.safeParse(id).success) {
+    return null;
+  }
   const api =
     process.env.REPORT_API_ORIGIN || process.env.NEXT_PUBLIC_API_ORIGIN || "http://localhost:4000";
   try {
@@ -13,8 +15,12 @@ export const readReport = cache(async (id: string) => {
       cache: "no-store",
       signal: AbortSignal.timeout(12000),
     });
-    if (response.status === 404) return null;
-    if (!response.ok) return undefined;
+    if (response.status === 404) {
+      return null;
+    }
+    if (!response.ok) {
+      return undefined;
+    }
     return snapshotSchema.parse(await response.json());
   } catch {
     // A temporary outage is different from a missing report.

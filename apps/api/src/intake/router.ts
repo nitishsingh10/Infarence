@@ -38,18 +38,22 @@ export function intakeRouter(config: IntakeConfig) {
 
   router.post("/", express.json({ limit: "16kb", inflate: false }), async (req, res) => {
     const body = descriptionSchema.safeParse(req.body);
-    if (!body.success) return res.status(400).json({ error: "description" });
-    if (!config.key || !config.reserve || !req.ip)
+    if (!body.success) {
+      return res.status(400).json({ error: "description" });
+    }
+    if (!config.key || !config.reserve || !req.ip) {
       return res.status(503).json({ error: "unavailable" });
+    }
 
     // Close the gate on any missing or ambiguous database result. Express ignores forwarded
     // headers unless a known proxy is explicitly trusted by the server.
     try {
       const decision = await config.reserve(req.ip);
-      if (decision !== "reserved")
+      if (decision !== "reserved") {
         return res
           .status(decision === "rate" || decision === "budget" ? 429 : 503)
           .json({ error: decision });
+      }
     } catch {
       return res.status(503).json({ error: "unverified" });
     }

@@ -14,8 +14,9 @@ import { money, precision } from "./amounts";
 function change(plan: Plan) {
   const { model, requests } = plan.target;
   const destination = model.provider + " · " + model.name;
-  if (plan.kind === "route")
+  if (plan.kind === "route") {
     return "Route " + formatCount(requests) + " requests to " + destination;
+  }
   return (plan.kind === "switch" ? "Switch to " : "Keep ") + destination;
 }
 
@@ -85,16 +86,22 @@ function constraints(a: Analysis, bill: Analysis["baseline"]) {
   const { row } = a;
   const { model, batches } = bill;
   const notes = [];
-  if (!row.delay) notes.push("All requests need an immediate response.");
-  else if (!model.batch) notes.push("No verified discounted batch rate.");
+  if (!row.delay) {
+    notes.push("All requests need an immediate response.");
+  } else if (!model.batch) {
+    notes.push("No verified discounted batch rate.");
+  }
   // When the recommendation already explains a batch reversal, avoid a second generic message.
-  else if (!batches && !(a.winner?.kind === "keep" && a.baseline.batches > 0))
+  else if (!batches && !(a.winner?.kind === "keep" && a.baseline.batches > 0)) {
     notes.push("Batching did not reduce the final bill or no full request qualified.");
-  if (!row.prefix) notes.push("No repeated input.");
-  else if (!model.cache) notes.push("Cache terms could not be verified.");
-  else if (!prefixTokens(row, model))
+  }
+  if (!row.prefix) {
+    notes.push("No repeated input.");
+  } else if (!model.cache) {
+    notes.push("Cache terms could not be verified.");
+  } else if (!prefixTokens(row, model)) {
     notes.push("Repeated prefix below " + formatCount(model.cache.minimum) + " tokens.");
-  else if (!bill.groups.some((g) => g.reads)) {
+  } else if (!bill.groups.some((g) => g.reads)) {
     notes.push(
       bill.penalty
         ? "Writes would cost more than reuse saves."

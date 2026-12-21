@@ -33,12 +33,14 @@ const providerRow = {
   ...row,
   inferred: Object.fromEntries(inferable.map((key) => [key, row.inferred.includes(key)])),
 };
+
 function response(content: string, finish = "stop") {
   return Response.json({
     model: intakeRate.model,
     choices: [{ finish_reason: finish, message: { content, reasoning: "sensitive" } }],
   });
 }
+
 function setup(send: typeof fetch, overrides: Partial<Parameters<typeof intakeRouter>[0]> = {}) {
   return express().use(
     "/intake",
@@ -77,7 +79,9 @@ it("books first, sends one strict request, returns only the validated draft", as
   expect(flags.type).toBe("object");
   expect(flags.required).toEqual(inferable);
   expect(flags.additionalProperties).toBe(false);
-  for (const key of inferable) expect(flags.properties[key]).toEqual({ type: "boolean" });
+  for (const key of inferable) {
+    expect(flags.properties[key]).toEqual({ type: "boolean" });
+  }
   expect(reservationNanoUsd).toBe(131072 * 170 + body.max_completion_tokens * 360);
 });
 

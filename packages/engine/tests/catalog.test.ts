@@ -8,14 +8,17 @@ it("keeps versions, primary sources and explicit task assessments together", () 
   expect(new Set(models.map((m) => m.provider)).size).toBe(6);
   for (const model of models) {
     expect(model.sources[0]).toMatch(/^https:/);
-    for (const task of tasks) expect(evidence(model.id, task).source).toMatch(/^https:/);
+    for (const task of tasks) {
+      expect(evidence(model.id, task).source).toMatch(/^https:/);
+    }
   }
 });
 
 // Prevent retired names and third-party hosts from inflating direct coverage.
 it("maps only verified DeepSeek aliases to one billable model", () => {
-  for (const alias of flashAliases)
+  for (const alias of flashAliases) {
     expect(resolveModel("DeepSeek", alias)?.id).toBe("deepseek-flash");
+  }
   // Retired names and aliases on third-party endpoints must fail closed.
   expect(resolveModel("DeepSeek", "deepseek-chat")).toBeUndefined();
   expect(resolveModel("DeepSeek", "deepseek-reasoner")).toBeUndefined();

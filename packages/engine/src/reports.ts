@@ -142,6 +142,7 @@ function charges(b: Report["analyses"][number]["baseline"]) {
     rates: b.model.sources[0],
   };
 }
+
 export function snapshot(rows: readonly Row[]): Snapshot {
   const report = optimize(publicRows(reportSchema.parse(rows)));
   return snapshotSchema.parse({

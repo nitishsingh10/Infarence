@@ -55,19 +55,27 @@ function IntakeDialog({ dismiss, apply, ...props }: Props & { dismiss: () => voi
 
   // One explicit click starts one request. An aborted request cannot update a later dialog.
   async function create() {
-    if (pending.current || !text.trim()) return;
+    if (pending.current || !text.trim()) {
+      return;
+    }
     const attempt = new AbortController();
     pending.current = attempt;
     setBusy(true);
     setError("");
     try {
       const data = await requestDraft(text, attempt.signal);
-      if (!attempt.signal.aborted) setResult(data);
+      if (!attempt.signal.aborted) {
+        setResult(data);
+      }
     } catch (error) {
-      if (!attempt.signal.aborted) setError(explainFailure(error));
+      if (!attempt.signal.aborted) {
+        setError(explainFailure(error));
+      }
     } finally {
       pending.current = null;
-      if (!attempt.signal.aborted) setBusy(false);
+      if (!attempt.signal.aborted) {
+        setBusy(false);
+      }
     }
   }
 
@@ -76,6 +84,7 @@ function IntakeDialog({ dismiss, apply, ...props }: Props & { dismiss: () => voi
     pending.current?.abort();
     dialog.current?.close();
   }
+
   return (
     <dialog
       className="intake"
@@ -153,10 +162,13 @@ function IntakeDialog({ dismiss, apply, ...props }: Props & { dismiss: () => voi
 
 // Show the original quantity beside any monthly conversion or unresolved time period.
 function volumeNote(row: ExtractedRow, entered: string) {
-  if (row.requests === null || row.period === "month") return null;
+  if (row.requests === null || row.period === "month") {
+    return null;
+  }
   const amount = formatCount(row.requests);
-  if (row.period === "unknown")
+  if (row.period === "unknown") {
     return amount + " requests with no clear period. Enter the monthly total.";
+  }
   // A representative month can imply a different yearly total. Show the consequence before
   // confirmation and keep the approximation out of the editable whole-number field.
   const average = monthlyAverage(row);

@@ -49,6 +49,7 @@ const deep = "https://api-docs.deepseek.com/updates/";
 function assess(levels: Levels, source: string, judgment: string): Assessment {
   return { levels, source, judgment };
 }
+
 const modelProfiles: Readonly<Record<string, Assessment>> = {
   // Use flagship reasoning for the hardest tasks and reserve Luna for narrow transformations.
   "gpt-6.3-astra": assess(
@@ -256,13 +257,14 @@ export function evidence(id: string, task: Task, profiles = quality) {
   const profile = profiles[id];
   const level = profile?.levels[tasks.indexOf(task)] ?? 0;
   const specific = profile?.byTask?.[task];
-  if (!level)
+  if (!level) {
     return {
       level,
       source: profile?.source,
       basis: "Unverified",
       judgment: "Insufficient evidence for this task. Excluded from recommendations.",
     };
+  }
   return {
     level,
     source: specific?.source ?? profile?.source,

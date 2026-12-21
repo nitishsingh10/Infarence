@@ -5,7 +5,9 @@ import { readReport, headline } from "../data";
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const report = await readReport(id);
-  if (!report) return new Response(null, { status: report === null ? 404 : 503 });
+  if (!report) {
+    return new Response(null, { status: report === null ? 404 : 503 });
+  }
   const { label, value } = headline(report);
   const color = label === "Monthly increase" ? "#ffbab7" : "#76efd6";
   return new ImageResponse(

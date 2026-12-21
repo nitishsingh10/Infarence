@@ -12,7 +12,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const report = await readReport(id);
   const robots = { index: false, follow: false };
-  if (!report) return { title: "Report unavailable · Infarence", robots };
+  if (!report) {
+    return { title: "Report unavailable · Infarence", robots };
+  }
   const { title } = headline(report);
   const description =
     "A saved LLM cost estimate with workload volumes, model choices and technical trade-offs.";
@@ -32,7 +34,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ReportPage({ params }: Props) {
   const { id } = await params;
   const report = await readReport(id);
-  if (report === null) notFound();
+  if (report === null) {
+    notFound();
+  }
   return (
     <>
       <header>

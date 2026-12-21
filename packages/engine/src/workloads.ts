@@ -37,19 +37,24 @@ export type Row = Readonly<z.infer<typeof rowFields>>;
 
 // Apply context limits to both the selected host and all potentially cheaper replacements.
 export function capacity(row: Row, model: Model) {
-  if (row.outputTokens > model.maxOutput)
+  if (row.outputTokens > model.maxOutput) {
     return "Output limit " + model.maxOutput.toLocaleString("en-US") + " tokens.";
-  if (row.inputTokens > model.maxInput)
+  }
+  if (row.inputTokens > model.maxInput) {
     return "Input limit " + model.maxInput.toLocaleString("en-US") + " tokens.";
-  if (row.inputTokens + row.outputTokens > model.context)
+  }
+  if (row.inputTokens + row.outputTokens > model.context) {
     return "Combined limit " + model.context.toLocaleString("en-US") + " tokens.";
+  }
   return null;
 }
 
 // Reduce reusable input to complete cache blocks. Output never increases eligibility.
 export function prefixTokens(row: Row, model: Model) {
   const cache = model.cache;
-  if (!cache) return 0;
+  if (!cache) {
+    return 0;
+  }
   const tokens = Math.floor((row.inputTokens * row.prefix) / (100 * cache.step)) * cache.step;
   return tokens >= cache.minimum ? tokens : 0;
 }
@@ -59,22 +64,30 @@ export const rowSchema = rowFields.superRefine((row, ctx) => {
   const error = (field: keyof Row, message: string) =>
     ctx.addIssue({ code: "custom", path: [field], message });
   const current = resolveModel(row.provider, row.model);
-  if (!current) return error("model", "Select a supported model from this provider.");
+  if (!current) {
+    return error("model", "Select a supported model from this provider.");
+  }
   const limit = capacity(row, current);
-  if (limit) error(row.outputTokens > current.maxOutput ? "outputTokens" : "inputTokens", limit);
-  if (row.currentBatch > row.delay)
+  if (limit) {
+    error(row.outputTokens > current.maxOutput ? "outputTokens" : "inputTokens", limit);
+  }
+  if (row.currentBatch > row.delay) {
     error("currentBatch", "Include existing batches in the delay-tolerant share.");
-  if (row.currentBatch && !current.batch)
+  }
+  if (row.currentBatch && !current.batch) {
     error("currentBatch", "No verified discounted batch rate for this model.");
-  if (row.currentCache && !prefixTokens(row, current))
+  }
+  if (row.currentCache && !prefixTokens(row, current)) {
     error(
       "currentCache",
       current.cache
         ? "Increase the repeated prefix to at least " + current.cache.minimum + " tokens."
         : "Cannot verify cached pricing for this model.",
     );
-  if (row.currentCache && row.currentBatch === 100 && !current.cache?.batchCompatible)
+  }
+  if (row.currentCache && row.currentBatch === 100 && !current.cache?.batchCompatible) {
     error("currentCache", "This model has no verified batch cache rate.");
+  }
 });
 export const reportSchema = z.array(rowSchema).min(1).max(30);
 

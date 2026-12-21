@@ -2,7 +2,9 @@ import { readFile } from "node:fs/promises";
 import pg from "pg";
 
 // Apply both additive migrations atomically. Starting the API never alters a database.
-if (!process.env.DATABASE_URL) throw new Error("Set DATABASE_URL before running migrations.");
+if (!process.env.DATABASE_URL) {
+  throw new Error("Set DATABASE_URL before running migrations.");
+}
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
 try {
   await client.connect();

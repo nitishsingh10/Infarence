@@ -17,8 +17,9 @@ export function makeReserve(pool: pg.Pool, secret: string, clock?: Date): Reserv
       !Number.isSafeInteger(reservationNanoUsd) ||
       reservationNanoUsd <= 0 ||
       reservationNanoUsd > dailyLimitNanoUsd
-    )
+    ) {
       return "unverified";
+    }
     const key = createHmac("sha256", secret).update(ip).digest("hex");
     const now = clock ? sql`${clock.toISOString()}::timestamptz` : sql`statement_timestamp()`;
     const started = performance.now();
@@ -58,7 +59,9 @@ export function makeReserve(pool: pg.Pool, secret: string, clock?: Date): Reserv
 
     // Never dispatch on an ambiguous commit or a long queue delay close to midnight.
     // All reservations, even timeouts, remain charged for the entire UTC day.
-    if (performance.now() - started > 10000) return "unverified";
+    if (performance.now() - started > 10000) {
+      return "unverified";
+    }
     return result.rows[0]?.decision ?? "unverified";
   };
 }

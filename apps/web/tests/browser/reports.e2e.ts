@@ -5,6 +5,7 @@ const backend = "http://127.0.0.1:4197";
 const enabled = !!process.env.TEST_DATABASE_URL;
 const id = "eb51285a-d048-4cb3-8ce3-9cc3d21d13ab";
 const headers = { "Access-Control-Allow-Origin": "*" };
+
 async function start(page: Page) {
   await page.goto("/");
   await expect(page.locator(".savings")).toContainText("$534.92");
@@ -14,10 +15,13 @@ async function start(page: Page) {
 test("offers a call or alerts without bundling consent", async ({ page }) => {
   const leads: unknown[] = [];
   await page.route("**/reports**", (route) => {
-    if (route.request().url().endsWith("/availability"))
+    if (route.request().url().endsWith("/availability")) {
       return route.fulfill({ headers, json: { contact: true, delivery: false } });
+    }
     const lead = route.request().url().endsWith("/contact");
-    if (lead) leads.push(route.request().postDataJSON());
+    if (lead) {
+      leads.push(route.request().postDataJSON());
+    }
     return route.fulfill({
       headers,
       json: lead ? { stored: true, delivery: "not_requested" } : { id },
@@ -67,8 +71,9 @@ test("retains a saved link and retries only the failed step", async ({ page }) =
   let attempts = 0;
   await page.route("**/reports**", (route) => {
     const request = route.request();
-    if (request.url().endsWith("/availability"))
+    if (request.url().endsWith("/availability")) {
       return route.fulfill({ headers, json: { contact: true, delivery: true } });
+    }
     if (request.url().endsWith("/contact")) {
       attempts++;
       return route.fulfill({
@@ -185,16 +190,20 @@ for (const step of ["save", "contact", "failure"]) {
     const contacts: string[] = [];
     await page.route("**/reports**", async (route) => {
       const req = route.request();
-      if (req.url().endsWith("/availability"))
+      if (req.url().endsWith("/availability")) {
         return route.fulfill({ headers, json: { contact: true, delivery: true } });
+      }
       const contact = req.url().endsWith("/contact");
-      if (contact) contacts.push(req.postDataJSON().email);
+      if (contact) {
+        contacts.push(req.postDataJSON().email);
+      }
       // Delay only the previous attempt. A second submission should be independent.
       if (contact === (step !== "save") && contacts.length <= 1) {
         blocked.resolve();
         await pending.promise;
-        if (step === "failure")
+        if (step === "failure") {
           return route.fulfill({ headers, status: 503, json: { error: "unavailable" } });
+        }
       }
       await route.fulfill({
         headers,
@@ -209,8 +218,11 @@ for (const step of ["save", "contact", "failure"]) {
     await email.fill("first@example.org");
     await dialog.getByText("Save my request").click();
     await blocked.promise;
-    if (step === "failure") await dialog.getByRole("button", { name: "Close sharing" }).click();
-    else await page.keyboard.press("Escape");
+    if (step === "failure") {
+      await dialog.getByRole("button", { name: "Close sharing" }).click();
+    } else {
+      await page.keyboard.press("Escape");
+    }
     await expect(dialog).not.toBeVisible();
     await open.click();
     await expect(email).toBeEnabled();

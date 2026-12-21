@@ -16,7 +16,9 @@ async function reportRequest(path: string, body?: unknown) {
   const check = path === "/availability";
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
   const base = process.env.NEXT_PUBLIC_API_ORIGIN || (local ? "http://localhost:4000" : "");
-  if (!base || (!local && !base.startsWith("https://"))) throw new Error("unavailable");
+  if (!base || (!local && !base.startsWith("https://"))) {
+    throw new Error("unavailable");
+  }
   const response = await fetch(new URL("/reports" + path, base), {
     method: check ? "GET" : "POST",
     credentials: "omit",
@@ -27,9 +29,15 @@ async function reportRequest(path: string, body?: unknown) {
       ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
       : {}),
   });
-  if (response.status === 429) throw new Error("rate");
-  if (response.status === 409) throw new Error("conflict");
-  if (!response.ok) throw new Error("unavailable");
+  if (response.status === 429) {
+    throw new Error("rate");
+  }
+  if (response.status === 409) {
+    throw new Error("conflict");
+  }
+  if (!response.ok) {
+    throw new Error("unavailable");
+  }
   return response.status === 204 ? null : response.json();
 }
 
@@ -77,16 +85,21 @@ export default function Share({ action, rows, savedId }: Props) {
 
   // Check configuration before asking for personal data. Ignore stale responses after closing.
   useEffect(() => {
-    if (!opening || !showForm) return;
+    if (!opening || !showForm) {
+      return;
+    }
     void reportRequest("/availability")
       .then((result) => {
-        if (current())
+        if (current()) {
           setOptions(
             result?.contact !== true ? "offline" : result.delivery === true ? "email" : "contact",
           );
+        }
       })
       .catch(() => {
-        if (current()) setOptions("offline");
+        if (current()) {
+          setOptions("offline");
+        }
       });
   }, [opening, showForm, current]);
 
@@ -105,8 +118,12 @@ export default function Share({ action, rows, savedId }: Props) {
 
   // Reuse the same request ID on a lost response. Never submit prices or identifying names.
   async function save() {
-    if (id) return id;
-    if (!rows) throw new Error("unavailable");
+    if (id) {
+      return id;
+    }
+    if (!rows) {
+      throw new Error("unavailable");
+    }
     retry.current ??= crypto.randomUUID();
     const result = await reportRequest("", { requestId: retry.current, rows: publicRows(rows) });
     return reportId.parse(result?.id);
@@ -115,7 +132,9 @@ export default function Share({ action, rows, savedId }: Props) {
   // Saving a public report and storing a lead are distinct operations. Keep the link if mail fails.
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (lock.current === opening || complete || (showForm && !ready)) return;
+    if (lock.current === opening || complete || (showForm && !ready)) {
+      return;
+    }
     const data = new FormData(event.currentTarget);
     const contact = contactSchema.safeParse({
       email: data.get("email"),
@@ -142,14 +161,21 @@ export default function Share({ action, rows, savedId }: Props) {
     try {
       const report = await save();
       // A closed form must never start a second request containing the old address.
-      if (!current()) return;
+      if (!current()) {
+        return;
+      }
       setId(report);
       saved = true;
-      if (!showForm || !contact.success) return;
+      if (!showForm || !contact.success) {
+        return;
+      }
       const result = await reportRequest("/" + report + "/contact", contact.data);
-      if (!current()) return;
-      if (result?.stored !== true || !Object.hasOwn(messages, result.delivery))
+      if (!current()) {
+        return;
+      }
+      if (result?.stored !== true || !Object.hasOwn(messages, result.delivery)) {
         throw new Error("unavailable");
+      }
       // Once confirmed, remove the private fields and avoid inviting another submission.
       setComplete(result.delivery !== "failed" && result.delivery !== "pending");
       const requests = [
@@ -163,9 +189,13 @@ export default function Share({ action, rows, savedId }: Props) {
           messages[result.delivery],
       );
     } catch (e) {
-      if (!current()) return;
+      if (!current()) {
+        return;
+      }
       const reason = e instanceof Error ? e.message : "";
-      if (reason === "conflict") retry.current = null;
+      if (reason === "conflict") {
+        retry.current = null;
+      }
       setError(
         reason === "rate"
           ? "Too many requests from this network. Try again next minute."
@@ -188,13 +218,17 @@ export default function Share({ action, rows, savedId }: Props) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(location.origin + path);
-      if (!current()) return;
+      if (!current()) {
+        return;
+      }
       setCopied(true);
       void reportRequest("/" + id + "/copied").catch(() => {
         /* Analytics never block the visitor. */
       });
     } catch {
-      if (current()) setError("Select the report link below and copy it manually.");
+      if (current()) {
+        setError("Select the report link below and copy it manually.");
+      }
     }
   }
 
@@ -236,7 +270,9 @@ export default function Share({ action, rows, savedId }: Props) {
         className="sharing"
         aria-labelledby="share-title"
         onClose={(event) => {
-          if (!event.currentTarget.open) setOpening(0);
+          if (!event.currentTarget.open) {
+            setOpening(0);
+          }
         }}
       >
         {opening !== 0 && (

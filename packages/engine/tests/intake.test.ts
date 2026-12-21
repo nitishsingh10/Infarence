@@ -257,8 +257,9 @@ it("requires a complete model phrase even when the extractor supplies a shorter 
     "GPT-5.4 mini family",
     "GPT-5.4 mini-v2",
     "host/GPT-5.4 mini",
-  ])
+  ]) {
     expect(resolve(text)).toBeNull();
+  }
   expect(resolve("GPT-5.4 mini-class or GPT-5.4 MINI.")).toBe(row.model);
 });
 

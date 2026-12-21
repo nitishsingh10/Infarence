@@ -37,8 +37,9 @@ export function restore(raw: string): Draft[] {
         Object.keys(item).length === keys.length + Number(typeof item.example === "boolean") &&
         keys.every((key) => typeof item[key] === typeof template[key]),
     )
-  )
+  ) {
     throw new Error("Unreadable saved workload");
+  }
   // Older arrays have no flag. Recognize their exact original sample rows only in place.
   // A stale flag alone can never discard an edited or partially filled workload.
   const originals = examples();

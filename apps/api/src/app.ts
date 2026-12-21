@@ -13,7 +13,9 @@ import {
 export const app = express();
 app.disable("x-powered-by");
 // Only trust addresses in an explicitly configured reverse proxy network.
-if (process.env.TRUSTED_PROXY_CIDRS) app.set("trust proxy", process.env.TRUSTED_PROXY_CIDRS);
+if (process.env.TRUSTED_PROXY_CIDRS) {
+  app.set("trust proxy", process.env.TRUSTED_PROXY_CIDRS);
+}
 app.use("/intake", intakeRouter(intakeConfig()));
 app.use("/reports", reportRouter(reportConfig()));
 
@@ -78,7 +80,9 @@ app.post("/optimize", express.json({ limit: "64kb" }), (req, res) => {
 
 // Keep parser errors generic so malformed request contents are never echoed.
 const handleError: ErrorRequestHandler = (error, _req, res, next) => {
-  if (res.headersSent) return next(error);
+  if (res.headersSent) {
+    return next(error);
+  }
   if (error.type === "entity.too.large") {
     res.status(413).json({ error: "Request too large. Send fewer workloads." });
   } else if (error.status >= 400 && error.status < 500) {

@@ -6,8 +6,9 @@ import { reportRouter } from "../../src/reports/router.ts";
 
 // Playwright only. Never import production configuration, contact Resend or use DATABASE_URL.
 const connectionString = process.env.TEST_DATABASE_URL;
-if (!connectionString || !["localhost", "127.0.0.1"].includes(new URL(connectionString).hostname))
+if (!connectionString || !["localhost", "127.0.0.1"].includes(new URL(connectionString).hostname)) {
   throw new Error("An isolated local PostgreSQL instance is required.");
+}
 const schema = "browser_" + crypto.randomUUID().replaceAll("-", "");
 const client = new pg.Client({ connectionString });
 await client.connect();
@@ -33,5 +34,6 @@ async function cleanup() {
   await client.query("DROP SCHEMA " + schema + " CASCADE");
   await client.end();
 }
+
 process.once("SIGTERM", cleanup);
 process.once("SIGINT", cleanup);

@@ -1,5 +1,11 @@
 import { it, expect, afterEach, vi } from "vitest";
-import { clearIntake, refreshIntakeExpiry, requestDraft, reviewDraft, ttl } from "../app/intake-client";
+import {
+  clearIntake,
+  refreshIntakeExpiry,
+  requestDraft,
+  reviewDraft,
+  ttl,
+} from "../app/intake-client";
 
 // Isolate the simulated browser session. Only mocked network responses are allowed here.
 const row = {
@@ -17,6 +23,7 @@ const row = {
   delay: 0,
   inferred: ["name"],
 };
+
 function session() {
   vi.stubGlobal("location", { hostname: "localhost" });
   vi.stubEnv("NEXT_PUBLIC_API_ORIGIN", "");
@@ -28,6 +35,7 @@ function session() {
   });
   return storage;
 }
+
 afterEach(() => {
   clearIntake();
   vi.useRealTimers();
@@ -43,7 +51,9 @@ it("reuses only identical, version-matched data in one session for under 30 minu
   let version = "v1",
     calls = 0;
   vi.stubGlobal("fetch", async (_: unknown, options: RequestInit) => {
-    if (options.method !== "POST") return Response.json({ version });
+    if (options.method !== "POST") {
+      return Response.json({ version });
+    }
     calls++;
     return Response.json({ version, draft: { rows: [row] } });
   });

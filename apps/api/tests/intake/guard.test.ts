@@ -10,8 +10,9 @@ const url = process.env.TEST_DATABASE_URL;
 it.skipIf(!url)(
   "serializes concurrent reservations across pools, caps IP attempts and rolls over at UTC midnight",
   async () => {
-    if (!url || !["127.0.0.1", "localhost"].includes(new URL(url).hostname))
+    if (!url || !["127.0.0.1", "localhost"].includes(new URL(url).hostname)) {
       throw new Error("Use an isolated local PostgreSQL instance.");
+    }
     const schema = "test_" + randomUUID().replaceAll("-", "");
     const admin = new pg.Client({ connectionString: url });
     await admin.connect();

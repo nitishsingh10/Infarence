@@ -60,8 +60,9 @@ export default function Editor({ rows, errors, active, select, save }: Props) {
           ? "Replace all workloads with the sample?"
           : "Clear all workloads on this device?",
       )
-    )
+    ) {
       return;
+    }
     clearIntake();
     save(loadSample ? examples() : []);
     select(loadSample ? 1 : 0);
@@ -195,7 +196,9 @@ function Fields({
   // Provider changes must never retain a model from another host.
   function set(key: keyof Row, value: string | boolean) {
     const next = { ...row, [key]: value };
-    if (key === "provider") next.model = review ? "" : models.find((m) => m.provider === value)!.id;
+    if (key === "provider") {
+      next.model = review ? "" : models.find((m) => m.provider === value)!.id;
+    }
     update(next);
   }
 
@@ -250,18 +253,25 @@ function Fields({
               onFocus={(e) => {
                 // Select the raw digits after React removes the grouping separators.
                 const field = e.currentTarget;
-                if (key === "name") return;
+                if (key === "name") {
+                  return;
+                }
                 const count = readCount(value);
-                if (Number.isSafeInteger(count)) set(key, String(count));
+                if (Number.isSafeInteger(count)) {
+                  set(key, String(count));
+                }
                 queueMicrotask(() => {
-                  if (document.activeElement === field) field.select();
+                  if (document.activeElement === field) {
+                    field.select();
+                  }
                 });
               }}
               onBlur={() => {
                 // Regroup only valid counts, leaving malformed entries available for correction.
                 const count = readCount(value);
-                if (key !== "name" && count !== undefined && Number.isSafeInteger(count))
+                if (key !== "name" && count !== undefined && Number.isSafeInteger(count)) {
                   set(key, formatCount(count));
+                }
               }}
             />
             {percent && <span>%</span>}

@@ -24,7 +24,9 @@ export function reportStore(pool: pg.Pool, secret: string) {
     // Check connectivity and the reporting tables without reading or writing any rows.
     // The 1.5s deadline includes pool checkout, connection setup and query execution.
     ready() {
-      if (readiness) return readiness;
+      if (readiness) {
+        return readiness;
+      }
       readiness = new Promise<boolean>((resolve) => {
         const timer = setTimeout(() => resolve(false), 1500);
         // Keep sharing even a timed-out probe until pg settles it under the pool's own
@@ -45,7 +47,9 @@ export function reportStore(pool: pg.Pool, secret: string) {
 
     // Admit at most five contact attempts or ten saves/copy events in each shared IP minute.
     async allow(ip: string, action: "contact" | "save" | "copy") {
-      if (!ip || secret.length < 32) return false;
+      if (!ip || secret.length < 32) {
+        return false;
+      }
       const key = createHmac("sha256", secret)
         .update("reports/" + action + "/" + ip)
         .digest("hex");
@@ -108,7 +112,9 @@ export function reportStore(pool: pg.Pool, secret: string) {
         AND (first_attempt IS NULL OR first_attempt>now()-interval '23 hours')
         AND (delivery<>'sending' OR last_attempt<now()-interval '1 minute')
         RETURNING id`);
-      if (result.rows.length) return "claimed";
+      if (result.rows.length) {
+        return "claimed";
+      }
       const state = await db.execute<{ status: "accepted" | "expired" | "pending" }>(sql`
         SELECT CASE WHEN delivery='accepted' THEN 'accepted'
           WHEN first_attempt<=now()-interval '23 hours' THEN 'expired'

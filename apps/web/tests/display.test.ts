@@ -44,5 +44,7 @@ it("distinguishes blank, invalid and grouped counts from zero", () => {
   expect(readCount(" ")).toBeUndefined();
   expect(readCount("0")).toBe(0);
   expect(readCount("1,000,000")).toBe(1_000_000);
-  for (const text of ["1,2", "2.3", "-1", "1e3", "0x10"]) expect(readCount(text)).toBeNaN();
+  for (const text of ["1,2", "2.3", "-1", "1e3", "0x10"]) {
+    expect(readCount(text)).toBeNaN();
+  }
 });

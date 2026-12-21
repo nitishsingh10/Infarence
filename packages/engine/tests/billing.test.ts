@@ -38,7 +38,9 @@ it("rejects costly writes and forces a cold start", () => {
 
 // Validate all sample rows, bounds and provider relationships at the shared boundary.
 it("rejects invalid percentages, context, missing numbers and injected savings", () => {
-  for (const valid of sample) expect(rowSchema.safeParse(valid).success).toBe(true);
+  for (const valid of sample) {
+    expect(rowSchema.safeParse(valid).success).toBe(true);
+  }
   for (const change of [
     { delay: 101 },
     { prefix: -1 },

@@ -11,3 +11,12 @@
 /RETRO.md
 /TESTS.md
 /UNIT_ECONOMICS.md
+
+# User writing and generated outputs are never format targets.
+**/*.md
+**/.next/
+**/dist/
+**/coverage/
+**/test-results/
+**/next-env.d.ts
+/package-lock.json

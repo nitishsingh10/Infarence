@@ -44,11 +44,14 @@ function plan(kind: Allocation, base: bigint, proof: Proof, parts: Destination[]
     saving: base - total,
   };
 }
+
 export type Plan = ReturnType<typeof plan>;
 
 // Prefer keeping the current model on ties, then fewer changes, then a single destination.
 function compare(a: Plan, b: Plan) {
-  if (a.total !== b.total) return a.total < b.total ? -1 : 1;
+  if (a.total !== b.total) {
+    return a.total < b.total ? -1 : 1;
+  }
   return (
     Number(a.kind !== "keep") - Number(b.kind !== "keep") ||
     a.changes - b.changes ||
@@ -70,11 +73,12 @@ function evaluate(row: Row, model: Model, data: Catalog) {
 
 // Compare replacements independently from the routing pilot. All destinations must qualify.
 function analyze(row: Row, data: Catalog) {
-
   const current = resolveModel(row.provider, row.model, data.models);
 
-  if (!current) throw new Error("Cannot price the selected model.");
-  
+  if (!current) {
+    throw new Error("Cannot price the selected model.");
+  }
+
   const baseline = destination(row, current, row.monthlyRequests, true);
   const base = baseline.start.total;
   const checks = data.models.map((model) => evaluate(row, model, data));
@@ -86,14 +90,18 @@ function analyze(row: Row, data: Catalog) {
 
   // The current price remains visible even when its task assessment disqualifies it.
   for (const { model, proof, reason } of checks) {
-    if (reason) continue;
+    if (reason) {
+      continue;
+    }
     const same = model.id === current.id;
     const full = plan(same ? "keep" : "switch", base, proof, [
       same ? baseline : destination(row, model, row.monthlyRequests, false),
     ]);
     // Retain all eligible prices for comparison, even when migration is disabled.
     alternatives.push(full);
-    if (same || row.allowSwitch) plans.push(full);
+    if (same || row.allowSwitch) {
+      plans.push(full);
+    }
 
     // Retain at least one request on the original model. A 100% move is a switch.
     if (
@@ -116,7 +124,9 @@ function analyze(row: Row, data: Catalog) {
   const families = new Set<string>();
   const ranked = alternatives.sort(compare).filter((option) => {
     const family = option.target.model.family;
-    if (families.has(family)) return false;
+    if (families.has(family)) {
+      return false;
+    }
     families.add(family);
     return true;
   });
@@ -135,6 +145,7 @@ function analyze(row: Row, data: Catalog) {
     reason: explain(winner, original.reason, row.allowSwitch, baseline.start.batches),
   };
 }
+
 export type Analysis = ReturnType<typeof analyze>;
 
 // Generate factual explanations without an AI call, including higher costs and no eligible plan.
@@ -144,26 +155,37 @@ function explain(
   allow: boolean,
   currentBatches: number,
 ) {
-  if (!winner)
+  if (!winner) {
     return allow
       ? "No model meets both the quality and token limits."
       : "The current model cannot qualify. Allow a full switch or revise the quality floor.";
-  if (winner.saving < 0n) return "Meeting the selected quality floor increases the monthly bill.";
-  if (mismatch)
+  }
+  if (winner.saving < 0n) {
+    return "Meeting the selected quality floor increases the monthly bill.";
+  }
+  if (mismatch) {
     return "The current model is below the quality floor. This is the least expensive qualifying plan.";
-  if (!winner.saving) return "The current setup is already the lowest-cost eligible option.";
-  if (winner.kind === "route")
+  }
+  if (!winner.saving) {
+    return "The current setup is already the lowest-cost eligible option.";
+  }
+  if (winner.kind === "route") {
     return "Routing the confirmed easy requests lowers cost while retaining the original model for the rest.";
-  if (winner.kind === "switch")
+  }
+  if (winner.kind === "switch") {
     return "This replacement has the lowest complete bill after processing and cache costs.";
+  }
 
   // A lower bill can result from a move in either direction. Count requests, not dollars.
   const delta = winner.target.batches - currentBatches;
-  if (delta === 0) return "The lowest cost comes from adjusting prefix reuse on the current model.";
+  if (delta === 0) {
+    return "The lowest cost comes from adjusting prefix reuse on the current model.";
+  }
   const count =
     Math.abs(delta).toLocaleString("en-US") + (Math.abs(delta) === 1 ? " request" : " requests");
-  if (delta > 0)
+  if (delta > 0) {
     return "Move " + count + " from online to batch to lower the bill on the current model.";
+  }
 
   // Mention reuse only if the winning online group actually receives cached reads.
   const reuse = winner.target.groups.some((group) => !group.batch && group.reads > 0);
@@ -203,7 +225,9 @@ export function optimize(rows: readonly Row[], data: Catalog = catalog) {
   };
   const winners = analyses.flatMap((a) => (a.winner ? [a.winner] : []));
 
-  if (!rows.length || winners.length !== rows.length) return { ...meta, summary: null };
+  if (!rows.length || winners.length !== rows.length) {
+    return { ...meta, summary: null };
+  }
 
   // Only winners contribute. Negotiated destinations never receive an extra 20% off.
   const optimized = winners.reduce((sum, w) => sum + w.total, 0n);

@@ -1,4 +1,5 @@
 import Link from "next/link";
+
 // Avoid reflecting the requested token or exposing any other reports.
 export default function Missing() {
   return (

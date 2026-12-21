@@ -17,7 +17,9 @@ export default function Estimator({ copy }: { copy?: Draft[] }) {
 
   useEffect(() => {
     // A shared-report copy is isolated from the main editor and never overwrites local work.
-    if (copy) return;
+    if (copy) {
+      return;
+    }
     // Avoid writing the sample over stored drafts during an initial render or Strict Mode replay.
     queueMicrotask(() => {
       try {
@@ -38,10 +40,15 @@ export default function Estimator({ copy }: { copy?: Draft[] }) {
   // Storage failures leave the in-memory form usable. Reset removes the persisted user data.
   function save(next: Draft[]) {
     setRows(next);
-    if (copy) return;
+    if (copy) {
+      return;
+    }
     try {
-      if (next.length) localStorage.setItem(storageKey, JSON.stringify(next));
-      else localStorage.removeItem(storageKey);
+      if (next.length) {
+        localStorage.setItem(storageKey, JSON.stringify(next));
+      } else {
+        localStorage.removeItem(storageKey);
+      }
       warn("");
     } catch {
       warn("Device storage unavailable. Changes only last until reload.");
@@ -52,7 +59,9 @@ export default function Estimator({ copy }: { copy?: Draft[] }) {
   const { valid, errors } = validate(rows);
   const report = valid ? optimize(valid) : null;
 
-  if (!ready) return <p role="status">Loading workloads…</p>;
+  if (!ready) {
+    return <p role="status">Loading workloads…</p>;
+  }
   return (
     <>
       {warning && <p role="alert">{warning}</p>}

@@ -72,14 +72,17 @@ function excludedModel(before: string, after: string) {
     /\b(?:not|never|no\s+longer|without|except|excluding|instead\s+of|rather\s+than|neither|nor)\b|n['’]t\b/.test(
       clause,
     )
-  )
+  ) {
     return true;
+  }
   // Only negate use of the model here. "Is not hosted by" concerns the host instead.
   const passive =
     /^["'’”)]*\s+(?:(?:is|was|has|had)\s+(?:not|never|no longer)|(?:is|was|has|had)n['’]t|no longer)\s+/.exec(
       after,
     );
-  if (!passive) return false;
+  if (!passive) {
+    return false;
+  }
   return /^(?:been\s+)?(?:used|in use|selected|deployed|running|active|our (?:current )?model|the (?:current )?model)\b/.test(
     after.slice(passive[0].length),
   );
@@ -91,10 +94,15 @@ function affirmedModel(text: string, name: string) {
   for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + name.length)) {
     const before = text.slice(0, at);
     const after = text.slice(at + name.length);
-    if (/[\p{L}\p{N}_./-]$/u.test(before)) continue;
-    if (/^(?:[\p{L}\p{N}_/-]|\.[\p{L}\p{N}]|\s+(?:class|family|equivalent|like)\b)/u.test(after))
+    if (/[\p{L}\p{N}_./-]$/u.test(before)) {
       continue;
-    if (excludedModel(before, after)) return false;
+    }
+    if (/^(?:[\p{L}\p{N}_/-]|\.[\p{L}\p{N}]|\s+(?:class|family|equivalent|like)\b)/u.test(after)) {
+      continue;
+    }
+    if (excludedModel(before, after)) {
+      return false;
+    }
     found = true;
   }
   return found;
@@ -133,15 +141,22 @@ const periods: Record<string, ExtractedRow["period"]> = {
   annual: "year",
   annually: "year",
 };
+
 function statedPeriod(text: string, row: ExtractedRow): ExtractedRow["period"] {
-  if (row.requests === null) return row.period;
+  if (row.requests === null) {
+    return row.period;
+  }
   const source = text.toLowerCase();
   const quantities = requestQuantities(source);
-  if (!quantities.length) return row.period;
+  if (!quantities.length) {
+    return row.period;
+  }
   // A second, different volume cannot supply or erase the unit on this exact count.
   const matches = quantities.filter((quantity) => quantity.count === row.requests);
   const match = matches[0];
-  if (!match || matches.length !== 1) return "unknown";
+  if (!match || matches.length !== 1) {
+    return "unknown";
+  }
   const suffix = source.slice(match.end);
   const unit =
     /^(?:(?:\s+(?:every|each|per|a)\s+|\s*\/\s*)(day|week|month|year)|\s+(daily|weekly|monthly|yearly|annually))\b/.exec(
@@ -151,9 +166,12 @@ function statedPeriod(text: string, row: ExtractedRow): ExtractedRow["period"] {
   const after = periods[unit?.[1] ?? unit?.[2] ?? ""];
 
   // Never guess between alternative or contradictory units, even if the AI picked one.
-  if (before && after && before !== after) return "unknown";
-  if ((before || after) && /^\s*(?:or\b|\/)/.test(suffix.slice(unit?.[0].length ?? 0)))
+  if (before && after && before !== after) {
     return "unknown";
+  }
+  if ((before || after) && /^\s*(?:or\b|\/)/.test(suffix.slice(unit?.[0].length ?? 0))) {
+    return "unknown";
+  }
   return before ?? after ?? row.period;
 }
 
@@ -166,8 +184,12 @@ function workloadPassages(rows: ExtractedRow[], description: string) {
     .map((s) => s.trim())
     .filter(Boolean);
   // When several workloads occupy a single passage, a model could belong to any of them.
-  if (passages.length < rows.length) return [];
-  if (passages.length === 1) return passages;
+  if (passages.length < rows.length) {
+    return [];
+  }
+  if (passages.length === 1) {
+    return passages;
+  }
 
   // A literal name or a distinctive volume can establish the passage. Conflicting evidence
   // and two rows claiming the same passage both require a manual identity choice.
@@ -178,7 +200,9 @@ function workloadPassages(rows: ExtractedRow[], description: string) {
     if (rows.length === 1 && row.modelMention) {
       const mention = row.modelMention.toLowerCase();
       const named = passages.filter((p) => name.trim() && words(p).includes(name));
-      if (named.length === 1) return named[0];
+      if (named.length === 1) {
+        return named[0];
+      }
       const quoted = passages.filter((p) => p.includes(mention));
       return quoted.length === 1 ? quoted[0] : undefined;
     }
@@ -188,8 +212,12 @@ function workloadPassages(rows: ExtractedRow[], description: string) {
       !row.inferred.includes("requests") &&
       rows.filter((other) => other.requests === count).length === 1;
     const matches = passages.filter((passage) => {
-      if (name.trim() && words(passage).includes(name)) return true;
-      if (!distinct) return false;
+      if (name.trim() && words(passage).includes(name)) {
+        return true;
+      }
+      if (!distinct) {
+        return false;
+      }
       return requestQuantities(passage).some((quantity) => quantity.count === count);
     });
     return matches.length === 1 ? matches[0] : undefined;
@@ -201,15 +229,19 @@ function workloadPassages(rows: ExtractedRow[], description: string) {
 // identifies the model creator and is not independent evidence of a direct API bill.
 function explicitHost(text: string, mention: string | undefined, provider: string) {
   // Also mask names if the extractor omitted the quotation or supplied a shortened phrase.
-  for (const model of models) text = text.replaceAll(model.name.toLowerCase(), " model ");
+  for (const model of models) {
+    text = text.replaceAll(model.name.toLowerCase(), " model ");
+  }
   const context = words(mention ? text.replaceAll(mention, " model ") : text);
-  if (/\b(?:not|never|either|or|maybe|possibly|unsure|instead|versus|vs|without)\b/.test(context))
+  if (/\b(?:not|never|either|or|maybe|possibly|unsure|instead|versus|vs|without)\b/.test(context)) {
     return false;
+  }
   const host = provider.toLowerCase();
   if (
     models.some((m) => m.provider !== provider && context.includes(words(m.provider.toLowerCase())))
-  )
+  ) {
     return false;
+  }
   // Prefer asking the user over treating an incidental provider mention as a hosting statement.
   const before = ["via", "on", "through", "from", "hosted by", "provider", "direct", "using"];
   const after = ["api", "s api", "direct", "hosts", "hosted"];
@@ -259,7 +291,9 @@ export function validateExtraction(raw: unknown, description: string): Extractio
 
 // Retain the original count and period. A fractional average is only a review hint.
 export function monthlyAverage(row: ExtractedRow) {
-  if (row.requests === null || row.period === "unknown") return null;
+  if (row.requests === null || row.period === "unknown") {
+    return null;
+  }
   const periods = { month: 12, week: 52, day: 365, year: 1 };
   return (row.requests * periods[row.period]) / 12;
 }

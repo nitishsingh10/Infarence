@@ -15,7 +15,9 @@ export const portion = (count: number, percent: number) => Math.floor((count * p
 function tariff(row: Row, model: Model, batch: boolean, useCache: boolean) {
   const rates = batch ? model.batch : model.online;
 
-  if (!rates) throw new Error("Missing processing rate");
+  if (!rates) {
+    throw new Error("Missing processing rate");
+  }
 
   const band = model.long && row.inputTokens > model.long.above ? model.long : null;
 
@@ -70,14 +72,17 @@ function tariff(row: Row, model: Model, batch: boolean, useCache: boolean) {
       storage: requests ? storage : 0n,
     };
   }
+
   return { quote, detail };
 }
+
 export type Group = ReturnType<ReturnType<typeof tariff>["detail"]>;
 
 // A cached group competes with plain processing independently in each service mode.
 function service(row: Row, model: Model, batch: boolean) {
   const plain = tariff(row, model, batch, false);
   const cached = tariff(row, model, batch, true);
+
   function minimum(count: number) {
     const a = plain.quote(count).total;
     const b = cached.quote(count).total;
@@ -92,8 +97,10 @@ function service(row: Row, model: Model, batch: boolean) {
     const best = b.total === a.total ? before : b.total < a.total ? b : a;
     return { before, after: optimize ? best : before, penalty: b.total > a.total };
   }
+
   return { minimum, group };
 }
+
 type Service = ReturnType<typeof service>;
 
 // Price a fixed split, applying the negotiated discount once on the original destination.
@@ -110,7 +117,9 @@ function split(
   const existing = original && row.currentCache;
   const discount = original ? row.discount : 0;
   const groups = [online.group(requests - batches, existing, optimize)];
-  if (batches) groups.push(batch!.group(batches, existing, optimize));
+  if (batches) {
+    groups.push(batch!.group(batches, existing, optimize));
+  }
   const net = (value: bigint) => (value * BigInt(100 - discount)) / 100n;
   const subtotal = groups.reduce((sum, g) => sum + g.after.total, 0n);
   return {
@@ -137,22 +146,30 @@ function gcd(a: number, b: number): number {
 function batchCounts(row: Row, model: Model, requests: number, existing: number) {
   const limit = model.batch ? portion(requests, row.delay) : 0;
   const counts = new Set([existing, 0, limit]);
-  if (limit < 2 || !model.cache || !prefixTokens(row, model)) return counts;
+  if (limit < 2 || !model.cache || !prefixTokens(row, model)) {
+    return counts;
+  }
 
   const online = row.onlineHit;
   const batch = model.cache.batchCompatible ? row.batchHit : 0;
   const period = 100 / gcd(gcd(100, online), batch);
   const cold = model.cache.coldRequests;
   const cuts = new Set([0, limit + 1]);
+
   // A boundary at group size n maps to batches n for batch and requests - n + 1 for online.
   function boundaries(rate: number, isBatch: boolean) {
     const sizes = [1, cold];
-    if (rate > 0 && rate < 100) sizes.push(Math.floor((100 * cold) / (100 - rate)) + 1);
+    if (rate > 0 && rate < 100) {
+      sizes.push(Math.floor((100 * cold) / (100 - rate)) + 1);
+    }
     for (const size of sizes) {
       const cut = isBatch ? size : requests - size + 1;
-      if (cut > 0 && cut <= limit) cuts.add(cut);
+      if (cut > 0 && cut <= limit) {
+        cuts.add(cut);
+      }
     }
   }
+
   boundaries(online, false);
   boundaries(batch, true);
 
@@ -161,7 +178,9 @@ function batchCounts(row: Row, model: Model, requests: number, existing: number)
   // The final discount preserves order. Only one period on either side of each cut matters.
   for (const cut of cuts) {
     const end = Math.min(limit + 1, cut + period);
-    for (let n = Math.max(0, cut - period); n < end; n++) counts.add(n);
+    for (let n = Math.max(0, cut - period); n < end; n++) {
+      counts.add(n);
+    }
   }
   return counts;
 }
@@ -186,7 +205,9 @@ export function destination(row: Row, model: Model, requests: number, original: 
     let minimum = best.total;
     let winner = best.batches;
     for (const n of candidates) {
-      if (endpoints.has(n)) continue;
+      if (endpoints.has(n)) {
+        continue;
+      }
       const total = ((online.minimum(requests - n) + batch.minimum(n)) * factor) / 100n;
       if (total < minimum) {
         winner = n;

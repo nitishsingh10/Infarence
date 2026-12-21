@@ -50,7 +50,9 @@ async function setup(page: Page, rows: unknown[] = [chat], error?: string) {
       return route.fulfill({ headers, json: { version } });
     }
     calls.descriptions.push(request.postDataJSON().description);
-    if (error) return route.fulfill({ headers, status: 504, json: { error } });
+    if (error) {
+      return route.fulfill({ headers, status: 504, json: { error } });
+    }
     return route.fulfill({ headers, json: { version, draft: { rows } } });
   });
   await page.goto("/");

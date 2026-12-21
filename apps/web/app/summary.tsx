@@ -15,7 +15,7 @@ export function Summary({
   const digits = precision(report);
   const cash = (value: bigint) => money(value, digits);
   // Display only the known baseline when any row is missing a qualifying plan.
-  if (!s)
+  if (!s) {
     return (
       <aside className="panel editor" role="status">
         <h2>Current bill {cash(report.current)}</h2>
@@ -28,6 +28,7 @@ export function Summary({
         {children}
       </aside>
     );
+  }
   // Use the same sign for the annual and monthly explanation.
   const increase = s.saving < 0n;
   const chart = s.contributions.map((c) => ({

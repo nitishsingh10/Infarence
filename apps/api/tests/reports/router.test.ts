@@ -35,8 +35,9 @@ describe.skipIf(!url)("report storage", () => {
   const store = reportStore(pool, "t".repeat(32));
   const api = request(express().use("/reports", reportRouter({ origin, store })));
   beforeAll(async () => {
-    if (!url || !["127.0.0.1", "localhost"].includes(new URL(url).hostname))
+    if (!url || !["127.0.0.1", "localhost"].includes(new URL(url).hostname)) {
       throw new Error("Local test database required");
+    }
     await admin.connect();
     await admin.query("CREATE SCHEMA " + schema);
     await pool.query(
@@ -128,8 +129,9 @@ describe.skipIf(!url)("report storage", () => {
       lead.band,
       "follow_up",
       "delivery",
-    ])
+    ]) {
       expect(publicData.text).not.toContain(value);
+    }
   });
 
   // Use a separate limiter namespace to exercise unconfigured and opt-in-only flows.

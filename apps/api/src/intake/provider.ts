@@ -109,11 +109,13 @@ export async function extract(description: string, key: string, send = fetch, ti
     // Never echo the provider body, which can include the rejected generation.
     if (response.status === 400) {
       const failure = await response.json().catch(() => null);
-      if (failure?.error?.code === "json_validate_failed")
+      if (failure?.error?.code === "json_validate_failed") {
         throw new IntakeFailure("invalid_output");
+      }
     }
-    if (!response.ok)
+    if (!response.ok) {
       throw new IntakeFailure(response.status === 429 ? "provider_limit" : "provider");
+    }
 
     // Convert validated flags back to the existing draft contract, then enforce all shared
     // cross-field checks and workload-specific evidence before returning anything to the browser.
@@ -125,8 +127,12 @@ export async function extract(description: string, key: string, send = fetch, ti
     }));
     return validateExtraction({ rows }, description);
   } catch (error) {
-    if (signal.aborted) throw new IntakeFailure("timeout");
-    if (error instanceof IntakeFailure) throw error;
+    if (signal.aborted) {
+      throw new IntakeFailure("timeout");
+    }
+    if (error instanceof IntakeFailure) {
+      throw error;
+    }
     throw new IntakeFailure(
       error instanceof z.ZodError || error instanceof SyntaxError ? "invalid_output" : "provider",
     );

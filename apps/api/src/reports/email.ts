@@ -26,7 +26,9 @@ export function resend(key: string, from: string, origin: string, send = fetch):
       }),
     });
     // Acceptance is not inbox delivery. Ignore raw errors and never log addresses or API keys.
-    if (!response.ok) return false;
+    if (!response.ok) {
+      return false;
+    }
     const body = await response.json();
     return typeof body?.id === "string" && body.id.length > 0;
   };
