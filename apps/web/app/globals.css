@@ -645,3 +645,84 @@ dialog p {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Keep report actions next to the headline and distinct from Meterline’s optional offer. */
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+.share-actions button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  width: auto;
+  padding: 8px 13px;
+  justify-content: center;
+  border-radius: 10px;
+}
+.share-actions .secondary {
+  color: var(--purple);
+  border: 1px solid var(--border);
+}
+.estimate .share-actions .secondary {
+  color: #fff;
+  border-color: #ffffff50;
+}
+.estimate .share-actions .secondary:hover {
+  background: #ffffff17;
+}
+/* Native modal keeps keyboard focus in the form and hides unsent details on close. */
+.sharing {
+  max-height: 92dvh;
+  width: min(94%, 510px);
+  background: #fff;
+  color: #19192d;
+  overscroll-behavior: contain;
+}
+.sharing .fields {
+  min-width: 0;
+}
+.sharing button:not(.primary),
+.sharing a {
+  color: #593bd6;
+  font-size: 14px;
+}
+.sharing .error {
+  color: #a71c35;
+}
+.sharing .mode-switch {
+  display: flex;
+  margin: 10px auto 0;
+}
+.sharing .saved-note {
+  color: #135747;
+  background: #e7faf3;
+  border-radius: 9px;
+  padding: 12px;
+  margin-top: 12px;
+}
+.saved-link {
+  background: #f4f2ff;
+  padding: 16px;
+  margin-top: 16px;
+  border-radius: 12px;
+}
+.saved-link input {
+  font-size: 14px;
+}
+@media (max-width: 560px) {
+  .sharing {
+    padding: 18px;
+  }
+  .sharing h2 {
+    font-size: 18px;
+  }
+  .share-actions {
+    gap: 8px;
+  }
+  .share-actions button {
+    font-size: 13px;
+    padding: 8px;
+  }
+}

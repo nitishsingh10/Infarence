@@ -1,10 +1,16 @@
 import { ArrowDown, ChartNoAxesColumn, TrendingDown } from "lucide-react";
 import { BarChart, Bar, ResponsiveContainer, XAxis, YAxis, ReferenceLine } from "recharts";
-import { USD, type Report } from "@infarence/engine";
+import { USD, type Report, type Snapshot } from "@infarence/engine";
 import { money, precision } from "./amounts";
 
 // The bar lengths use approximate numeric dollars. The adjacent text always uses the exact bill.
-export function Summary({ report }: { report: Report }) {
+export function Summary({
+  report,
+  children,
+}: {
+  report: Report | Snapshot;
+  children: React.ReactNode;
+}) {
   const s = report.summary;
   const digits = precision(report);
   const cash = (value: bigint) => money(value, digits);
@@ -19,6 +25,7 @@ export function Summary({ report }: { report: Report }) {
         <a href="#breakdown">
           Check eligibility <ArrowDown size={16} />
         </a>
+        {children}
       </aside>
     );
   // Use the same sign for the annual and monthly explanation.
@@ -55,6 +62,8 @@ export function Summary({ report }: { report: Report }) {
             {cash(increase ? -s.annual : s.annual)} {increase ? "more" : "saved"} per year
           </p>
         </div>
+        {/* Only confirmed results expose the sharing and contact actions. */}
+        {children}
       </section>
       {/* Match every chart row with an accessible label and a signed dollar amount. */}
       <section className="panel editor breakdown-chart">

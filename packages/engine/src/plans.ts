@@ -178,7 +178,7 @@ function explain(
 }
 
 // Compare the exact amount before rounding. The actual lead flows belong to the sharing milestone.
-export function nextAction(saving: bigint) {
+export function nextAction(saving: bigint): "increase" | "call" | "alerts" | "report" {
   return saving < 0n
     ? "increase"
     : saving > 1000n * USD

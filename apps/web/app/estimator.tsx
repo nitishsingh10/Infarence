@@ -2,20 +2,22 @@
 
 import { useEffect, useState } from "react";
 import { optimize, sample } from "@infarence/engine";
+import Share from "./share";
 import Editor from "./editor";
 import { draft, restore, storageKey, validate, type Draft } from "./drafts";
 import { Summary } from "./summary";
 import Breakdown from "./breakdown";
 
 // Use a deterministic sample for server rendering. Restore local edits only after hydration.
-export default function Estimator() {
-
-  const [rows, setRows] = useState(() => sample.map(draft));
-  const [active, select] = useState(1);
+export default function Estimator({ copy }: { copy?: Draft[] }) {
+  const [rows, setRows] = useState(() => copy ?? sample.map(draft));
+  const [active, select] = useState(copy ? 0 : 1);
   const [warning, warn] = useState("");
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(!!copy);
 
   useEffect(() => {
+    // A shared-report copy is isolated from the main editor and never overwrites local work.
+    if (copy) return;
     // Avoid writing the sample over stored drafts during an initial render or Strict Mode replay.
     queueMicrotask(() => {
       try {
@@ -31,12 +33,12 @@ export default function Estimator() {
       }
       setReady(true);
     });
-
-  }, []);
+  }, [copy]);
 
   // Storage failures leave the in-memory form usable. Reset removes the persisted user data.
   function save(next: Draft[]) {
     setRows(next);
+    if (copy) return;
     try {
       if (next.length) localStorage.setItem(storageKey, JSON.stringify(next));
       else localStorage.removeItem(storageKey);
@@ -57,7 +59,13 @@ export default function Estimator() {
       <div className="cards grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.14fr_1fr]">
         <Editor rows={rows} active={active} select={select} save={save} errors={errors} />
         {report ? (
-          <Summary report={report} />
+          <Summary report={report}>
+            <Share
+              key={JSON.stringify(valid)}
+              rows={valid}
+              action={report.summary?.action ?? "report"}
+            />
+          </Summary>
         ) : (
           <div className="panel editor" role="status">
             <h2>Monthly estimate</h2>

@@ -1,4 +1,4 @@
-import { USD, type Report } from "@infarence/engine";
+import { USD, type Report, type Snapshot } from "@infarence/engine";
 
 // Round signed changes symmetrically. All inputs remain exact until this display boundary.
 const abs = (value: bigint) => (value < 0n ? -value : value);
@@ -8,7 +8,7 @@ function rounded(value: bigint, digits: number) {
 }
 
 // Add precision if independently rounded line items would contradict the visible bill.
-export function precision(report: Report) {
+export function precision(report: Report | Snapshot) {
   const s = report.summary;
   if (!s) return 2;
   const rows = report.analyses;

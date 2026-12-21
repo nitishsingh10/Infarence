@@ -1,0 +1,347 @@
+"use client";
+
+import { useRef, useState, type FormEvent } from "react";
+import { Bell, Check, Copy, ExternalLink, Link2, Mail, Phone, X } from "lucide-react";
+import {
+  bands,
+  contactSchema,
+  publicRows,
+  reportId,
+  type Row,
+  type Snapshot,
+} from "@infarence/engine";
+
+// Use the configured Express origin only. Deployed clients never fall back to the visitor's computer.
+async function post(path: string, body?: unknown) {
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+  const base = process.env.NEXT_PUBLIC_API_ORIGIN || (local ? "http://localhost:4000" : "");
+  if (!base || (!local && !base.startsWith("https://"))) throw new Error("unavailable");
+  const response = await fetch(new URL("/reports" + path, base), {
+    method: "POST",
+    credentials: "omit",
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(25000),
+    ...(body
+      ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+      : {}),
+  });
+  if (response.status === 429) throw new Error("rate");
+  if (response.status === 409) throw new Error("conflict");
+  if (!response.ok) throw new Error("unavailable");
+  return response.status === 204 ? null : response.json();
+}
+
+// Each action records a request only after the visitor submits the corresponding form.
+type Mode = "share" | "call" | "alerts" | "email";
+type Props = {
+  action: NonNullable<Snapshot["summary"]>["action"];
+  rows?: readonly Row[];
+  savedId?: string;
+};
+const messages: Record<string, string> = {
+  accepted: "Resend accepted your report email. Check your inbox and spam folder.",
+  unavailable: "Email delivery is unavailable. Use the report link below.",
+  failed: "We couldn’t confirm email delivery. Retry with the same address or copy the link.",
+  pending: "Delivery is still unconfirmed. Check your inbox before trying again in a minute.",
+  expired: "The safe retry window has closed. Use your saved link below.",
+  not_requested: "No report email was requested.",
+};
+
+// Use a fresh component key for changed inputs so an edited estimate never reuses an old URL.
+export default function Share({ action, rows, savedId }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const retry = useRef<string | null>(null);
+  const lock = useRef(false);
+  const [mode, setMode] = useState<Mode>("share");
+  const [id, setId] = useState(savedId);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
+  const [open, setOpen] = useState(false);
+  const special = action === "call" || action === "alerts";
+  const path = id ? "/r/" + id : "";
+  const showForm = mode !== "share";
+
+  // Only the visible dialog holds contact fields. Discard private values on close.
+  function show(next: Mode) {
+    setError("");
+    setStatus("");
+    setCopied(false);
+    setMode(next);
+    setOpen(true);
+    dialog.current?.showModal();
+  }
+
+  // Reuse the same request ID on a lost response. Never submit prices or identifying names.
+  async function save() {
+    if (id) return id;
+    if (!rows) throw new Error("unavailable");
+    retry.current ??= crypto.randomUUID();
+    const result = await post("", { requestId: retry.current, rows: publicRows(rows) });
+    const created = reportId.parse(result?.id);
+    setId(created);
+    return created;
+  }
+
+  // Saving a public report and storing a lead are distinct operations. Keep the link if mail fails.
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (lock.current) return;
+    const data = new FormData(event.currentTarget);
+    const contact = contactSchema.safeParse({
+      email: data.get("email"),
+      company: data.get("company") || undefined,
+      role: data.get("role") || undefined,
+      band: data.get("band") || undefined,
+      delivery: data.has("delivery"),
+      followUp: data.has("followUp"),
+      alerts: data.has("alerts"),
+    });
+    setError("");
+    setStatus("");
+    if (showForm && !contact.success) {
+      setError(
+        contact.error.issues[0]?.path[0] === "email"
+          ? "Enter a valid email address."
+          : "Choose at least one request and check the optional fields.",
+      );
+      return;
+    }
+    lock.current = true;
+    setBusy(true);
+    let saved = !!id;
+    try {
+      const current = await save();
+      saved = true;
+      if (!showForm || !contact.success) return;
+      const result = await post("/" + current + "/contact", contact.data);
+      if (result?.stored !== true || !Object.hasOwn(messages, result.delivery))
+        throw new Error("unavailable");
+      const requests = [
+        contact.data.followUp ? "call request" : "",
+        contact.data.alerts ? "price alert signup" : "",
+      ].filter(Boolean);
+      setStatus(
+        "Contact saved" +
+          (requests.length ? " with your " + requests.join(" and ") : "") +
+          ". " +
+          messages[result.delivery],
+      );
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : "";
+      if (reason === "conflict") retry.current = null;
+      setError(
+        reason === "rate"
+          ? "Too many requests from this network. Try again next minute."
+          : reason === "conflict"
+            ? "Pricing changed during this save. Refresh the estimate before saving again."
+            : saved
+              ? "Your report is saved. We couldn’t confirm your contact request. Please try again."
+              : "We couldn’t confirm the save. Your estimate is unchanged. Please try again.",
+      );
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+
+  // Track only a successful copy. A missing clipboard API leaves the URL selectable by hand.
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(location.origin + path);
+      setCopied(true);
+      void post("/" + id + "/copied").catch(() => {
+        /* Analytics never block the visitor. */
+      });
+    } catch {
+      setError("Select the report link below and copy it manually.");
+    }
+  }
+
+  return (
+    <>
+      <div className="share-actions">
+        {special && (
+          <button className="primary" onClick={() => show(action)} aria-haspopup="dialog">
+            {action === "call" ? (
+              <>
+                <Phone size={16} />
+                Request a Meterline call
+              </>
+            ) : (
+              <>
+                <Bell size={16} />
+                Get price alerts
+              </>
+            )}
+          </button>
+        )}
+        <button
+          className={special ? "secondary" : "primary"}
+          onClick={() => show("share")}
+          aria-haspopup="dialog"
+        >
+          <Link2 size={17} />
+          {id ? "Share report" : "Save & share"}
+        </button>
+        {!special && (
+          <button className="secondary" onClick={() => show("email")} aria-haspopup="dialog">
+            <Mail size={16} />
+            Email report
+          </button>
+        )}
+      </div>
+      <dialog
+        ref={dialog}
+        className="sharing"
+        aria-labelledby="share-title"
+        onClose={() => setOpen(false)}
+      >
+        {open && (
+          <form onSubmit={submit}>
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="share-title">
+                {mode === "call"
+                  ? "Request a Meterline call"
+                  : mode === "alerts"
+                    ? "Get price alerts"
+                    : showForm
+                      ? "Email your report"
+                      : "Share your estimate"}
+              </h2>
+              <button
+                type="button"
+                aria-label="Close sharing"
+                onClick={() => dialog.current?.close()}
+              >
+                <X size={22} />
+              </button>
+            </div>
+            {/* Explain the publication boundary before saving or collecting an address. */}
+            <p>
+              {id
+                ? "Anyone with the link can see"
+                : "Saving creates a public link. Anyone with it can see"}{" "}
+              models, volumes, assumptions and costs. Workload names, descriptions and contact
+              details stay private.
+            </p>
+            {showForm && (
+              <fieldset disabled={busy} className="fields">
+                <p>
+                  Meterline stores your address and optional details privately as a lead. Choose how
+                  you want to be contacted.
+                </p>
+                <div>
+                  <label htmlFor="lead-email">Email address</label>
+                  <div className="control">
+                    <input
+                      id="lead-email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      maxLength={254}
+                      required
+                    />
+                  </div>
+                </div>
+                <details>
+                  <summary>Company details (optional)</summary>
+                  <div className="fields">
+                    <div className="pair">
+                      {["Company", "Role"].map((label) => (
+                        <div key={label}>
+                          <label htmlFor={label}>{label}</label>
+                          <div className="control">
+                            <input id={label} name={label.toLowerCase()} maxLength={100} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div>
+                      <label htmlFor="band">Monthly AI spend</label>
+                      <select id="band" name="band">
+                        <option value="">Prefer not to say</option>
+                        {bands.map((band) => (
+                          <option key={band}>{band}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </details>
+                {/* Only a deliberate request can authorize each independent contact purpose. */}
+                <div className="grid gap-1">
+                  <label className="toggle">
+                    <input type="checkbox" name="delivery" defaultChecked={mode === "email"} />
+                    Email me the report link
+                  </label>
+                  <label className="toggle">
+                    <input type="checkbox" name="followUp" defaultChecked={mode === "call"} />
+                    Contact me to arrange a Meterline call
+                  </label>
+                  <label className="toggle">
+                    <input type="checkbox" name="alerts" defaultChecked={mode === "alerts"} />
+                    Sign me up for model price drops
+                  </label>
+                </div>
+              </fieldset>
+            )}
+            {error && (
+              <p role="alert" className="error">
+                {error}
+              </p>
+            )}
+            {status && (
+              <p role="status" className="saved-note">
+                {status}
+              </p>
+            )}
+            {/* Keep sharing free and available without ever opening the lead form. */}
+            {id && (
+              <div className="saved-link">
+                <label htmlFor="public-link">Saved report link</label>
+                <div className="control">
+                  <input
+                    readOnly
+                    id="public-link"
+                    value={location.origin + path}
+                    onFocus={(e) => e.target.select()}
+                  />
+                </div>
+                <div className="flex justify-between gap-3 mt-2">
+                  <button type="button" onClick={copy}>
+                    {copied ? <Check size={16} /> : <Copy size={16} />}
+                    {copied ? "Copied" : "Copy link"}
+                  </button>
+                  <a href={path} target="_blank" rel="noreferrer">
+                    Open report <ExternalLink size={15} />
+                  </a>
+                </div>
+              </div>
+            )}
+            {(!id || showForm) && (
+              <button type="submit" className="primary mt-5" disabled={busy}>
+                {busy
+                  ? "Saving…"
+                  : showForm
+                    ? status
+                      ? "Submit again"
+                      : "Save my request"
+                    : "Create report link"}
+              </button>
+            )}
+            <button
+              type="button"
+              className="mode-switch"
+              disabled={busy}
+              onClick={() => show(showForm ? "share" : "email")}
+            >
+              {showForm ? "Share without email" : "Email & contact options"}
+            </button>
+          </form>
+        )}
+      </dialog>
+    </>
+  );
+}
