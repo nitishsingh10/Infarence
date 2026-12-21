@@ -103,3 +103,56 @@ it("keeps an existing warm cache in the baseline", () => {
   expect(bill.start.total).toBe((USD * 34n) / 100n);
   expect(bill.best.total).toBe(bill.start.total);
 });
+
+// Eight online requests (four writes and four reads) plus two plain batches cost $0.0124.
+it("retains the two-request optimum when a third request can wait", () => {
+  const tune = (delay: number) =>
+    destination({ ...row, delay, onlineHit: 50 }, model, 10, true).best;
+  expect(tune(20).total).toBe((124n * USD) / 10000n);
+  expect(tune(30).total).toBe(tune(20).total);
+  expect(tune(30).batches).toBe(2);
+});
+
+// Independent exhaustive oracle in $0.00005 units for Sonnet's 1,000-token requests.
+// Full-price plain, write and read costs are 40, 50 and 2 units, respectively.
+it("matches every feasible split and never costs more as delay tolerance grows", () => {
+  const requests = 517;
+  for (const [onlineHit, batchHit, coldRequests] of [
+    [63, 30, 1],
+    [99, 97, 2],
+    [100, 100, 2],
+    [50, 0, 1],
+    [71, 83, 3],
+  ] as const) {
+    const target = { ...model, cache: { ...model.cache!, coldRequests } };
+    const units = (count: number, rate: number) => {
+      const hits = Math.max(0, Math.min(count - coldRequests, Math.floor((count * rate) / 100)));
+      return Math.min(40 * count, 50 * count - 48 * hits);
+    };
+    // Grow the exhaustive search one batch at a time and compare every integer delay setting.
+    let cheapest = Infinity;
+    let next = 0;
+    let previous = 2n * USD;
+    for (let delay = 0; delay <= 100; delay++) {
+      for (; next <= Math.floor((requests * delay) / 100); next++) {
+        cheapest = Math.min(
+          cheapest,
+          units(requests - next, onlineHit) + units(next, batchHit) / 2,
+        );
+      }
+      const actual = destination({ ...row, onlineHit, batchHit, delay }, target, requests, true)
+        .best.total;
+      expect(actual).toBeLessThanOrEqual(previous);
+      expect(actual).toBe((BigInt(cheapest) * USD) / 20000n);
+      previous = actual;
+    }
+  }
+});
+
+// An odd cap at the volume limit still needs one fewer batch for a complete online hit pair.
+it("finds an intermediate optimum at billion-request scale", () => {
+  const volume = 999_999_998;
+  const result = destination({ ...row, onlineHit: 50, delay: 50 }, model, volume, true);
+  expect(result.best.batches).toBe(499_999_998);
+  expect(result.evaluated).toBeLessThan(20);
+});
