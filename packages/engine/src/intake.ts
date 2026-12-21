@@ -1,3 +1,5 @@
+// Validates AI draft fields and grounds each workload in the text before manual review.
+
 import { z } from "zod";
 import { flashAliases, models, resolveModel } from "./catalog.ts";
 import { tasks, preferences } from "./quality.ts";
@@ -15,11 +17,12 @@ export const inferable = [
   "prefix",
   "delay",
 ] as const;
+
 export const descriptionSchema = z.strictObject({
   description: z
     .string()
     .max(4000)
-    .refine((s) => s.trim().length > 0),
+    .refine((text) => text.trim().length > 0),
 });
 
 // Every key is required for strict structured output. Unknown values must be explicit nulls.
@@ -27,8 +30,8 @@ const fields = rowFields.shape;
 const extractionRow = z
   .strictObject({
     name: fields.name,
-    provider: z.enum([...new Set(models.map((m) => m.provider))]).nullable(),
-    model: z.enum([...models.map((m) => m.id), ...flashAliases]).nullable(),
+    provider: z.enum([...new Set(models.map((model) => model.provider))]).nullable(),
+    model: z.enum([...models.map((model) => model.id), ...flashAliases]).nullable(),
     modelMention: z.string().min(1).max(120).nullable(),
     task: z.enum(tasks).nullable(),
     preference: z.enum(preferences).nullable(),
@@ -60,13 +63,15 @@ const extractionRow = z
       });
     }
   });
+
 export const extractionSchema = z.strictObject({ rows: z.array(extractionRow).min(1).max(8) });
+
 export type Extraction = z.infer<typeof extractionSchema>;
 export type ExtractedRow = Extraction["rows"][number];
 
 // Check the clause containing this occurrence. A contrast can reject one model while
 // affirming another in the same sentence, regardless of which model comes first.
-function excludedModel(before: string, after: string) {
+function isNegatedMention(before: string, after: string) {
   const clause = before.split(/[,;]|\b(?:but|however|whereas|yet)\b/).at(-1)!;
   if (
     /\b(?:not|never|no\s+longer|without|except|excluding|instead\s+of|rather\s+than|neither|nor)\b|n['’]t\b/.test(
@@ -89,7 +94,7 @@ function excludedModel(before: string, after: string) {
 }
 
 // Require a whole model phrase and withhold conflicting mentions for manual review.
-function affirmedModel(text: string, name: string) {
+function hasAffirmedMention(text: string, name: string) {
   let found = false;
   for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + name.length)) {
     const before = text.slice(0, at);
@@ -100,7 +105,7 @@ function affirmedModel(text: string, name: string) {
     if (/^(?:[\p{L}\p{N}_/-]|\.[\p{L}\p{N}]|\s+(?:class|family|equivalent|like)\b)/u.test(after)) {
       continue;
     }
-    if (excludedModel(before, after)) {
+    if (isNegatedMention(before, after)) {
       return false;
     }
     found = true;
@@ -109,7 +114,7 @@ function affirmedModel(text: string, name: string) {
 }
 
 // Match whole words in workload names. Do not let "tags" match an unrelated word or model ID.
-function words(text: string) {
+function normalizedWords(text: string) {
   return " " + (text.match(/[\p{L}\p{N}]+/gu) ?? []).join(" ") + " ";
 }
 
@@ -129,7 +134,7 @@ function requestQuantities(text: string) {
 
 // A stated unit overrides even a confident provider response. Map both "daily chats" and
 // "chats every day" to the original period before computing any monthly average.
-const periods: Record<string, ExtractedRow["period"]> = {
+const periodByWord: Record<string, ExtractedRow["period"]> = {
   day: "day",
   daily: "day",
   week: "week",
@@ -162,8 +167,8 @@ function statedPeriod(text: string, row: ExtractedRow): ExtractedRow["period"] {
     /^(?:(?:\s+(?:every|each|per|a)\s+|\s*\/\s*)(day|week|month|year)|\s+(daily|weekly|monthly|yearly|annually))\b/.exec(
       suffix,
     );
-  const before = periods[match.prefix ?? ""];
-  const after = periods[unit?.[1] ?? unit?.[2] ?? ""];
+  const before = periodByWord[match.prefix ?? ""];
+  const after = periodByWord[unit?.[1] ?? unit?.[2] ?? ""];
 
   // Never guess between alternative or contradictory units, even if the AI picked one.
   if (before && after && before !== after) {
@@ -175,15 +180,52 @@ function statedPeriod(text: string, row: ExtractedRow): ExtractedRow["period"] {
   return before ?? after ?? row.period;
 }
 
-// Find a unique sentence, list item or clause using workload evidence independent of the model.
-// Keep version numbers and grouped counts intact. Never assume the LLM returned rows in order.
+// Keep a row unresolved if two different passages could explain the same extracted fields.
+function findPassage(row: ExtractedRow, rows: ExtractedRow[], passages: string[]) {
+  const name = normalizedWords(row.name.toLowerCase());
+  const mentionsName = (passage: string) =>
+    Boolean(name.trim()) && normalizedWords(passage).includes(name);
+
+  // Only a single workload can safely use a separate sentence for its model and volume.
+  if (rows.length === 1 && row.modelMention) {
+    const named = passages.filter(mentionsName);
+    if (named.length === 1) {
+      return named[0];
+    }
+
+    const mention = row.modelMention.toLowerCase();
+    const quoted = passages.filter((passage) => passage.includes(mention));
+    return quoted.length === 1 ? quoted[0] : undefined;
+  }
+
+  // A guessed count or one shared with another workload is not independent evidence.
+  const countIsDistinct =
+    row.requests !== null &&
+    !row.inferred.includes("requests") &&
+    rows.filter((other) => other.requests === row.requests).length === 1;
+
+  const matches = passages.filter((passage) => {
+    if (mentionsName(passage)) {
+      return true;
+    }
+    if (!countIsDistinct) {
+      return false;
+    }
+    return requestQuantities(passage).some((quantity) => quantity.count === row.requests);
+  });
+
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+// Align claims by evidence, never by provider response order. Splitting at punctuation
+// followed by whitespace protects model versions and comma-grouped request counts.
 function workloadPassages(rows: ExtractedRow[], description: string) {
   const passages = description
     .toLowerCase()
     .split(/(?:[;\r\n]+|[.!?]\s+)/)
-    .map((s) => s.trim())
+    .map((passage) => passage.trim())
     .filter(Boolean);
-  // When several workloads occupy a single passage, a model could belong to any of them.
+
   if (passages.length < rows.length) {
     return [];
   }
@@ -191,54 +233,32 @@ function workloadPassages(rows: ExtractedRow[], description: string) {
     return passages;
   }
 
-  // A literal name or a distinctive volume can establish the passage. Conflicting evidence
-  // and two rows claiming the same passage both require a manual identity choice.
-  const claims = rows.map((row) => {
-    const name = words(row.name.toLowerCase());
-    // A single workload can introduce its model in one sentence and its volume in the next.
-    // Prefer the named sentence when present. Never use this shortcut between distinct rows.
-    if (rows.length === 1 && row.modelMention) {
-      const mention = row.modelMention.toLowerCase();
-      const named = passages.filter((p) => name.trim() && words(p).includes(name));
-      if (named.length === 1) {
-        return named[0];
-      }
-      const quoted = passages.filter((p) => p.includes(mention));
-      return quoted.length === 1 ? quoted[0] : undefined;
-    }
-    const count = row.requests;
-    const distinct =
-      count !== null &&
-      !row.inferred.includes("requests") &&
-      rows.filter((other) => other.requests === count).length === 1;
-    const matches = passages.filter((passage) => {
-      if (name.trim() && words(passage).includes(name)) {
-        return true;
-      }
-      if (!distinct) {
-        return false;
-      }
-      return requestQuantities(passage).some((quantity) => quantity.count === count);
-    });
-    return matches.length === 1 ? matches[0] : undefined;
+  // Two rows claiming one passage cannot borrow each other's model.
+  const claims = rows.map((row) => findPassage(row, rows, passages));
+  return claims.map((passage) => {
+    const owners = claims.filter((other) => other === passage);
+    return owners.length === 1 ? passage : undefined;
   });
-  return claims.map((p) => (claims.filter((other) => other === p).length === 1 ? p : undefined));
 }
 
 // Remove the model phrase before checking the host. The "DeepSeek" in a Flash display name
 // identifies the model creator and is not independent evidence of a direct API bill.
-function explicitHost(text: string, mention: string | undefined, provider: string) {
+function hasExplicitHost(text: string, mention: string | undefined, provider: string) {
   // Also mask names if the extractor omitted the quotation or supplied a shortened phrase.
   for (const model of models) {
     text = text.replaceAll(model.name.toLowerCase(), " model ");
   }
-  const context = words(mention ? text.replaceAll(mention, " model ") : text);
+  const context = normalizedWords(mention ? text.replaceAll(mention, " model ") : text);
   if (/\b(?:not|never|either|or|maybe|possibly|unsure|instead|versus|vs|without)\b/.test(context)) {
     return false;
   }
   const host = provider.toLowerCase();
   if (
-    models.some((m) => m.provider !== provider && context.includes(words(m.provider.toLowerCase())))
+    models.some(
+      (model) =>
+        model.provider !== provider &&
+        context.includes(normalizedWords(model.provider.toLowerCase())),
+    )
   ) {
     return false;
   }
@@ -251,42 +271,57 @@ function explicitHost(text: string, mention: string | undefined, provider: strin
   );
 }
 
-// Require a literal model reference before accepting a catalog ID. A family name cannot select a SKU.
-export function validateExtraction(raw: unknown, description: string): Extraction {
-  const extraction = extractionSchema.parse(raw);
-  const passages = workloadPassages(extraction.rows, description);
+// Accept a model only when the passage affirms an exact display name, ID or approved alias.
+// A shared display name still needs independent evidence of which provider sent the bill.
+function verifiedIdentity(row: ExtractedRow, passage: string) {
+  const model = row.model && row.provider ? resolveModel(row.provider, row.model) : null;
+  const mention = row.modelMention?.toLowerCase();
+  const quoted = mention && hasAffirmedMention(passage, mention);
+  const exact =
+    quoted &&
+    model &&
+    [model.name, model.id, row.model].some((name) => name?.toLowerCase() === mention);
+  const sharedName = models.some(
+    (candidate) => candidate.provider !== row.provider && candidate.name.toLowerCase() === mention,
+  );
+
+  // A provider can stand alone when no model was supplied. A contradictory model
+  // invalidates the pair, including any inference marker for the rejected provider.
+  let provider: string | null = null;
+  if (row.provider && passage && (exact || !row.model)) {
+    if ((exact && !sharedName) || hasExplicitHost(passage, mention, row.provider)) {
+      provider = row.provider;
+    }
+  }
+
   return {
-    rows: extraction.rows.map((row, index) => {
-      const text = passages[index] ?? "";
-      const model = row.model && row.provider ? resolveModel(row.provider, row.model) : null;
-      const mention = row.modelMention?.toLowerCase();
-      const quoted = mention && affirmedModel(text, mention);
-      const exact =
-        quoted &&
-        model &&
-        [model.name, model.id, row.model].some((name) => name?.toLowerCase() === mention);
-      // Unique IDs and direct aliases identify a host. Shared display names require a separate cue.
-      const shared = models.some(
-        (m) => m.provider !== row.provider && m.name.toLowerCase() === mention,
-      );
-      const supported =
-        row.provider &&
-        text &&
-        (exact || !row.model) &&
-        ((exact && !shared) || explicitHost(text, mention, row.provider));
-      // Remove unsupported provider guesses together with their inference markers. The cleaned
-      // draft must pass the same schema when the browser reads it from the private cache.
-      const provider = supported ? row.provider : null;
-      return {
-        ...row,
-        period: statedPeriod(extraction.rows.length === 1 ? description : text, row),
-        provider,
-        inferred: provider ? row.inferred : row.inferred.filter((field) => field !== "provider"),
-        model: exact && provider ? row.model : null,
-        modelMention: quoted ? row.modelMention : null,
-      };
-    }),
+    provider,
+    inferred: provider ? row.inferred : row.inferred.filter((field) => field !== "provider"),
+    model: exact && provider ? row.model : null,
+    modelMention: quoted ? row.modelMention : null,
   };
+}
+
+/**
+ * Validate an untrusted provider answer or tab cache entry against its original description.
+ * Invalid shapes throw. Ambiguous identities stay empty for the human review step.
+ */
+export function validateExtraction(raw: unknown, description: string): Extraction {
+  const { rows } = extractionSchema.parse(raw);
+  const passages = workloadPassages(rows, description);
+
+  const verified = rows.map((row, index) => {
+    const passage = passages[index] ?? "";
+    const volumeSource = rows.length === 1 ? description : passage;
+
+    return {
+      ...row,
+      period: statedPeriod(volumeSource, row),
+      ...verifiedIdentity(row, passage),
+    };
+  });
+
+  return { rows: verified };
 }
 
 // Retain the original count and period. A fractional average is only a review hint.
@@ -294,8 +329,8 @@ export function monthlyAverage(row: ExtractedRow) {
   if (row.requests === null || row.period === "unknown") {
     return null;
   }
-  const periods = { month: 12, week: 52, day: 365, year: 1 };
-  return (row.requests * periods[row.period]) / 12;
+  const periodsPerYear = { month: 12, week: 52, day: 365, year: 1 };
+  return (row.requests * periodsPerYear[row.period]) / 12;
 }
 
 // The calculator repeats a whole monthly count twelve times. Never round the user's volume.

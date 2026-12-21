@@ -1,5 +1,7 @@
+// Separates public snapshots, private contacts and server-side report creation.
+
 import { z } from "zod";
-import { levers, optimize, type Report } from "./plans.ts";
+import { levers, optimize, type Analysis, type Plan } from "./plans.ts";
 import { reportSchema, rowFields, type Row } from "./workloads.ts";
 import { tiers } from "./quality.ts";
 import { checkedOn } from "./catalog.ts";
@@ -27,6 +29,8 @@ const inputs = z.object(
     offPeak: true,
   }).shape,
 );
+
+// Replace free text before pricing so it cannot appear in a stored or shared result.
 export function publicRows(rows: readonly Row[]) {
   return rows.map((row, index) => ({
     ...inputs.parse(row),
@@ -56,7 +60,11 @@ export const contactSchema = z
     followUp: z.boolean(),
     alerts: z.boolean(),
   })
-  .refine((v) => v.delivery || v.followUp || v.alerts, "Choose at least one request.");
+  .refine(
+    (contact) => contact.delivery || contact.followUp || contact.alerts,
+    "Choose at least one request.",
+  );
+
 export type Contact = z.infer<typeof contactSchema>;
 
 // Persist exact amounts as decimal strings. Validate historical snapshots without looking up
@@ -66,7 +74,7 @@ const amount = z.union([
   z
     .string()
     .regex(/^-?\d{1,40}$/)
-    .transform((s) => BigInt(s)),
+    .transform((decimal) => BigInt(decimal)),
 ]);
 const model = z.object({ provider: z.string(), name: z.string(), id: z.string() });
 const bill = z.object({
@@ -129,22 +137,65 @@ export const snapshotSchema = z.object({
     })
     .nullable(),
 });
+
 export type Snapshot = z.infer<typeof snapshotSchema>;
 
-// Include the actual winning allocation and evidence, without every internal competing plan.
-function charges(b: Report["analyses"][number]["baseline"]) {
+// Reduce each actual destination to the fields needed for reading an old bill.
+function publicBill(bill: Analysis["baseline"]) {
   return {
-    model: b.model,
-    total: b.total,
-    requests: b.requests,
-    batches: b.batches,
-    hits: b.groups.reduce((sum, group) => sum + group.hits, 0),
-    rates: b.model.sources[0],
+    model: bill.model,
+    total: bill.total,
+    requests: bill.requests,
+    batches: bill.batches,
+    hits: bill.groups.reduce((sum, group) => sum + group.hits, 0),
+    rates: bill.model.sources[0],
   };
 }
 
+// Keep the evidence used at save time so later quality judgments do not rewrite history.
+function publicAlternative(plan: Plan) {
+  const { target, proof } = plan;
+  return {
+    model: target.model,
+    total: plan.total,
+    tier: tiers[proof.level],
+    basis: proof.basis,
+    judgment: proof.judgment,
+    source: proof.source,
+    batches: target.batches,
+  };
+}
+
+function publicAnalysis(analysis: Analysis) {
+  const { winner, alternatives, checks } = analysis;
+  return {
+    inputs: analysis.row,
+    baseline: publicBill(analysis.baseline),
+    reason: analysis.reason,
+    winner: winner && {
+      kind: winner.kind,
+      allocated: winner.allocated,
+      batched: winner.batched,
+      total: winner.total,
+      saving: winner.saving,
+      parts: winner.parts.map((part) => publicBill(part.best)),
+    },
+    eligible: alternatives.length,
+    alternatives: alternatives.slice(0, 3).map(publicAlternative),
+    excluded: checks
+      .filter((check) => check.reason)
+      .map(({ model, reason }) => ({ model, reason })),
+  };
+}
+
+/**
+ * Rebuild a permanent report from confirmed rows. The server never accepts a client's
+ * price or winner. Apply the public allowlist last to strip nested internal fields.
+ */
 export function snapshot(rows: readonly Row[]): Snapshot {
-  const report = optimize(publicRows(reportSchema.parse(rows)));
+  const confirmed = reportSchema.parse(rows);
+  const report = optimize(publicRows(confirmed));
+
   return snapshotSchema.parse({
     format: 1,
     checkedOn,
@@ -155,35 +206,7 @@ export function snapshot(rows: readonly Row[]): Snapshot {
     unitsPerDollar: report.unitsPerDollar,
     current: report.current,
     summary: report.summary,
-    analyses: report.analyses.map((a) => {
-      const w = a.winner;
-      return {
-        inputs: a.row,
-        baseline: charges(a.baseline),
-        reason: a.reason,
-        winner: w && {
-          kind: w.kind,
-          allocated: w.allocated,
-          batched: w.batched,
-          total: w.total,
-          saving: w.saving,
-          parts: w.parts.map((p) => charges(p.best)),
-        },
-        eligible: a.alternatives.length,
-        alternatives: a.alternatives.slice(0, 3).map((p) => ({
-          model: p.target.model,
-          total: p.total,
-          tier: tiers[p.proof.level],
-          basis: p.proof.basis,
-          judgment: p.proof.judgment,
-          source: p.proof.source,
-          batches: p.target.batches,
-        })),
-        excluded: a.checks
-          .filter((c) => c.reason)
-          .map((c) => ({ model: c.model, reason: c.reason })),
-      };
-    }),
+    analyses: report.analyses.map(publicAnalysis),
   });
 }
 
