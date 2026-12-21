@@ -1,3 +1,5 @@
+// Applies the configured browser origin and handles CORS preflight for private requests.
+
 import type { RequestHandler } from "express";
 
 // Match a single configured browser origin. API clients still face database-backed limits.

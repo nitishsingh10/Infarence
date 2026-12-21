@@ -1,3 +1,5 @@
+// Starts the Express app. Tests import app.ts directly so they can use isolated dependencies.
+
 import { app } from "./app.ts";
 
 // Use the hosting platform port or the local development default.

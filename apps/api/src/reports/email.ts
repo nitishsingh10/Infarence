@@ -1,6 +1,10 @@
+// Sends a transactional report link using the Resend HTTP API and a stable retry key.
+
 // Send only the transactional link. The recipient, report ID and sender come from validated
 // inputs or server configuration. No user-authored HTML or lead metadata enters the message.
 export type Mailer = (to: string, reportId: string, leadId: string) => Promise<boolean>;
+
+/** Bind server credentials once. The stored lead ID stays stable across manual retries. */
 export function resend(key: string, from: string, origin: string, send = fetch): Mailer {
   return async (to, reportId, leadId) => {
     const link = new URL("/r/" + reportId, origin).href;
@@ -25,6 +29,7 @@ export function resend(key: string, from: string, origin: string, send = fetch):
         ].join("\n\n"),
       }),
     });
+
     // Acceptance is not inbox delivery. Ignore raw errors and never log addresses or API keys.
     if (!response.ok) {
       return false;

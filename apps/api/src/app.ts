@@ -1,5 +1,5 @@
-import { reportConfig, reportRouter } from "./reports/router.ts";
-import { intakeConfig, intakeRouter } from "./intake/router.ts";
+// Wires Express routes and the two stateless estimate APIs without starting an HTTP server.
+
 import express, { type ErrorRequestHandler } from "express";
 import {
   estimateMonthlyCost,
@@ -7,15 +7,20 @@ import {
   workloadSchema,
   reportSchema,
   optimize,
+  type Analysis,
 } from "@infarence/engine";
+import { reportConfig, reportRouter } from "./reports/router.ts";
+import { intakeConfig, intakeRouter } from "./intake/router.ts";
 
 // The server never accepts catalog data or client-computed totals.
 export const app = express();
 app.disable("x-powered-by");
+
 // Only trust addresses in an explicitly configured reverse proxy network.
 if (process.env.TRUSTED_PROXY_CIDRS) {
   app.set("trust proxy", process.env.TRUSTED_PROXY_CIDRS);
 }
+
 app.use("/intake", intakeRouter(intakeConfig()));
 app.use("/reports", reportRouter(reportConfig()));
 
@@ -47,6 +52,30 @@ app.post("/estimate", express.json({ limit: "4kb" }), (req, res) => {
   });
 });
 
+// The private preview includes the editable row and full winning arithmetic. Only
+// /reports persists data, using the separate, stricter public snapshot allowlist.
+function previewAnalysis(analysis: Analysis) {
+  const { row, baseline, winner, reason, pilot, alternatives, checks } = analysis;
+  return {
+    row,
+    baseline,
+    winner,
+    reason,
+    pilot,
+    alternatives: alternatives.slice(0, 3).map(({ target, total, proof }) => ({
+      model: target.model.id,
+      total,
+      proof,
+    })),
+    rejected: checks
+      .filter((check) => check.reason)
+      .map((check) => ({
+        model: check.model.id,
+        reason: check.reason,
+      })),
+  };
+}
+
 // Independently validate and recalculate multi-row previews. Nothing is stored or logged.
 app.post("/optimize", express.json({ limit: "64kb" }), (req, res) => {
   const rows = reportSchema.safeParse(req.body);
@@ -57,21 +86,9 @@ app.post("/optimize", express.json({ limit: "64kb" }), (req, res) => {
     return;
   }
 
-  // Avoid repeating every losing split in the payload. Keep the winning arithmetic and comparisons.
   const report = optimize(rows.data);
-  const analyses = report.analyses.map((a) => ({
-    row: a.row,
-    baseline: a.baseline,
-    winner: a.winner,
-    reason: a.reason,
-    pilot: a.pilot,
-    alternatives: a.alternatives
-      .slice(0, 3)
-      .map((p) => ({ model: p.target.model.id, total: p.total, proof: p.proof })),
-    rejected: a.checks
-      .filter((c) => c.reason)
-      .map((c) => ({ model: c.model.id, reason: c.reason })),
-  }));
+  const analyses = report.analyses.map(previewAnalysis);
+
   const body = JSON.stringify({ ...report, analyses }, (_key, value) =>
     typeof value === "bigint" ? value.toString() : value,
   );
@@ -91,4 +108,5 @@ const handleError: ErrorRequestHandler = (error, _req, res, next) => {
     res.status(500).json({ error: "Could not calculate the estimate." });
   }
 };
+
 app.use(handleError);

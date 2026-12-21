@@ -1,6 +1,9 @@
+// Handles public report reads and writes separately from private contact requests.
+
 import express from "express";
 import {
   contactSchema,
+  type Contact,
   reportId,
   saveSchema,
   serializeSnapshot,
@@ -32,9 +35,51 @@ export function reportConfig(): Config {
   };
 }
 
+/**
+ * A stored lead and an accepted email are independent outcomes. Only the process that
+ * wins the database claim can call Resend. A failed status update leaves the result
+ * pending, so a retry can use the same lead ID without creating a second message.
+ */
+async function deliverReport(
+  store: ReportStore,
+  mail: Mailer | undefined,
+  contact: Contact,
+  reportId: string,
+  leadId: string,
+) {
+  if (!contact.delivery) {
+    return "not_requested";
+  }
+  if (!mail) {
+    return "unavailable";
+  }
+
+  try {
+    const status = await store.claim(leadId);
+    if (status !== "claimed") {
+      return status;
+    }
+
+    const accepted = await mail(contact.email, reportId, leadId).catch(() => false);
+    await store.finish(leadId, accepted);
+    return accepted ? "accepted" : "failed";
+  } catch {
+    return "pending";
+  }
+}
+
+// Bound malformed request errors without exposing the parser or database exception.
+function reportErrorStatus(status: number) {
+  if (status === 413) {
+    return 413;
+  }
+  return status >= 400 && status < 500 ? 400 : 503;
+}
+
 export function reportRouter({ store, origin, mail }: Config) {
   const router = express.Router();
   router.use(browserOrigin(origin));
+
   // Let visitors check available contact options without submitting an address or creating a report.
   router.get("/availability", async (_req, res) => {
     // Both actions must be able to persist the lead before any email is attempted.
@@ -49,6 +94,7 @@ export function reportRouter({ store, origin, mail }: Config) {
     }
     next();
   });
+
   router.get("/:id", async (req, res) => {
     if (!store) {
       return res.status(503).json({ error: "unavailable" });
@@ -68,11 +114,15 @@ export function reportRouter({ store, origin, mail }: Config) {
     if (!(await store.allow(req.ip ?? "", "save"))) {
       return res.status(429).json({ error: "rate" });
     }
+
     const parsed = saveSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: "invalid" });
     }
-    const id = await store.save(parsed.data.requestId, snapshot(parsed.data.rows));
+
+    // Pricing happens here on the server. The retry key identifies the save, not the public URL.
+    const recalculated = snapshot(parsed.data.rows);
+    const id = await store.save(parsed.data.requestId, recalculated);
     if (!id) {
       return res.status(409).json({ error: "conflict" });
     }
@@ -87,34 +137,19 @@ export function reportRouter({ store, origin, mail }: Config) {
     if (!(await store.allow(req.ip ?? "", "contact"))) {
       return res.status(429).json({ error: "rate" });
     }
+
     const parsed = contactSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: "invalid" });
     }
-    const lead = await store.capture(req.params.id, parsed.data);
-    if (!lead) {
+
+    const leadId = await store.capture(req.params.id, parsed.data);
+    if (!leadId) {
       return res.status(404).json({ error: "missing" });
     }
-    const saved = (delivery: string) => res.json({ stored: true, delivery });
-    if (!parsed.data.delivery) {
-      return saved("not_requested");
-    }
-    if (!mail) {
-      return saved("unavailable");
-    }
-    // Duplicate and in-flight submissions share one send. A network timeout can be retried
-    // manually with the original idempotency key even if acceptance was uncertain.
-    try {
-      const status = await store.claim(lead);
-      if (status !== "claimed") {
-        return saved(status);
-      }
-      const accepted = await mail(parsed.data.email, req.params.id, lead).catch(() => false);
-      await store.finish(lead, accepted);
-      return saved(accepted ? "accepted" : "failed");
-    } catch {
-      return saved("pending");
-    }
+
+    const delivery = await deliverReport(store, mail, parsed.data, req.params.id, leadId);
+    return res.json({ stored: true, delivery });
   });
 
   // Clipboard events contain only the public link ID. No IP or visitor profile is recorded.
@@ -138,10 +173,10 @@ export function reportRouter({ store, origin, mail }: Config) {
     if (res.headersSent) {
       return next(error);
     }
-    const status =
-      error.status === 413 ? 413 : error.status >= 400 && error.status < 500 ? 400 : 503;
+    const status = reportErrorStatus(error.status);
     res.status(status).json({ error: status === 503 ? "unavailable" : "invalid" });
   };
+
   router.use(failure);
   return router;
 }

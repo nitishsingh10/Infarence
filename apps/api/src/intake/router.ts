@@ -1,3 +1,5 @@
+// Guards the only paid AI endpoint and serves the free draft compatibility check.
+
 import { browserOrigin } from "../origin.ts";
 import express from "express";
 import { descriptionSchema } from "@infarence/engine";
@@ -20,6 +22,7 @@ export function intakeConfig(): IntakeConfig {
     INTAKE_IP_SECRET: secret,
     WEB_ORIGIN: origin,
   } = process.env;
+
   return {
     origin: origin ?? "http://localhost:3000",
     key,
@@ -31,6 +34,7 @@ export function intakeConfig(): IntakeConfig {
 export function intakeRouter(config: IntakeConfig) {
   const router = express.Router();
   router.use(browserOrigin(config.origin));
+
   // This free check lets a tab reject stale drafts after a backend release.
   router.get("/version", (_req, res) => {
     res.json({ version: extractionVersion });
@@ -50,9 +54,8 @@ export function intakeRouter(config: IntakeConfig) {
     try {
       const decision = await config.reserve(req.ip);
       if (decision !== "reserved") {
-        return res
-          .status(decision === "rate" || decision === "budget" ? 429 : 503)
-          .json({ error: decision });
+        const exhausted = decision === "rate" || decision === "budget";
+        return res.status(exhausted ? 429 : 503).json({ error: decision });
       }
     } catch {
       return res.status(503).json({ error: "unverified" });
