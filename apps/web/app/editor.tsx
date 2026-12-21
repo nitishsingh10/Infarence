@@ -10,7 +10,7 @@ import {
   type ExtractedRow,
   type Row,
 } from "@infarence/engine";
-import { draft, type Draft } from "./drafts";
+import { draft, examples, type Draft } from "./drafts";
 import { formatCount, readCount } from "./display";
 
 import Intake from "./intake";
@@ -28,17 +28,18 @@ const providers = Array.from(new Set(models.map((m) => m.provider)));
 
 // Keep one compact editing surface visible. All other rows retain their state and validation flags.
 export default function Editor({ rows, errors, active, select, save }: Props) {
-  const example = JSON.stringify(rows) === JSON.stringify(sample.map(draft));
+  const personal = rows.filter((row) => !row.example);
+  const example = rows.length === sample.length && !personal.length;
 
   // Patch only the active row and keep all other user edits intact.
   function replace(index: number, row: Draft) {
-    save(rows.map((old, i) => (i === index ? row : old)));
+    save(rows.map((old, i) => (i === index ? { ...row, example: false } : old)));
   }
 
   // New rows start with blank volumes so an example cannot silently inflate the user's bill.
   function add(source?: Draft) {
     const next = source
-      ? { ...source, name: source.name.slice(0, 53) + " copy" }
+      ? { ...source, example: false, name: source.name.slice(0, 53) + " copy" }
       : {
           ...draft(defaults),
           name: "Workload " + (rows.length + 1),
@@ -62,7 +63,7 @@ export default function Editor({ rows, errors, active, select, save }: Props) {
     )
       return;
     clearIntake();
-    save(loadSample ? sample.map(draft) : []);
+    save(loadSample ? examples() : []);
     select(loadSample ? 1 : 0);
   }
 
@@ -85,13 +86,15 @@ export default function Editor({ rows, errors, active, select, save }: Props) {
           </button>
         </div>
       </div>
-      {/* Append only reviewed workloads unless the visitor explicitly opts into replacement. */}
+      {/* Only confirmed drafts displace examples. Edits and duplicates survive by default. */}
       <Intake
         count={rows.length}
+        personalCount={personal.length}
         Fields={Fields}
         apply={(added, replaceAll) => {
-          save(replaceAll ? added : [...rows, ...added]);
-          select(replaceAll ? 0 : rows.length);
+          const kept = replaceAll ? [] : personal.length ? personal : rows;
+          save([...kept, ...added]);
+          select(kept.length);
         }}
       />
       {!rows.length && (
@@ -188,7 +191,7 @@ function Fields({
     "batchHit",
     "offPeak",
   ] as const;
-  
+
   // Provider changes must never retain a model from another host.
   function set(key: keyof Row, value: string | boolean) {
     const next = { ...row, [key]: value };

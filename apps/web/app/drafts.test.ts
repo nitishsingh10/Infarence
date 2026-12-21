@@ -21,3 +21,27 @@ it("rejects corrupt or enriched storage", () => {
   expect(() => restore("invalid")).toThrow();
   expect(() => restore(JSON.stringify([{ ...draft(defaults), total: 0 }]))).toThrow();
 });
+
+// An explicitly personal row remains personal even if its values match the original example.
+it("restores sample provenance without sending it to the engine", () => {
+  const personal = draft(sample[0]!);
+  const stored = [
+    personal,
+    { ...personal, example: true },
+    { ...personal, example: true, name: "Changed" },
+  ];
+  const rows = restore(JSON.stringify(stored));
+  expect(rows.map((row) => row.example)).toEqual([false, true, false]);
+  expect(validate(rows).valid?.[0]).toEqual(sample[0]);
+});
+
+// Upgrade previously persisted examples without marking partial or edited rows disposable.
+it("recognizes original samples in older local drafts", () => {
+  const legacy = JSON.stringify(sample.map(draft), (key, value) =>
+    key === "example" ? undefined : value,
+  );
+  expect(restore(legacy).map((row) => row.example)).toEqual([true, true]);
+  expect(
+    restore(legacy.replace("Live support assistant", "My support")).map((row) => row.example),
+  ).toEqual([false, true]);
+});

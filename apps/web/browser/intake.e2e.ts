@@ -97,7 +97,10 @@ test("requires review of every row and appends only after explicit confirmation"
   await expect(page.locator(".savings")).toContainText("$534.92");
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
 
-  // Only confirmed rows reach the existing calculator. Edits never resubmit to the extractor.
+  // Keeping the samples is an explicit choice. Edits never resubmit to the extractor.
+  const replace = dialog.getByLabel("Replace 2 existing workloads");
+  await expect(replace).toBeChecked();
+  await replace.uncheck();
   await confirm.click();
   await expect(dialog).toHaveCount(0);
   await expect(page.locator("article")).toHaveCount(4);
@@ -250,4 +253,39 @@ test("explains a timeout and preserves even unfinished manual entries", async ({
   await page.locator("#inputTokens").fill("800");
   await expect(page.locator(".savings")).toContainText("$534.92");
   expect(calls.descriptions).toEqual([text]);
+});
+
+// Untouched examples must never inflate a first estimate after the user confirms an AI draft.
+test("replaces untouched examples by default after review", async ({ page }) => {
+  await setup(page);
+  const dialog = await describe(page);
+  await dialog.getByText("Create draft").click();
+  await dialog.getByText("Confirm and calculate").click();
+  await expect(dialog).toHaveCount(0);
+  expect(await page.locator(".row-title").count()).toBe(1);
+  await page.reload();
+  await expect(page.locator("#name")).toHaveValue(chat.name);
+  await expect(page.locator(".row-title")).toHaveCount(1);
+});
+
+// A deliberate duplicate and an edited example are both real work even after a reload.
+test("keeps manual work alongside a confirmed draft and drops only untouched examples", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.locator("#name").fill("Edited job");
+  await page.getByRole("button", { name: "Duplicate Edited job" }).click();
+  await page.reload();
+  const dialog = await describe(page);
+  await dialog.getByText("Create draft").click();
+  await expect(dialog.getByLabel("Replace 3 existing workloads")).not.toBeChecked();
+  await dialog.getByText("Confirm and calculate").click();
+  await expect(dialog).toHaveCount(0);
+  expect(await page.locator(".row-title").count()).toBe(3);
+  await expect(page.locator(".row-title")).toContainText([
+    "Edited job",
+    "Edited job copy",
+    chat.name,
+  ]);
+  await expect(page.locator("#name")).toHaveValue(chat.name);
 });

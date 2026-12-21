@@ -8,6 +8,7 @@ import { explainFailure, refreshIntakeExpiry, requestDraft, reviewDraft } from "
 // Only a confirmed set of editable fields can cross into the manual estimator.
 type Props = {
   count: number;
+  personalCount: number;
   apply: (rows: Draft[], replace: boolean) => void;
   Fields: ComponentType<{
     row: Draft;
@@ -183,17 +184,25 @@ function volumeNote(row: ExtractedRow, entered: string) {
 }
 
 // Each row must pass manual validation before advancing. No cost engine runs on these drafts.
-function Review({ Fields, apply, count, text, result }: Props & { text: string; result: Result }) {
+function Review({
+  Fields,
+  apply,
+  count,
+  personalCount,
+  text,
+  result,
+}: Props & { text: string; result: Result }) {
   const [rows, setRows] = useState(() => result.draft.rows.map(reviewDraft));
   const [index, select] = useState(0);
-  const [replace, setReplace] = useState(false);
+  // Preselect full replacement only when every existing row is an untouched example.
+  const [replace, setReplace] = useState(count > 0 && personalCount === 0);
   const title = useRef<HTMLHeadingElement>(null);
   const source = result.draft.rows[index]!;
   const row = rows[index]!;
   const note = volumeNote(source, row.monthlyRequests);
   const { errors, valid } = validate(rows);
   const last = index === rows.length - 1;
-  const overflow = !replace && count + rows.length > 30;
+  const overflow = !replace && (personalCount || count) + rows.length > 30;
   useEffect(() => {
     // Announce the next row and reset the scroll position on small screens.
     title.current?.focus({ preventScroll: true });
@@ -226,7 +235,7 @@ function Review({ Fields, apply, count, text, result }: Props & { text: string; 
         errors={errors[index]!}
         update={(next) => setRows(rows.map((item, i) => (i === index ? next : item)))}
       />
-      {/* Adding is the default. Replacement requires a separate, explicit choice. */}
+      {/* Explain which rows will be counted before the visitor confirms the draft. */}
       {last && count > 0 && (
         <div className="intake-target">
           <label className="toggle">
@@ -240,9 +249,13 @@ function Review({ Fields, apply, count, text, result }: Props & { text: string; 
           <p>
             {overflow
               ? "Adding would exceed 30 workloads. Replace existing workloads or cancel and free up space."
-              : replace
-                ? "Confirmation will remove your existing workloads."
-                : "Confirmation will add the draft to your existing workloads."}
+              : replace && personalCount === 0
+                ? "Confirmation will replace the sample workloads with your draft."
+                : replace
+                  ? "Confirmation will remove your existing workloads."
+                  : personalCount > 0 && personalCount < count
+                    ? "Confirmation will keep your work and replace only untouched samples."
+                    : "Confirmation will add the draft to your existing workloads."}
           </p>
         </div>
       )}

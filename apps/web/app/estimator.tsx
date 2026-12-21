@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { optimize, sample } from "@infarence/engine";
+import { optimize } from "@infarence/engine";
 import Share from "./share";
 import Editor from "./editor";
-import { draft, restore, storageKey, validate, type Draft } from "./drafts";
+import { examples, restore, storageKey, validate, type Draft } from "./drafts";
 import { Summary } from "./summary";
 import Breakdown from "./breakdown";
 
 // Use a deterministic sample for server rendering. Restore local edits only after hydration.
 export default function Estimator({ copy }: { copy?: Draft[] }) {
-  const [rows, setRows] = useState(() => copy ?? sample.map(draft));
+  const [rows, setRows] = useState(() => copy ?? examples());
   const [active, select] = useState(copy ? 0 : 1);
   const [warning, warn] = useState("");
   const [ready, setReady] = useState(!!copy);
