@@ -129,3 +129,39 @@
 - Deploy the frontend and backend.
 - Verify production functionality and Lighthouse scores.
 - Continue assignment documentation and customer interviews.
+
+
+## Day 5 — 2026-12-22
+**Hours worked:** [Enter actual hours]
+
+**Shipped today:**
+- Completed the code readability and maintainability refactor.
+- Improved variable naming, logical spacing, comments and separation of responsibilities.
+- Fixed the sample workload persistence bug identified on Day 4.
+- Implemented live cost estimates for mobile and tablet users.
+- Verified manual calculator fallback when AI services are unavailable.
+
+**Learned:**
+- Separating formatting changes from actual user input prevents unintended application state changes.
+- Responsive design involves maintaining usability throughout the entire user journey.
+- Automatically navigating users to invalid fields improves the experience when working with multiple workloads.
+- Financial applications must preserve numerical precision while ensuring readability across different screen sizes.
+- Testing compiled production builds helps identify integration issues that isolated unit tests may miss.
+- Database migrations should be repeatable without corrupting existing database structures.
+- Meaningful naming, comments and separation of responsibilities make complex business logic easier to understand and maintain.
+
+**Stuck on:**
+- Sample workload persistence — Focusing and leaving a numeric input without changing its value incorrectly marked the sample as user-created. Resolved by separating display formatting from actual input changes and adding regression tests.
+- Mobile estimation experience — Users had to scroll repeatedly between workload inputs and calculated results. Resolved by adding a live estimate shortcut.
+- Hidden validation errors — Invalid fields inside collapsed workloads were difficult to locate. Resolved through automatic navigation and focus management.
+- Monetary precision on smaller screens — Large financial values caused layout issues. Improved responsive formatting while preserving calculation precision.
+
+**Tomorrow:**
+- Complete all remaining assignment documentation.
+- Conduct and document genuine customer conversations.
+- Finalize pricing sources and model tier justifications.
+- Complete GTM strategy and unit economics.
+- Verify production deployment and Lighthouse scores.
+- Perform final end-to-end testing.
+- Verify all mandatory submission requirements.
+- Complete the final submission.
