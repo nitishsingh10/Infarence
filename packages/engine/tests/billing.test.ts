@@ -1,3 +1,5 @@
+// Checks exact token charges and compares the bounded search with exhaustive batch splits.
+
 import { it, expect } from "vitest";
 import { defaults, rowSchema, sample } from "../src/workloads.ts";
 import { resolveModel } from "../src/catalog.ts";

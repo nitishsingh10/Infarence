@@ -132,7 +132,10 @@ function IntakeDialog({ dismiss, apply, ...props }: Props & { dismiss: () => voi
             readOnly={busy}
             aria-describedby="privacy"
             onChange={(event) => setText(event.target.value)}
-            placeholder="Our support bot uses GPT-5.4 mini for 20,000 chats per month. Each chat averages 900 input and 150 output tokens. All replies are live."
+            placeholder={
+              "Our support bot uses GPT-5.4 mini for 20,000 chats per month. Each chat averages " +
+              "900 input and 150 output tokens. All replies are live."
+            }
           />
           <p id="privacy">
             Creating a draft sends this description to Groq. Leave out secrets and personal data.

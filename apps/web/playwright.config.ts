@@ -1,3 +1,5 @@
+// Runs desktop and phone tests against a production web build with isolated API fixtures.
+
 import { defineConfig } from "@playwright/test";
 
 // Run the built frontend in isolation so the developer's running server and drafts are untouched.

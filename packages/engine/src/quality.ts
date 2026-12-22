@@ -58,107 +58,127 @@ const modelProfiles: Readonly<Record<string, Assessment>> = {
   "gpt-6.3-astra": assess(
     [3, 3, 3, 3, 3, 3],
     open + "gpt-6.3-astra",
-    "Flagship research and coding model with iterative tool use. Strongest fit for demanding instruction and synthesis work.",
+    "Flagship research and coding model with iterative tool use. Strongest fit for " +
+      "demanding instruction and synthesis work.",
   ),
   "gpt-6.2-sol": assess(
     [2, 2, 2, 2, 2, 2],
     open + "gpt-6.2-sol",
-    "Balanced general model with subagents and tools. Treat as general until domain evaluations justify more.",
+    "Balanced general model with subagents and tools. Treat as general until domain " +
+      "evaluations justify more.",
   ),
   "gpt-6-luna": assess(
     [1, 2, 1, 1, 1, 0],
     open + "gpt-6-luna",
-    "Optimized for focused high-volume requests. Stronger case for bounded extraction than long independent workflows.",
+    "Optimized for focused high-volume requests. Stronger case for bounded extraction " +
+      "than long independent workflows.",
   ),
   "gpt-5.4-mini-2026-03-17": assess(
     [2, 2, 2, 2, 2, 2],
     open + "gpt-5.4-mini",
-    "High-volume general model with direct coding, computer use and subagent support. Test complex tasks separately.",
+    "High-volume general model with direct coding, computer use and subagent support. " +
+      "Test complex tasks separately.",
   ),
   // Anthropic explicitly distinguishes high-volume extraction from general and long-running work.
   "claude-fable-5-2": assess(
     [3, 3, 3, 3, 3, 3],
     claude,
-    "Provider recommends Fable for its hardest reasoning and sustained tool use. Use as an upper tier for complex text tasks.",
+    "Provider recommends Fable for its hardest reasoning and sustained tool use. Use " +
+      "as an upper tier for complex text tasks.",
   ),
   "claude-opus-5-5": assess(
     [3, 3, 3, 3, 3, 3],
     claude,
-    "Strong knowledge work and long-running coding agent positioning support a high floor for text and tool tasks.",
+    "Strong knowledge work and long-running coding agent positioning support a high " +
+      "floor for text and tool tasks.",
   ),
   "claude-sonnet-5-5": assess(
     [2, 2, 2, 2, 2, 2],
     claude,
-    "Balanced speed and intelligence with adaptive reasoning and tool access. General fit across text workloads.",
+    "Balanced speed and intelligence with adaptive reasoning and tool access. General " +
+      "fit across text workloads.",
   ),
   "claude-haiku-5-5": assess(
     [1, 2, 1, 1, 1, 1],
     claude,
-    "Explicitly targeted at fast classification, extraction and routing. Keep open-ended and multi-step work at entry level.",
+    "Explicitly targeted at fast classification, extraction and routing. Keep " +
+      "open-ended and multi-step work at entry level.",
   ),
   // Distinguish autonomous reasoning from everyday coding in the Gemini family.
   "gemini-4-carbon": assess(
     [3, 3, 3, 3, 3, 3],
     google + "gemini-4-carbon",
-    "Google highlights factual accuracy, autonomous agents and advanced reasoning. Strong fit for demanding document and coding work.",
+    "Google highlights factual accuracy, autonomous agents and advanced reasoning. " +
+      "Strong fit for demanding document and coding work.",
   ),
   "gemini-4-neon": assess(
     [2, 2, 2, 3, 3, 2],
     google + "gemini-4-neon",
-    "Frontier software engineering and knowledge work support the highest coding and Q&A floors. Treat other uses as general.",
+    "Frontier software engineering and knowledge work support the highest coding and " +
+      "Q&A floors. Treat other uses as general.",
   ),
   "gemini-4-hydrogen": assess(
     [2, 2, 2, 2, 2, 2],
     google + "gemini-4-hydrogen",
-    "Everyday coding and agent workflows support a general rating. Benchmark harder tasks before rollout.",
+    "Everyday coding and agent workflows support a general rating. Benchmark harder " +
+      "tasks before rollout.",
   ),
   // Google specifically identifies simple extraction and high-volume agent workflows.
   "gemini-3.1-flash-lite": assess(
     [1, 2, 1, 0, 1, 1],
     google + "gemini-3.1-flash-lite",
-    "Designed for simple extraction and high-frequency lightweight tasks. Use a low floor for open-ended steps and withhold coding advice.",
+    "Designed for simple extraction and high-frequency lightweight tasks. Use a low " +
+      "floor for open-ended steps and withhold coding advice.",
   ),
   // Mistral documents structured output, chat, document Q&A and tools on these model cards.
   "mistral-large-4-0": assess(
     [2, 2, 2, 2, 2, 2],
     mistral + "mistral-large-4-0",
-    "Multilingual hybrid reasoning and specialist domain performance support general use. Domain results may not transfer.",
+    "Multilingual hybrid reasoning and specialist domain performance support general " +
+      "use. Domain results may not transfer.",
   ),
   "mistral-small-4-0-26-03": assess(
     [2, 2, 2, 2, 2, 1],
     mistral + "mistral-small-4-0-26-03",
-    "Combines instruction, reasoning and Devstral capabilities. Less evidence for sustained autonomous work.",
+    "Combines instruction, reasoning and Devstral capabilities. Less evidence for " +
+      "sustained autonomous work.",
   ),
   "ministral-3-3b-25-12": assess(
     [1, 1, 1, 0, 1, 0],
     mistral + "ministral-3-3b-25-12",
-    "Compact edge model with chat, structured answers and document Q&A. Withhold coding and autonomous recommendations.",
+    "Compact edge model with chat, structured answers and document Q&A. Withhold " +
+      "coding and autonomous recommendations.",
   ),
   // FP4 hosting changes price and may change behavior. Do not create an extra quality tier.
   "deepseek-v4-pro": assess(
     [2, 2, 2, 2, 2, 2],
     deep,
-    "V4 Pro release emphasizes production agents and coding. General text ratings rely on its instruction and reasoning capabilities.",
+    "V4 Pro release emphasizes production agents and coding. General text ratings rely " +
+      "on its instruction and reasoning capabilities.",
   ),
   "deepseek-flash": assess(
     [2, 2, 2, 2, 2, 2],
     deep,
-    "The December Flash update reports gains on coding agents and hard tasks. Treat as general given harness and effort sensitivity.",
+    "The December Flash update reports gains on coding agents and hard tasks. Treat as " +
+      "general given harness and effort sensitivity.",
   ),
   "deepseek-ai/DeepSeek-V4.1-Flash-1214": assess(
     [2, 2, 2, 2, 2, 2],
     deep,
-    "Same Flash release on Together in FP4. Recheck extraction and agent performance on this hosted variant.",
+    "Same Flash release on Together in FP4. Recheck extraction and agent performance " +
+      "on this hosted variant.",
   ),
   "moonshotai/Kimi-K3.1-Pro": assess(
     [2, 2, 2, 2, 2, 2],
     "https://huggingface.co/moonshotai/Kimi-K3.1-Pro",
-    "Long-horizon coding and research model. Use general ratings pending checks on the hosted quantization.",
+    "Long-horizon coding and research model. Use general ratings pending checks on the " +
+      "hosted quantization.",
   ),
   "Qwen/Qwen3.5-9B": assess(
     [1, 1, 1, 1, 1, 1],
     "https://huggingface.co/Qwen/Qwen3.5-9B",
-    "Compact instruction and reasoning model with tool support. Restrict to entry-level tasks pending local evaluation.",
+    "Compact instruction and reasoning model with tool support. Restrict to " +
+      "entry-level tasks pending local evaluation.",
   ),
 };
 
@@ -177,7 +197,8 @@ const taskEvidence: Readonly<Record<string, Partial<Record<Task, TaskEvidence>>>
       basis: "Provider guidance",
       source: selection,
       rationale:
-        "OpenAI recommends Luna for field extraction and routine triage. We rate it General for clear labels. Test ambiguous or overlapping categories separately.",
+        "OpenAI recommends Luna for field extraction and routine triage. We rate it " +
+        "General for clear labels. Test ambiguous or overlapping categories separately.",
     },
   },
   "gpt-6.2-sol": {
@@ -185,13 +206,15 @@ const taskEvidence: Readonly<Record<string, Partial<Record<Task, TaskEvidence>>>
       basis: "Provider guidance",
       source: selection,
       rationale:
-        "OpenAI recommends Sol for everyday coding and testing. We use General for routine changes and reserve Frontier for more complex engineering.",
+        "OpenAI recommends Sol for everyday coding and testing. We use General for routine " +
+        "changes and reserve Frontier for more complex engineering.",
     },
     "Agentic / multi-step": {
       basis: "Provider guidance",
       source: selection,
       rationale:
-        "OpenAI describes workflows across multiple apps. We use General because long autonomous runs need separate evaluation.",
+        "OpenAI describes workflows across multiple apps. We use General because long " +
+        "autonomous runs need separate evaluation.",
     },
   },
   "gpt-6.3-astra": {
@@ -199,7 +222,8 @@ const taskEvidence: Readonly<Record<string, Partial<Record<Task, TaskEvidence>>>
       basis: "Provider guidance",
       source: selection,
       rationale:
-        "OpenAI recommends Astra for cross-service debugging and complex implementation. Those demands support our Frontier coding tier.",
+        "OpenAI recommends Astra for cross-service debugging and complex implementation. " +
+        "Those demands support our Frontier coding tier.",
     },
   },
   // Anthropic separates latency-sensitive classification from longer independent workflows.
@@ -208,7 +232,8 @@ const taskEvidence: Readonly<Record<string, Partial<Record<Task, TaskEvidence>>>
       basis: "Provider guidance",
       source: claude,
       rationale:
-        "Anthropic specifically recommends Haiku for classification, extraction and routing. We use General for routine labels and recommend testing rare cases.",
+        "Anthropic specifically recommends Haiku for classification, extraction and " +
+        "routing. We use General for routine labels and recommend testing rare cases.",
     },
   },
   "claude-fable-5-2": {
@@ -216,7 +241,8 @@ const taskEvidence: Readonly<Record<string, Partial<Record<Task, TaskEvidence>>>
       basis: "Provider guidance",
       source: claude,
       rationale:
-        "Anthropic recommends Fable for demanding reasoning over long sequences of actions. We use Frontier for that task.",
+        "Anthropic recommends Fable for demanding reasoning over long sequences of " +
+        "actions. We use Frontier for that task.",
     },
   },
   "claude-opus-5-5": {
@@ -224,7 +250,8 @@ const taskEvidence: Readonly<Record<string, Partial<Record<Task, TaskEvidence>>>
       basis: "Provider guidance",
       source: claude,
       rationale:
-        "Anthropic positions Opus for sustained coding and knowledge work with tools. This supports our Frontier rating for multi-step work.",
+        "Anthropic positions Opus for sustained coding and knowledge work with tools. This " +
+        "supports our Frontier rating for multi-step work.",
     },
   },
   // Google's description supports simple extraction without establishing accuracy on complex inputs.
@@ -233,7 +260,8 @@ const taskEvidence: Readonly<Record<string, Partial<Record<Task, TaskEvidence>>>
       basis: "Provider guidance",
       source: google + "gemini-3.1-flash-lite",
       rationale:
-        "Google names simple extraction as a high-volume use case. We use General for predictable fields and recommend testing messy documents.",
+        "Google names simple extraction as a high-volume use case. We use General for " +
+        "predictable fields and recommend testing messy documents.",
     },
   },
   // The scope of the benchmark is deliberately narrow. Do not transfer it to Together AI.
@@ -242,7 +270,9 @@ const taskEvidence: Readonly<Record<string, Partial<Record<Task, TaskEvidence>>>
       basis: "Provider benchmark",
       source: deep,
       rationale:
-        "DeepSeek reports 83.3 on the OSWorld V2.1 offline subset of 82 tasks for Flash 1214. We use General because that subset does not establish reliability on an entire production workflow.",
+        "DeepSeek reports 83.3 on the OSWorld V2.1 offline subset of 82 tasks for Flash " +
+        "1214. We use General because that subset does not establish reliability on an " +
+        "entire production workflow.",
     },
   },
 };

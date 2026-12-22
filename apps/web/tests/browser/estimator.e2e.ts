@@ -1,3 +1,5 @@
+// Walks through manual estimation, editing and saved browser inputs on desktop and phone.
+
 import { expect, test } from "@playwright/test";
 
 // Start each scenario in a fresh browser context and fail on unexpected horizontal scrolling.

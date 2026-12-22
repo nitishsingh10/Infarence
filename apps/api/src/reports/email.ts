@@ -24,7 +24,8 @@ export function resend(key: string, from: string, origin: string, send = fetch):
         text: [
           "Your saved Infarence report is ready.",
           link,
-          "Anyone with this link can see models, usage, assumptions and estimated costs. Your contact details stay private.",
+          "Anyone with this link can see models, usage, assumptions and estimated costs. " +
+            "Your contact details stay private.",
           "You received this email because a report link was requested for this address.",
         ].join("\n\n"),
       }),

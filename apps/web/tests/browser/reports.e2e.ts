@@ -1,3 +1,5 @@
+// Exercises report sharing and contact flows in Chromium without sending real email.
+
 import { expect, test, type Page } from "@playwright/test";
 
 // No production or developer API may receive a test save or lead.

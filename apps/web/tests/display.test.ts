@@ -1,3 +1,5 @@
+// Guards exact money rounding and whole-number input parsing at the display boundary.
+
 import { expect, it } from "vitest";
 import { defaults, optimize, sample, USD } from "@infarence/engine";
 import { money, precision } from "../app/amounts";

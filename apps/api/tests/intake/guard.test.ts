@@ -1,3 +1,5 @@
+// Tests shared budget reservations and simultaneous requests against disposable PostgreSQL.
+
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import pg from "pg";

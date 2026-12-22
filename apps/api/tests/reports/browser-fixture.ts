@@ -1,3 +1,5 @@
+// Runs the isolated Express backend for Playwright and removes its temporary schema on exit.
+
 import express from "express";
 import pg from "pg";
 import { readFile } from "node:fs/promises";

@@ -1,3 +1,5 @@
+// Checks public allowlists, private contact validation and historical snapshot compatibility.
+
 import { expect, it } from "vitest";
 import {
   sample,

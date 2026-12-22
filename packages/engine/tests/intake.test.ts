@@ -1,3 +1,5 @@
+// Exercises untrusted draft validation without a provider call.
+
 import { expect, it } from "vitest";
 import { monthlyVolume, validateExtraction, type ExtractedRow } from "../src/intake.ts";
 

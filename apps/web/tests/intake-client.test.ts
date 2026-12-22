@@ -1,3 +1,5 @@
+// Tests the private tab cache and draft conversion without spending provider credits.
+
 import { it, expect, afterEach, vi } from "vitest";
 import {
   clearIntake,

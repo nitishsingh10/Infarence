@@ -1,3 +1,5 @@
+// Checks report privacy, database concurrency and email retries with a mocked transport.
+
 import { readFile } from "node:fs/promises";
 import express from "express";
 import pg from "pg";
