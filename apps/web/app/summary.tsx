@@ -5,6 +5,16 @@ import { BarChart, Bar, ResponsiveContainer, XAxis, YAxis, ReferenceLine } from 
 import { USD, type Report, type Snapshot } from "@infarence/engine";
 import { money, precision } from "./amounts";
 
+// The compact mobile preview and full report must agree on direction and precision.
+export function monthlyChange(summary: { saving: bigint }, digits: number) {
+  const increase = summary.saving < 0n;
+  return {
+    increase,
+    label: increase ? "Monthly increase" : "Monthly savings",
+    amount: money(increase ? -summary.saving : summary.saving, digits),
+  };
+}
+
 // Both the live editor and immutable report use this same signed savings summary.
 export function Summary({
   report,
@@ -20,7 +30,7 @@ export function Summary({
   // Display only the known baseline when any row is missing a qualifying plan.
   if (!summary) {
     return (
-      <aside className="panel editor" role="status">
+      <aside id="estimate" tabIndex={-1} className="panel editor" role="status">
         <h2>Current bill {cash(report.current)}</h2>
         <p className="hint">
           No complete plan meets your constraints. Review the affected workloads below.
@@ -34,10 +44,10 @@ export function Summary({
   }
 
   // Use the same sign for the annual and monthly explanation.
-  const increase = summary.saving < 0n;
+  const { increase, label, amount } = monthlyChange(summary, digits);
 
   return (
-    <aside id="estimate">
+    <aside id="estimate" tabIndex={-1}>
       {/* Present technical results first. Never describe a cost increase as money saved. */}
       <section className="panel estimate" aria-label="Estimated costs">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -56,10 +66,8 @@ export function Summary({
           </div>
         </div>
         <div className="savings" role="status" aria-atomic="true">
-          <span>{increase ? "Monthly increase" : "Monthly savings"}</span>
-          <strong className={increase ? "loss" : ""}>
-            {cash(increase ? -summary.saving : summary.saving)}
-          </strong>
+          <span>{label}</span>
+          <strong className={increase ? "loss" : ""}>{amount}</strong>
           <p>
             {cash(increase ? -summary.annual : summary.annual)} {increase ? "more" : "saved"} per
             year

@@ -3,11 +3,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { optimize } from "@infarence/engine";
+import { ArrowDown, ArrowUp } from "lucide-react";
+import { optimize, type Report } from "@infarence/engine";
 import Share from "./share";
 import Editor from "./editor";
 import { examples, restore, storageKey, validate, type Draft } from "./drafts";
-import { Summary } from "./summary";
+import { money, precision } from "./amounts";
+import { Summary, monthlyChange } from "./summary";
 import Breakdown from "./breakdown";
 
 // Use a deterministic sample for server rendering. Restore local edits only after hydration.
@@ -63,6 +65,19 @@ export default function Estimator({ copy }: { copy?: Draft[] }) {
   const { valid, errors } = validate(rows);
   const report = valid ? optimize(valid) : null;
 
+  // A collapsed workload can block the entire estimate. Open its first error before focusing it.
+  const firstInvalid = errors.findIndex((issues) => Object.keys(issues).length > 0);
+
+  function reviewErrors() {
+    select(firstInvalid);
+    requestAnimationFrame(() => {
+      const field = document.querySelector<HTMLElement>('#workloads [aria-invalid="true"]');
+      field?.closest("details")?.setAttribute("open", "");
+      field?.focus();
+      field?.scrollIntoView({ block: "center" });
+    });
+  }
+
   // Reopen the matching editor and wait for its input to mount before restoring focus.
   function editFromBreakdown(index: number) {
     select(index);
@@ -70,19 +85,35 @@ export default function Estimator({ copy }: { copy?: Draft[] }) {
   }
 
   if (!ready) {
-    return <p role="status">Loading workloads…</p>;
+    return (
+      <p className="estimator-loading" role="status">
+        Loading workloads…
+      </p>
+    );
   }
   return (
     <>
       {warning && <p role="alert">{warning}</p>}
       <div className="cards grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.14fr_1fr]">
-        <Editor
-          rows={rows}
-          active={active}
-          select={select}
-          saveLocalDrafts={saveLocalDrafts}
-          errors={errors}
-        />
+        <div className="min-w-0">
+          {/* Keep the shortcut within the editor so it scrolls away at the full estimate. */}
+          {report && <EstimateShortcut report={report} sample={rows.every((row) => row.example)} />}
+          {firstInvalid >= 0 && (
+            <button className="estimate-shortcut needs-review" onClick={reviewErrors}>
+              <span>Estimate paused</span>
+              <span>
+                Check fields <ArrowDown size={16} />
+              </span>
+            </button>
+          )}
+          <Editor
+            rows={rows}
+            active={active}
+            select={select}
+            saveLocalDrafts={saveLocalDrafts}
+            errors={errors}
+          />
+        </div>
         {report ? (
           <Summary report={report}>
             {/* Changing an input resets the public link. Only Share can persist a snapshot. */}
@@ -91,6 +122,9 @@ export default function Estimator({ copy }: { copy?: Draft[] }) {
               rows={valid}
               action={report.summary?.action ?? "report"}
             />
+            <a className="back-to-editor" href="#workloads">
+              <ArrowUp size={16} /> Edit workloads
+            </a>
           </Summary>
         ) : (
           <div className="panel editor" role="status">
@@ -100,11 +134,34 @@ export default function Estimator({ copy }: { copy?: Draft[] }) {
                 ? "Check the highlighted fields to price every workload."
                 : "Add your first workload to estimate your bill."}
             </p>
+            {firstInvalid >= 0 && <button onClick={reviewErrors}>Review first error</button>}
           </div>
         )}
       </div>
       {/* Return directly to the selected row for keyboard and pointer users. */}
       {report && <Breakdown report={report} edit={editFromBreakdown} />}
     </>
+  );
+}
+
+// On narrow screens the full report follows a long editor. When the quality floor rules
+// out all plans, only the current bill is known and savings must not be implied.
+function EstimateShortcut({ report, sample }: { report: Report; sample: boolean }) {
+  const digits = precision(report);
+  const preview = report.summary
+    ? monthlyChange(report.summary, digits)
+    : { label: "Current bill", amount: money(report.current, digits), increase: false };
+
+  return (
+    <a className="estimate-shortcut" href="#estimate">
+      <span>
+        {sample && "Sample · "}
+        {preview.label}
+        <strong className={preview.increase ? "loss" : ""}>{preview.amount}</strong>
+      </span>
+      <span>
+        View estimate <ArrowDown size={16} />
+      </span>
+    </a>
   );
 }

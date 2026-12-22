@@ -172,18 +172,21 @@ export default function WorkloadFields({
 
   // Boolean switches explicitly distinguish an illustrative pilot from confirmed easy traffic.
   function renderToggle(key: "currentCache" | "allowSwitch" | "confirmed", label: string) {
+    const errorId = (review ? "review-" : "") + key + "-error";
     return (
       <div>
         <label className="toggle">
           <input
             type="checkbox"
             checked={row[key]}
+            aria-invalid={!!errors[key]}
+            aria-describedby={errors[key] ? errorId : undefined}
             onChange={(e) => updateField(key, e.target.checked)}
           />
           {label}
         </label>
         {errors[key] && (
-          <p role="alert" className="error">
+          <p role="alert" id={errorId} className="error">
             {errors[key]}
           </p>
         )}

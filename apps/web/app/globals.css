@@ -775,3 +775,86 @@ dialog p {
     grid-row: 1;
   }
 }
+
+/* Reserve room while local storage loads so the footer never jumps through the controls. */
+.estimator-loading {
+  min-height: 100svh;
+  color: var(--muted);
+}
+.estimate-shortcut,
+.back-to-editor {
+  display: none;
+}
+#estimate {
+  scroll-margin-top: 12px;
+}
+
+/* Keep one live result in reach until the full report comes into view. */
+@media (max-width: 1023px) {
+  .estimate-shortcut {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 72px;
+    padding: 10px 16px;
+    margin-bottom: 12px;
+    border-radius: 16px;
+    background: linear-gradient(105deg, #191932, #403584);
+    color: #e5e2ff;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: 0 4px 12px #1919321a;
+    overflow-wrap: anywhere;
+  }
+  .estimate-shortcut strong {
+    display: block;
+    font-size: 21px;
+    font-weight: 630;
+    letter-spacing: -0.025em;
+    line-height: 1.25;
+    color: #76efd6;
+  }
+  .estimate-shortcut .loss {
+    color: #ffbab7;
+  }
+  .estimate-shortcut span:last-child {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: none;
+    color: white;
+    font-weight: 600;
+  }
+  .needs-review {
+    background: #fff1f3;
+    color: #891630;
+    border: 1px solid #efced5;
+  }
+  .needs-review span:last-child {
+    color: inherit;
+  }
+  .estimate .back-to-editor,
+  .editor .back-to-editor {
+    display: inline-flex;
+    min-height: 44px;
+    font-size: 14px;
+    margin-top: 8px;
+  }
+  .estimate .back-to-editor {
+    color: #e5e2ff;
+  }
+  #workloads :is(input, select, button, summary),
+  #workloads {
+    scroll-margin-top: 112px;
+  }
+}
+
+/* Short landscape viewports need the available height for the form and keyboard. */
+@media (max-width: 1023px) and (min-height: 560px) {
+  .estimate-shortcut {
+    position: sticky;
+    top: 6px;
+    z-index: 1;
+  }
+}

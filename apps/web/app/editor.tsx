@@ -39,6 +39,8 @@ export default function Editor({ rows, errors, active, select, saveLocalDrafts }
         };
     saveLocalDrafts([...rows, next]);
     select(rows.length);
+    // New rows open above the Add button, often outside the phone viewport.
+    requestAnimationFrame(() => document.getElementById("name")?.focus());
   }
 
   // Preserve the active row when deleting an earlier sibling. Deleting the active
@@ -80,7 +82,7 @@ export default function Editor({ rows, errors, active, select, saveLocalDrafts }
   }
 
   return (
-    <section id="workloads" className="panel editor" aria-label="Workloads">
+    <section id="workloads" tabIndex={-1} className="panel editor" aria-label="Workloads">
       {/* Row actions never submit a draft or send a provider request. */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2>
