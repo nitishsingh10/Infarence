@@ -162,6 +162,8 @@ test("saves privately, renders crawler metadata and forks a report without chang
   expect(head).toContain('name="twitter:card" content="summary_large_image"');
   expect(head).toContain("$534.92");
   const card = await request.get(link + "/card");
+  expect(card.headers()["referrer-policy"]).toBe("no-referrer");
+  expect(card.headers()["x-content-type-options"]).toBe("nosniff");
   expect(card.headers()["content-type"]).toContain("image/png");
   const png = await card.body();
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
@@ -255,3 +257,42 @@ for (const step of ["save", "contact", "failure"]) {
     expect(contacts.at(-1)).toBe("second@example.org");
   });
 }
+
+// Verify the compiled API's actual origin checks and unavailable services before a release.
+test("isolates private API traffic and keeps the manual estimator usable without provider keys", async ({
+  request,
+  page,
+}) => {
+  test.skip(!enabled, "Requires the isolated PostgreSQL test service");
+  await start(page);
+  const origin = new URL(page.url()).origin;
+  const available = await request.get(backend + "/reports/availability", { headers: { origin } });
+  expect(available.headers()["access-control-allow-origin"]).toBe(origin);
+  expect(available.headers()["cache-control"]).toContain("no-store");
+  expect(await available.json()).toEqual({ contact: true, delivery: false });
+
+  const blocked = await request.get(backend + "/reports/availability", {
+    headers: { origin: "https://other.example" },
+  });
+  expect(blocked.status()).toBe(403);
+  expect(blocked.headers()["access-control-allow-origin"]).toBeUndefined();
+
+  // Only the loopback test backend receives this description. It has no Groq key.
+  let intakeStatus: number | undefined;
+  await page.route("**/intake**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const response = await route.fetch({ url: backend + path });
+    if (route.request().method() === "POST") {
+      intakeStatus = response.status();
+    }
+    await route.fulfill({ response });
+  });
+  await page.getByRole("button", { name: "Describe workloads with AI" }).click();
+  await page.getByLabel("Workload description").fill("Support handles 120 chats every day.");
+  await page.getByRole("button", { name: "Create draft" }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("unavailable");
+  expect(intakeStatus).toBe(503);
+  await page.getByRole("button", { name: "Use manual form" }).click();
+  await page.getByLabel("Can wait 24 hours").fill("0");
+  await expect(page.locator(".savings")).toContainText("$509.92");
+});
