@@ -293,3 +293,22 @@ test("keeps manual work alongside a confirmed draft and drops only untouched exa
   ]);
   await expect(page.locator("#name")).toHaveValue(chat.name);
 });
+
+// Keyboard navigation may remove grouping for display, but must never turn a sample into user data.
+test("keeps an untouched sample replaceable through numeric focus and blur", async ({ page }) => {
+  await setup(page);
+  const requests = page.locator("#monthlyRequests");
+  await requests.focus();
+  await expect(requests).toHaveValue("500000");
+  await requests.press("Tab");
+  await expect(requests).toHaveValue("500,000");
+  expect(await page.evaluate(() => localStorage.getItem("infarence.manual.v2"))).toBeNull();
+
+  // Confirming a draft after tabbing through the form must leave only the reviewed estimate.
+  const dialog = await describe(page);
+  await dialog.getByText("Create draft").click();
+  await expect(dialog.getByLabel("Replace 2 existing workloads")).toBeChecked();
+  await dialog.getByText("Confirm and calculate").click();
+  await expect(page.locator(".row-title")).toHaveCount(1);
+  await expect(requests).toHaveValue("3,650");
+});

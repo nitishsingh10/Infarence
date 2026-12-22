@@ -1,5 +1,6 @@
 // Renders the same workload controls for manual editing and review of AI estimates.
 
+import { useState } from "react";
 import {
   flashAliases,
   models,
@@ -29,6 +30,8 @@ export default function WorkloadFields({
   errors: Errors;
   update: (row: Draft) => void;
 }) {
+  // Display ungrouped digits on focus without converting an untouched sample into a saved edit.
+  const [focusedNumber, setFocusedNumber] = useState<keyof Row | null>(null);
   const original = review && reviewDraft(review);
   const available = models.filter((model) => model.provider === row.provider);
   const selected = resolveModel(row.provider, row.model);
@@ -75,7 +78,7 @@ export default function WorkloadFields({
 
     const count = readCount(value);
     if (Number.isSafeInteger(count)) {
-      updateField(key, String(count));
+      setFocusedNumber(key);
     }
     queueMicrotask(() => {
       if (document.activeElement === field) {
@@ -86,6 +89,11 @@ export default function WorkloadFields({
 
   // Leave malformed entries visible so the visitor can correct them.
   function regroupNumber(key: keyof Row, value: string) {
+    if (focusedNumber === key) {
+      setFocusedNumber(null);
+      return;
+    }
+
     const count = readCount(value);
     if (key !== "name" && count !== undefined && Number.isSafeInteger(count)) {
       updateField(key, formatCount(count));
@@ -141,8 +149,12 @@ export default function WorkloadFields({
               {...controlAttributes}
               inputMode={key === "name" ? "text" : "numeric"}
               maxLength={key === "name" ? 60 : 18}
-              value={value}
-              onChange={(e) => updateField(key, e.target.value)}
+              value={focusedNumber === key ? String(readCount(value)) : value}
+              onChange={(event) => {
+                // Preserve partial edits verbatim until blur, including malformed grouping.
+                setFocusedNumber(null);
+                updateField(key, event.target.value);
+              }}
               onFocus={(event) => focusNumber(key, value, event.currentTarget)}
               onBlur={() => regroupNumber(key, value)}
             />
