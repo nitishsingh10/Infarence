@@ -67,3 +67,36 @@ test("recovers a collapsed advanced error and focuses a newly added workload", a
   await expect(page.locator("#name")).toBeFocused();
   await expect(page.locator("#name")).toBeInViewport();
 });
+
+// Mix a very large bill and a fractional saving to force more than two decimal places.
+test("keeps long amounts legible and chart rows aligned on small screens", async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize({ width: isMobile ? 320 : 390, height: 680 });
+  await page.goto("/");
+  await page.locator("#monthlyRequests").fill("1000000000");
+  await page.locator("#inputTokens").fill("255555");
+  await page.locator("#outputTokens").fill("22011");
+  await page.locator(".row-title").first().click();
+  await page.locator("#monthlyRequests").fill("3");
+  await page.locator("#inputTokens").fill("12345");
+  await page.locator("#outputTokens").fill("47");
+  await expect(page.locator(".savings strong")).toHaveText("$272,435,250.024");
+  await expect(page.locator(".plot svg")).toBeVisible();
+
+  // The underlying text should fit on one line, including the last digits of the saving.
+  const lines = await page.locator(".metrics strong, .savings strong").evaluateAll((amounts) =>
+    amounts.map((amount) => {
+      const text = document.createRange();
+      text.selectNodeContents(amount);
+      return text.getClientRects().length;
+    }),
+  );
+  expect(lines).toEqual([1, 1, 1]);
+  const heights = await page
+    .locator(".plot-values strong")
+    .evaluateAll((values) => values.map((value) => value.clientHeight));
+  expect(new Set(heights).size).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

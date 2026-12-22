@@ -112,6 +112,10 @@ dialog {
   color: inherit;
   border-radius: 18px;
 }
+/* Keep touch scrolling inside the open dialog, including long AI reviews. */
+html:has(dialog:modal) {
+  overflow: hidden;
+}
 dialog::backdrop {
   background: #17132d80;
 }
@@ -227,7 +231,6 @@ dialog a:hover {
 }
 .pair,
 .volume,
-.metrics,
 .stages {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -341,10 +344,18 @@ summary::marker {
   color: #eeeaff;
   background: #ffffff1c;
 }
+/* Stack complete amounts before breaking a long number between its digits. */
 .metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
   color: #d4d2ed;
   font-size: 14px;
   margin: 20px 0 16px;
+}
+.metrics > div {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .metrics strong,
 .savings strong {
@@ -366,6 +377,9 @@ summary::marker {
   line-height: 1.25;
   margin: 2px 0;
 }
+.savings.compact-amount strong {
+  font-size: clamp(20px, 7vw, 33px);
+}
 .savings strong.loss {
   color: #ffbab7;
 }
@@ -375,11 +389,18 @@ summary::marker {
   gap: 13px;
   margin: 14px 0;
 }
-.plot span:not(.sr-only),
-.plot strong {
-  display: block;
-  line-height: 36px;
+/* Exact amounts can wrap. Grow every row equally to keep each bar and label aligned. */
+.plot-labels,
+.plot-values {
+  display: grid;
+  grid-auto-rows: 1fr;
+}
+.plot-labels span,
+.plot-values strong {
+  min-height: 36px;
+  align-content: center;
   font-size: 14px;
+  line-height: 1.35;
 }
 .plot strong {
   font-weight: 600;
@@ -481,6 +502,42 @@ dialog p {
 dialog p {
   overflow-wrap: anywhere;
 }
+/* Expand the hit area around small icons without making the icons themselves larger. */
+@media (max-width: 1023px), (pointer: coarse) {
+  button,
+  nav a,
+  .toggle,
+  .add,
+  select,
+  summary {
+    min-height: 44px;
+  }
+  .work button.icon,
+  dialog button[aria-label^="Close"] {
+    width: 44px;
+    flex-shrink: 0;
+    justify-content: center;
+  }
+  .toggle input {
+    flex-shrink: 0;
+    width: 19px;
+    height: 19px;
+  }
+  .control input {
+    height: 42px;
+  }
+  summary {
+    padding-block: 8px;
+  }
+  details {
+    padding-top: 6px;
+  }
+  .control,
+  select {
+    font-size: 16px;
+  }
+}
+
 /* Keep tap targets and number fields usable on phones and compact screens. */
 @media (max-width: 680px) {
   header .wrap {
@@ -521,11 +578,13 @@ dialog p {
   }
   .control,
   select {
-    font-size: 16px;
     padding-inline: 7px;
   }
-  .work button.icon {
-    width: 34px;
+  .work button.row-title {
+    gap: 6px;
+  }
+  .row-title small {
+    text-wrap: balance;
   }
   .metrics,
   .plot {
@@ -549,8 +608,10 @@ dialog p {
   }
 }
 @media (max-width: 380px) {
-  .pair,
   .metrics {
+    flex-direction: column;
+  }
+  .pair {
     grid-template-columns: minmax(0, 1fr);
   }
   .offer h3 {
@@ -636,6 +697,10 @@ dialog p {
   margin-left: auto;
 }
 @media (max-width: 560px) {
+  .intake-actions {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
   .intake {
     padding: 18px;
   }
@@ -710,7 +775,7 @@ dialog p {
   border-radius: 12px;
 }
 .saved-link input {
-  font-size: 14px;
+  font-size: 16px;
 }
 @media (max-width: 560px) {
   .sharing {
@@ -725,6 +790,23 @@ dialog p {
   .share-actions button {
     font-size: 13px;
     padding: 8px;
+  }
+}
+
+/* At the narrowest size, allow the longer review action a full line of its own. */
+@media (max-width: 380px) {
+  .intake-actions .primary {
+    width: 100%;
+  }
+  .intake-actions {
+    justify-content: center;
+  }
+  .work button.row-title {
+    font-size: 14px;
+  }
+  .estimate-shortcut span:first-child {
+    font-size: 12px;
+    text-wrap: balance;
   }
 }
 

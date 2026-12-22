@@ -65,7 +65,11 @@ export function Summary({
             Optimized bill<strong>{cash(summary.optimized)}</strong>
           </div>
         </div>
-        <div className="savings" role="status" aria-atomic="true">
+        <div
+          className={amount.length > 12 ? "savings compact-amount" : "savings"}
+          role="status"
+          aria-atomic="true"
+        >
           <span>{label}</span>
           <strong className={increase ? "loss" : ""}>{amount}</strong>
           <p>
@@ -114,37 +118,40 @@ function ContributionChart({
         Technical savings
       </h2>
       <div className="plot">
-        <div aria-hidden="true">
+        <div aria-hidden="true" className="plot-labels">
           {chart.map((item) => (
             <span key={item.name}>{item.name}</span>
           ))}
         </div>
-        <div aria-hidden="true" className="min-w-0">
-          <ResponsiveContainer width="100%" height={144} minWidth={0}>
-            <BarChart
-              data={chart}
-              layout="vertical"
-              margin={{ left: 1, right: 1, top: 0, bottom: 0 }}
-              accessibilityLayer={false}
-            >
-              <XAxis
-                type="number"
-                hide
-                domain={[(min: number) => Math.min(0, min), (max: number) => Math.max(0, max)]}
-              />
-              <YAxis type="category" dataKey="name" hide />
-              <ReferenceLine x={0} stroke="#d1cbe9" />
-              <Bar
-                dataKey="value"
-                fill="#7559eb"
-                radius={4}
-                barSize={11}
-                isAnimationActive={false}
-              />
-            </BarChart>
-          </ResponsiveContainer>
+        <div aria-hidden="true" className="relative min-w-0">
+          {/* Size the bars from the label columns even when an exact dollar amount wraps. */}
+          <div className="absolute inset-0">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+              <BarChart
+                data={chart}
+                layout="vertical"
+                margin={{ left: 1, right: 1, top: 0, bottom: 0 }}
+                accessibilityLayer={false}
+              >
+                <XAxis
+                  type="number"
+                  hide
+                  domain={[(min: number) => Math.min(0, min), (max: number) => Math.max(0, max)]}
+                />
+                <YAxis type="category" dataKey="name" hide />
+                <ReferenceLine x={0} stroke="#d1cbe9" />
+                <Bar
+                  dataKey="value"
+                  fill="#7559eb"
+                  radius={4}
+                  barSize={11}
+                  isAnimationActive={false}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         </div>
-        <div className="text-right">
+        <div className="plot-values text-right">
           {contributions.map((contribution) => (
             <strong key={contribution.lever}>
               <span className="sr-only">{contribution.lever} </span>
