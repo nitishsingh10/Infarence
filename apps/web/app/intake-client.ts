@@ -186,6 +186,7 @@ const messages: Record<string, string> = {
   changed:
     "The extraction settings changed during this request. Please review your description and try again.",
 };
+
 export function explainFailure(error: unknown) {
   const key =
     error instanceof Error ? (error.name === "TimeoutError" ? "timeout" : error.message) : "";

@@ -1,3 +1,5 @@
+// Exercises the Express calculation contracts without a running HTTP service.
+
 import { sample, USD } from "@infarence/engine";
 import request from "supertest";
 import { expect, it } from "vitest";

@@ -1,6 +1,8 @@
+// Bundles the engine directly into the frontend without running a separate build for it.
+
 import type { NextConfig } from "next";
 
-// Bundle the shared TypeScript engine and keep generated agent files out of the workspace.
+// Keep generated agent files and developer badges out of this workspace.
 const config: NextConfig = {
   transpilePackages: ["@infarence/engine"],
   devIndicators: false,

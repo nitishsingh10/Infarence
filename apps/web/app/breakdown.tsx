@@ -73,9 +73,9 @@ function Destination({ bill }: { bill: Analysis["baseline"] }) {
         </p>
       )}
       <p className="flex flex-wrap gap-3">
-        {model.sources.map((link, i) => (
+        {model.sources.map((link, index) => (
           <a key={link} target="_blank" rel="noreferrer" href={link}>
-            {i === 0 ? "Pricing source" : "Rules " + i}
+            {index === 0 ? "Pricing source" : "Rules " + index}
             <ArrowUpRight size={13} />
           </a>
         ))}

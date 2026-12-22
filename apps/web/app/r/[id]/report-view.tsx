@@ -23,6 +23,7 @@ export default function ReportView({ data, id }: { data: Snapshot; id: string })
   const [editing, setEditing] = useState(false);
   const digits = precision(data);
   const cash = (value: bigint) => money(value, digits);
+
   if (editing) {
     return (
       <>
@@ -70,7 +71,7 @@ export default function ReportView({ data, id }: { data: Snapshot; id: string })
         <section id="breakdown">
           <h2>Workload breakdown</h2>
           {data.analyses.map((analysis, index) => (
-            <SavedWorkload key={index} analysis={analysis} number={index + 1} cash={cash} />
+            <SavedWorkload key={index} analysis={analysis} workloadNumber={index + 1} cash={cash} />
           ))}
         </section>
       </div>
@@ -85,11 +86,11 @@ export default function ReportView({ data, id }: { data: Snapshot; id: string })
 // to the current engine, whose catalog may differ from the stored report.
 function SavedWorkload({
   analysis,
-  number,
+  workloadNumber,
   cash,
 }: {
   analysis: Snapshot["analyses"][number];
-  number: number;
+  workloadNumber: number;
   cash: (amount: bigint) => string;
 }) {
   const { inputs, baseline, winner, reason, alternatives, excluded, eligible } = analysis;
@@ -97,7 +98,7 @@ function SavedWorkload({
   return (
     <article className="panel editor">
       <h3>
-        Workload {number} · {inputs.task}
+        Workload {workloadNumber} · {inputs.task}
       </h3>
       <p>
         {baseline.model.provider} · {baseline.model.name} · {inputs.preference}

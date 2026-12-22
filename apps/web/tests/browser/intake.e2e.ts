@@ -1,3 +1,5 @@
+// Exercises human review and draft merging with simulated extraction responses.
+
 import { expect, test, type Page } from "@playwright/test";
 
 // A literal, supported model and a deliberately incomplete second workload exercise both paths.

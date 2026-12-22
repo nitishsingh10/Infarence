@@ -28,9 +28,10 @@ export function reportStore(pool: pg.Pool, secret: string) {
       if (readiness) {
         return readiness;
       }
+
       readiness = new Promise<boolean>((resolve) => {
         const timer = setTimeout(() => resolve(false), 1500);
-        // Keep sharing even a timed-out probe until pg settles it under the pool's own
+        // Share a timed-out probe until the driver settles it under the pool’s own
         // connection and query deadlines. An outage cannot queue a probe per visitor.
         void pool
           .query("SELECT 1 FROM public_reports, report_leads, report_limits LIMIT 0")

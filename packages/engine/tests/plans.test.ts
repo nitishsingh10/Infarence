@@ -1,3 +1,5 @@
+// Checks allocation decisions, savings reconciliation and strict contact thresholds.
+
 import { it, expect } from "vitest";
 import { catalog, optimize, nextAction } from "../src/plans.ts";
 import { defaults, sample, type Row } from "../src/workloads.ts";

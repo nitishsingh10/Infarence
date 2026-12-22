@@ -28,7 +28,9 @@ export function examples(): Draft[] {
   return sample.map((row) => ({ ...draft(row), example: true }));
 }
 
-// Allow the optional provenance flag in older drafts but reject any other extra key.
+// Check the shape once against the editor field types, including optional legacy provenance.
+const draftTemplate = draft(defaults);
+
 function hasDraftFields(item: unknown): item is Omit<Draft, "example"> & { example?: boolean } {
   if (!item || typeof item !== "object") {
     return false;
@@ -36,10 +38,9 @@ function hasDraftFields(item: unknown): item is Omit<Draft, "example"> & { examp
 
   const fields = item as Record<string, unknown>;
   const expectedCount = keys.length + Number(typeof fields.example === "boolean");
-  const template = draft(defaults);
   return (
     Object.keys(fields).length === expectedCount &&
-    keys.every((key) => typeof fields[key] === typeof template[key])
+    keys.every((key) => typeof fields[key] === typeof draftTemplate[key])
   );
 }
 

@@ -110,6 +110,9 @@ export default function Share({ action, rows, savedId }: Props) {
   const showForm = mode !== "share";
   const ready = options === "contact" || options === "email";
 
+  const switchLabel = showForm ? "Share without email" : "Email & contact options";
+  const canSubmit = showForm ? ready && !complete : !id;
+
   // A close event can arrive after the next showModal. Check both the native dialog and
   // the opening captured by this render before continuing any asynchronous action.
   const isCurrentDialog = useCallback(() => {
@@ -250,9 +253,6 @@ export default function Share({ action, rows, savedId }: Props) {
     }
     openDialog(showForm ? "share" : "email");
   }
-
-  const switchLabel = showForm ? "Share without email" : "Email & contact options";
-  const canSubmit = showForm ? ready && !complete : !id;
 
   return (
     <>

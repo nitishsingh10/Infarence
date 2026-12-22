@@ -1,3 +1,5 @@
+// Protects the original single-model contract through the public package entry point.
+
 import { describe, expect, it } from "vitest";
 import { estimateMonthlyCost, price, workloadSchema } from "../src/index.ts";
 

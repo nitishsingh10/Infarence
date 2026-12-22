@@ -1,3 +1,5 @@
+// Checks local draft restoration, sample provenance and incomplete user inputs.
+
 import { expect, it } from "vitest";
 import { defaults, sample } from "@infarence/engine";
 import { draft, restore, validate } from "../app/drafts";

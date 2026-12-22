@@ -1,6 +1,7 @@
 // Explains estimator assumptions and catalog limitations in the home page help dialog.
 
 "use client";
+
 import { useRef } from "react";
 import { CircleHelp, X } from "lucide-react";
 import { checkedOn, flashAliases, models, resolveModel } from "@infarence/engine";
@@ -10,7 +11,7 @@ export default function Guide() {
   // Source coverage notes from the same host records used to calculate the bill.
   const flash = resolveModel("DeepSeek", "deepseek-flash")!;
   const hostedFlash = models.find(
-    (m) => m.provider === "Together AI" && m.family === flash.family,
+    (model) => model.provider === "Together AI" && model.family === flash.family,
   )!;
   const ref = useRef<HTMLDialogElement>(null);
   return (
@@ -76,12 +77,12 @@ export default function Guide() {
         </p>
         {/* Provide direct catalog references even when the chosen scenario has no eligible winner. */}
         <h3>Rates checked {checkedOn}</h3>
-        {models.map((m) => (
-          <p key={m.id}>
-            <a href={m.sources[0]} target="_blank" rel="noreferrer">
-              {m.provider} · {m.name} ↗
+        {models.map((model) => (
+          <p key={model.id}>
+            <a href={model.sources[0]} target="_blank" rel="noreferrer">
+              {model.provider} · {model.name} ↗
             </a>{" "}
-            · ${m.online.input} in / ${m.online.output} out per million
+            · ${model.online.input} in / ${model.online.output} out per million
           </p>
         ))}
       </dialog>

@@ -1,3 +1,5 @@
+// Checks provider coverage, aliases and the quality evidence behind model selection.
+
 import { expect, it } from "vitest";
 import { flashAliases, models, resolveModel } from "../src/catalog.ts";
 import { evidence, quality, tasks } from "../src/quality.ts";

@@ -91,9 +91,7 @@ function ContributionChart({
   contributions,
   cash,
 }: {
-  contributions:
-    | NonNullable<Report["summary"]>["contributions"]
-    | NonNullable<Snapshot["summary"]>["contributions"];
+  contributions: NonNullable<(Report | Snapshot)["summary"]>["contributions"];
   cash: (value: bigint) => string;
 }) {
   const chart = contributions.map((contribution) => ({

@@ -196,7 +196,7 @@ function explainRecommendation(
     return "This replacement has the lowest complete bill after processing and cache costs.";
   }
 
-  // A lower bill can result from a move in either direction. Count requests, not dollars.
+  // The sign of the request delta determines which direction the recommendation describes.
   const delta = winner.target.batches - currentBatches;
   if (delta === 0) {
     return "The lowest cost comes from adjusting prefix reuse on the current model.";

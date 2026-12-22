@@ -1,3 +1,5 @@
+// Uses injected provider responses to check intake validation, admission and safe failures.
+
 import express from "express";
 import request from "supertest";
 import { inferable } from "@infarence/engine";

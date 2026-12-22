@@ -52,6 +52,7 @@ export function prefixTokens(row: Row, model: Model) {
   if (!cache) {
     return 0;
   }
+
   // A switch can change both the cache block size and its minimum reusable prefix.
   const completeBlocks = Math.floor((row.inputTokens * row.prefix) / (100 * cache.step));
   const tokens = completeBlocks * cache.step;
@@ -62,6 +63,7 @@ export function prefixTokens(row: Row, model: Model) {
 export const rowSchema = rowFields.superRefine((row, ctx) => {
   const error = (field: keyof Row, message: string) =>
     ctx.addIssue({ code: "custom", path: [field], message });
+
   const current = resolveModel(row.provider, row.model);
   if (!current) {
     return error("model", "Select a supported model from this provider.");
