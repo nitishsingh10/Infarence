@@ -2,7 +2,7 @@
 
 The useful part of an LLM here is recognizing that “120 chats every day” describes demand and that “immediate” rules out batching. Prices, quality floors and arithmetic have explicit rules. They must be reproducible, auditable and available without a model call.
 
-[Express calls Groq](apps/api/src/intake/provider.ts) using [openai/gpt-oss-20b](https://console.groq.com/docs/model/openai/gpt-oss-20b). The small on-demand model supports structured output and has a published token price, so a short extraction can be budgeted before dispatch. This choice does not imply a measured advantage over other models.
+[Express calls Groq](apps/api/src/intake/provider.ts) using [openai/gpt-oss-20b](https://console.groq.com/docs/model/openai/gpt-oss-20b). The small on-demand model supports [structured output](https://console.groq.com/docs/structured-outputs) and has a published token price, so a short extraction can be budgeted before dispatch. This choice does not imply a measured advantage over other models.
 
 ## Exact system message
 

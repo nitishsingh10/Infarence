@@ -151,7 +151,7 @@ sequenceDiagram
 2. A unique request key reuses an equal JSONB snapshot. A different snapshot under that key returns 409. The server generates a separate public UUID. There is no report update API.
 3. [Next.js](apps/web/app/r/%5Bid%5D/page.tsx) fetches the stored public projection through `GET /reports/:id`. A request-local React cache shares the read with metadata generation. The page, Twitter card tags and 1200 × 630 PNG at `/r/{id}/card` use frozen figures. The public query never joins leads. A public URL can be forwarded. Generic names protect labels, but volumes and assumptions can still be sensitive.
 4. The browser checks availability before collecting contact details. [The store](apps/api/src/reports/store.ts) shares an in-flight readiness query and bounds the wait at 1.5 seconds. Email is normalized, optional company and role are limited to 100 characters each, and at least one of delivery, follow-up or alerts is required. Duplicate submissions merge positive preferences. This form has no opt-out workflow.
-5. A conditional update gives one worker permission to send. [Resend](apps/api/src/reports/email.ts) gets a plain-text link with the lead ID as part of its idempotency key. The call has a ten-second deadline. A stale sending claim can be reclaimed after one minute. Retries stop 23 hours after the first attempt. Acceptance is terminal and does not prove inbox delivery. Closing the dialog invalidates its UI session. An old response cannot change a reopened form.
+5. A conditional update gives one worker permission to send. [Resend](apps/api/src/reports/email.ts) gets a plain-text link with the lead ID as part of its idempotency key. The call has a ten-second deadline. A stale sending claim can be reclaimed after one minute. Retries stop 23 hours after the first attempt, inside [Resend’s 24-hour key lifetime](https://resend.com/docs/dashboard/emails/idempotency-keys). Acceptance is terminal and does not prove inbox delivery. Closing the dialog invalidates its UI session. An old response cannot change a reopened form.
 
 ### Data ownership and transactions
 
@@ -182,7 +182,7 @@ Private browser routes compare an incoming Origin with one configured origin. No
 
 ## What would change at 10,000 reports per day
 
-This is a capacity plan, not a load-test result. Ten thousand saves per day average 0.116 per second. A hypothetical 100-fold burst is about 12 per second, before shared-page reads, preview bots and retries. The first questions are how large the snapshots are and how often each link is reopened.
+These are planning assumptions. No load test has established this throughput. Ten thousand saves per day average 0.116 per second. A hypothetical 100-fold burst is about 12 per second, before shared-page reads, preview bots and retries. The first questions are how large the snapshots are and how often each link is reopened.
 
 - Measure p95 save and card latency, event-loop delay, pool wait time, snapshot bytes, failure counts, mail backlog and budget denials. Record aggregate counters without prompts, addresses or report IDs as metric labels.
 - Load-test a mixture of one-row and 30-row reports. Scale stateless Express instances horizontally when CPU or queue time rises. Each process can open four report and five intake connections. Budget up to nine per replica against the Neon pool and leave capacity for migrations. More replicas cannot remove contention on a single daily budget row.
