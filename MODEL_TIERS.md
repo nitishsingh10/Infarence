@@ -1,6 +1,6 @@
 # Which models may compete?
 
-A support team may accept a tiny classifier for “billing or technical” but refuse to let it pick tools and issue refunds. [The quality catalog](packages/engine/src/quality.ts) assigns a separate level to each model and task before [the optimizer](packages/engine/src/plans.ts) compares costs. Version `2026-12-19.3` is an editorial rubric. It is not the result of a common evaluation run.
+A support team may accept a tiny classifier for “billing or technical” but refuse to let it pick tools and issue refunds. [The quality catalog](packages/engine/src/quality.ts) assigns a separate level to each model and task before [the optimizer](packages/engine/src/plans.ts) compares costs. Version `2026-12-19.3` is an editorial rubric. The models have no common evaluation run here.
 
 ## Reading the matrix
 
@@ -13,7 +13,7 @@ A support team may accept a tiny classifier for “billing or technical” but r
 
 A higher level passes a lower floor. Unknown IDs have no recommendation evidence. A user's current model can still be priced even when its quality is below the new requirement. A full switch must be allowed. A confirmed route requires both models to qualify and the alternate to be marked small and belong to a different family. Batching, caching and commitment never raise a tier. Token limits can still exclude a qualifying model.
 
-**Every cell links to the evidence the application uses.** The number is the assigned level. The letter tells you how strong the connection is. Across 20 hosted entries and six tasks, **G** means guidance for that use (8), **B** means a cited provider benchmark (1), **I** means an indirect engineering judgment (107) and **U** means evidence withheld (4). For U, the link identifies the model reviewed, not a claim that it failed a benchmark. I checked the sources on 2026-12-23.
+**Every cell links to the evidence the application uses.** The number is the assigned level. The letter tells you how strong the connection is. Across 20 hosted entries and six tasks, **G** means guidance for that use (8), **B** means a cited provider benchmark (1), **I** means an indirect engineering judgment (107) and **U** means evidence withheld (4). For U, the link identifies the model reviewed. No benchmark failure is implied. I checked the sources on 2026-12-23.
 
 | Model and host | Chat | Classification / extraction | Summarisation | Code generation | RAG / Q&A | Agentic / multi-step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -69,7 +69,7 @@ Each rationale below applies to the linked cells in its row. Task evidence is in
 ### Anthropic
 
 - **Fable 5.2.** [Anthropic's overview][e6] places it on hard reasoning and sustained agents. Frontier coding and synthesis are plausible transfers. The chat, extraction, summarisation and retrieval cells still require comparison with simpler models on actual customer cases.
-- **Opus 5.5.** The [version-specific release](https://www.anthropic.com/claude-opus-5-5) is useful because the catalog's overview now foregrounds 5.6. Sustained work on code and knowledge tasks supports the agent and code placements. Dialogue, constrained extraction, summarisation and grounded answers inherit a broad reasoning judgment. The application calls the agent cell guidance, not a benchmark.
+- **Opus 5.5.** The [version-specific release](https://www.anthropic.com/claude-opus-5-5) is useful because the catalog's overview now foregrounds 5.6. Sustained work on code and knowledge tasks supports the agent and code placements. Dialogue, constrained extraction, summarisation and grounded answers inherit a broad reasoning judgment. The application classifies the agent cell as guidance.
 - **Sonnet 5.5.** The [5.5 release](https://www.anthropic.com/claude-sonnet-5-5) provides context for general technical and tool-assisted work. The same intermediate floor extends to dialogue, extraction, summaries and Q&A through instruction following. Check domain factuality separately.
 - **Haiku 5.5.** The [overview][e6] specifically recommends high-volume classification and extraction. The lighter profile motivates Supported for short conversations, summaries, small code changes, Q&A and limited tool work. Routing a request is a weaker claim than completing its entire workflow.
 
@@ -98,6 +98,6 @@ Each rationale below applies to the linked cells in its row. Task evidence is in
 
 ## Review priorities
 
-**Withheld** means GPT-6 Luna on agents, Flash-Lite on code, and Ministral 3 3B on code and agents. **Indirect** means the link supplies a capability or model description, not proof of the exact tier. All 107 indirect placements remain judgments. The weakest claims to verify first are the frontier blanket ratings on routine extraction and summaries, Neon's RAG level, cross-host quality parity and model-size-based downgrades. None of the exact numerical tiers is a provider guarantee.
+**Withheld** means GPT-6 Luna on agents, Flash-Lite on code, and Ministral 3 3B on code and agents. **Indirect** means the link supplies a capability or model description. The exact tier remains unproven. All 107 indirect placements remain judgments. The weakest claims to verify first are the frontier blanket ratings on routine extraction and summaries, Neon's RAG level, cross-host quality parity and model-size-based downgrades. None of the exact numerical tiers is a provider guarantee.
 
 Before switching, compare the current and proposed model on the same held-out requests with identical tools, retrieval inputs and grading. Check missed categories and invalid fields for tagging, factual omissions for summaries, cited support for RAG, passing tests for code and completed tasks with safe tool use for agents. Different tokenizers, reasoning budgets, harnesses, quantization and benchmark subsets prevent a fair ranking by unrelated public scores. No such customer evaluation has been run here.

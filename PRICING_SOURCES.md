@@ -2,7 +2,7 @@
 
 I compared the [engine catalog](packages/engine/src/catalog.ts) version `2026-12-19.3`, the [original single-model rate](packages/engine/src/pricing.ts) and [intake limits](apps/api/src/intake/rates.ts) with the linked provider pages on **2026-12-23**. The date on a report is the catalog's own check date, 2026-12-19. This documentation review did not change the catalog. All figures use USD per million billed text tokens unless a time unit is shown. Batch pairs are input then output. The model ID on each first line is the exact lookup key.
 
-**Audit result.** The published base input and output rates matched all 20 entries. There are material limits on coverage, caching eligibility and the lifespan of these numbers. Where a miss costs regular input, “write” below is the engine's effective miss rate, not an extra provider fee. A missing batch or cache policy gives no saving. It never implies free processing.
+**Audit result.** The published base input and output rates matched all 20 entries. There are material limits on coverage, caching eligibility and the lifespan of these numbers. Where a miss costs regular input, “write” below is the engine's effective miss rate. There is no second input charge for that prefix. A missing batch or cache policy gives no saving. It never implies free processing.
 
 ## OpenAI
 
@@ -31,6 +31,9 @@ The [pricing tables](https://developers.openai.com/api/docs/pricing?pricing=batc
 
 - GPT-5.4 mini (`gpt-5.4-mini-2026-03-17`): input $0.75 / output $4.5 per 1M tokens — <https://developers.openai.com/api/docs/models/gpt-5.4-mini> — checked 2026-12-23
 - GPT-5.4 mini batch: input $0.375 / output $2.25 per 1M tokens — <https://developers.openai.com/api/docs/models/gpt-5.4-mini> — checked 2026-12-23
+
+- GPT-5.4 mini cached input (excluded): read $0.075 per 1M tokens — <https://developers.openai.com/api/docs/models/gpt-5.4-mini> — checked 2026-12-23
+- GPT-5.4 mini batch basis: 50% reduction on input and output — <https://developers.openai.com/api/docs/guides/batch> — checked 2026-12-23
 
 The [Batch API](https://developers.openai.com/api/docs/guides/batch) supplies the half-price assumption for GPT-5.4 mini. Its listed cached read is $0.075/M, but the eligible minimum varies with settings. The engine omits cache savings. The legacy estimate uses the same $0.75 and $4.50 expressed as 750 and 4,500 thousandths of a dollar per million.
 
@@ -84,7 +87,10 @@ The [Gemini pricing schedule](https://ai.google.dev/gemini-api/docs/pricing) inc
 - Gemini 3.1 Flash-Lite (`gemini-3.1-flash-lite`): input $0.25 / output $1.5 per 1M tokens — <https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite> — checked 2026-12-23
 - Gemini 3.1 Flash-Lite batch: input $0.125 / output $0.75 per 1M tokens — <https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite> — checked 2026-12-23
 
-[Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite) also lists cached reads of $0.025/M standard and $0.0125/M batch, with storage of $1 and $0.50 per million tokens per hour respectively. The engine records these values but omits them from recommendations because it lacks a verified minimum for this model. Do not transfer the Gemini 4 rule.
+- Flash-Lite cached input (excluded): standard $0.025 / batch $0.0125 per 1M tokens — <https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite> — checked 2026-12-23
+- Flash-Lite cache storage (excluded): standard $1 / batch $0.50 per 1M tokens per hour — <https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite> — checked 2026-12-23
+
+The engine records these Flash-Lite values but omits them from recommendations because it lacks a verified minimum for this model. Do not transfer the Gemini 4 rule.
 
 **Scheduled change.** Google announces a Gemini 4 write rate of 1.25 times the tier's input rate starting 2027-01-12 in its [pricing notice](https://ai.google.dev/gemini-api/docs/pricing). The current engine uses 1 times input for misses. Recheck before relying on estimates from that date.
 
@@ -130,11 +136,16 @@ Use the exact hosted row in [serverless models](https://docs.together.ai/docs/se
 
 - Qwen3.5 9B (`Qwen/Qwen3.5-9B`): input $0.17 / output $0.25 per 1M tokens — <https://docs.together.ai/docs/serverless/models> — checked 2026-12-23
 
-The [serverless table](https://docs.together.ai/docs/serverless/models) also shows Kimi at $0.20/M cached reads and Flash 1214 at $0.0048/M. Qwen3.5 9B has no listed read price in its row. The hosted Flash 1214 price differs from both the unsuffixed Together entry and direct DeepSeek.
+- Kimi K3.1 Pro cached input (excluded): read $0.20 per 1M tokens — <https://docs.together.ai/docs/serverless/models> — checked 2026-12-23
+- Flash 1214 cached input (excluded): read $0.0048 per 1M tokens — <https://docs.together.ai/docs/serverless/models> — checked 2026-12-23
+
+Qwen3.5 9B has no listed read price in the [serverless table](https://docs.together.ai/docs/serverless/models). The hosted Flash 1214 price differs from both the unsuffixed Together entry and direct DeepSeek.
 
 ## Groq
 
 - openai/gpt-oss-20b: input $0.17 / output $0.36 per 1M tokens — <https://console.groq.com/docs/model/openai/gpt-oss-20b> — checked 2026-12-23
+
+- openai/gpt-oss-20b cached input (excluded from the guard): read $0.09 per 1M tokens — <https://console.groq.com/docs/model/openai/gpt-oss-20b> — checked 2026-12-23
 
 This is an internal extraction cost. [The request](apps/api/src/intake/provider.ts) uses on-demand text generation without tools. The [reservation](apps/api/src/intake/rates.ts) deliberately ignores the cheaper $0.09/M cached input rate. It counts the entire 131,072-token context at 170 nanodollars per token plus the application's 4,096-token completion limit at 360 nanodollars per token. This over-reserves even if the two limits cannot be used simultaneously.
 
@@ -150,5 +161,5 @@ The [guard](apps/api/src/intake/guard.ts) denies attempt 211 even if the earlier
 
 - Standard published prices exclude tools, regional premiums, multimodal inputs, free allowances and taxes. The model list is a snapshot. A matching price does not establish current access in every account.
 - [Billing](packages/engine/src/billing.ts) allows a user-entered negotiated reduction of 0–100% on the original destination only. An existing batch share or cache policy is already part of the starting bill. Hit rates and delay tolerance come from the workload.
-- A nonempty group can carry a storage term of 720 hours × cached prefix millions × hourly price. No enabled policy currently uses a nonzero storage price. This is a 30-day modeling convention, not a provider billing rule.
+- A nonempty group can carry a storage term of 720 hours × cached prefix millions × hourly price. No enabled policy currently uses a nonzero storage price. The 30-day convention is a modeling choice.
 - The [commitment calculation](packages/engine/src/plans.ts) is the assignment's hypothetical 20% reduction of the remaining eligible published-rate spend. It excludes destinations with a negotiated reduction and appears separately from the four technical contributions. It is not a published vendor rate.
