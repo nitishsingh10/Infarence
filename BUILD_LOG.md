@@ -165,3 +165,42 @@
 - Perform final end-to-end testing.
 - Verify all mandatory submission requirements.
 - Complete the final submission.
+
+
+## Day 6 — 2026-12-23
+**Hours worked:** 
+
+**Shipped today:**
+- Completed the technical and entrepreneurial documentation drafts.
+- Documented the system architecture, data flow and major engineering trade-offs.
+- Documented pricing sources for 20 model entries across six providers.
+- Documented task-specific model quality tiers and supporting evidence.
+- Documented the complete AI intake prompt, response schema and prompt evolution.
+- Worked on frontend and backend deployment using Vercel and Render..
+- Added a custom domain to Resend for transactional email delivery.
+
+**Learned:**
+- A successful local production build does not guarantee a successful cloud deployment because dependency installation and environment configuration can differ.
+- Monorepo deployments require careful handling of shared dependencies and workspace-level development packages.
+- Transactional email providers require domain verification before sending emails to arbitrary recipients.
+- Model pricing and quality assessments need traceable sources and regular revalidation.
+- A free cost optimization tool can generate business value by identifying potential customers with significant recurring infrastructure expenditure.
+- Customer acquisition costs include the time spent acquiring users even when no money is spent on advertisements.
+- Qualified business opportunities are a more meaningful success metric for Infarence than daily active users.
+- Technical documentation becomes considerably easier to maintain when implementation responsibilities are clearly separated.
+
+**Stuck on:**
+- Vercel deployment — The frontend compiled successfully but failed during TypeScript validation because the workspace installation excluded @types/node from the repository root. Tested a solution by explicitly including root workspace dependencies during installation.
+- Transactional email delivery — Resend's default testing domain restricted email delivery to the registered account. Added a custom domain and configured the sender address for production delivery.
+- Pricing documentation — Different providers use different pricing structures, caching policies and eligibility conditions. Documented these differences along with their sources and limitations.
+- Unit economics — Estimating customer acquisition costs and conversion rates without historical customer data required clearly stated assumptions and mathematical projections.
+
+**Tomorrow:**
+- Complete the remaining customer conversation documentation.
+- Complete the personal retrospective.
+- Verify production deployment and transactional email delivery.
+- Run Lighthouse audits on the deployed application.
+- Record and upload the product demonstration video.
+- Update the README with the final deployment and demonstration links.
+- Review all documentation against the original assignment requirements.
+- Complete final end-to-end testing and submit the assignment.
