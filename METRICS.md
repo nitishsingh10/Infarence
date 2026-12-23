@@ -8,11 +8,11 @@
 
 1. **Estimate completion** equals new visitors who reach a valid estimate with their own inputs divided by new calculator visitors. Exclude untouched examples and repeated edits.
 2. **Report save rate** equals first-time completers who successfully save at least one snapshot divided by all first-time completers.
-3. **Report-to-booking rate** equals saved reports credited with a booked call divided by saved reports. Credit one originating report per booking and deduplicate reschedules. A follow-up checkbox is a request, not a booking.
+3. **Report-to-booking rate** equals saved reports credited with a booked call divided by saved reports. Credit one originating report per booking and deduplicate reschedules. Count a follow-up checkbox only as a request until a time is agreed.
 
 ## Expected funnel
 
-For the [first 30 days](GTM.md), assume 400 visitors → 100 first estimates → 40 saved reports → eight call requests → six bookings → four qualified opportunities → one contract. For planning, assume one save per saver. The three rates are 25%, 40% and 15%. One win from six bookings matches [the financial model](UNIT_ECONOMICS.md). These are targets, not observed conversions.
+For the [first 30 days](GTM.md), assume 400 visitors → 100 first estimates → 40 saved reports → eight call requests → six bookings → four qualified opportunities → one contract. For planning, assume one save per saver. The three rates are 25%, 40% and 15%. One win from six bookings matches [the financial model](UNIT_ECONOMICS.md). These are planning targets. Actual conversions are unknown.
 
 ## Record the smallest useful trail
 

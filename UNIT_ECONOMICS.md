@@ -6,7 +6,7 @@ Assume a team signs a **$36,000 annual capacity contract** with Meterline. That 
 
 ## Cost of the first cohort
 
-The 30-day plan targets 100 first estimates, 40 public reports, eight call requests, six booked calls, four qualified opportunities and one contract. Use $40 per hour for founder or employee acquisition work and $60 per booked call for preparation, follow-up and sales time. There is no ad spend.
+The [30-day plan](GTM.md) targets 100 first estimates, 40 public reports, eight call requests, six booked calls, [four qualified opportunities](METRICS.md) and one contract. Use $40 per hour for founder or employee acquisition work and $60 per booked call for preparation, follow-up and sales time. There is no ad spend.
 
 | Channel | Hours × $40 | Estimates | Cost per estimate | Expected wins | Acquisition labor per win |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -17,7 +17,7 @@ The 30-day plan targets 100 first estimates, 40 public reports, eight call reque
 
 These expected values assume the same 1% estimate-to-contract rate across channels. Add six calls × $60 per expected win. Channel CAC including sales is therefore $1,160, $1,160, $1,960 and $960 respectively. Blended CAC is ($800 + $360) / 1 = **$1,160**.
 
-Budget $80 per month for the tool, split into $40 web and API hosting, $25 database and $15 email and monitoring. These are planning allowances, not provider quotes. Assume 20 uncached extractions averaging 3,000 input and 500 output tokens. At the [checked Groq rates](PRICING_SOURCES.md#groq), one costs (3,000 × $0.17 + 500 × $0.36) / 1,000,000 = $0.00069. Twenty cost $0.0138. The guard reserves much more for safety. A report save itself makes no model call.
+Budget $80 per month for the tool, split into $40 web and API hosting, $25 database and $15 email and monitoring. Replace these allowances with actual invoices once available. Assume 20 uncached extractions averaging 3,000 input and 500 output tokens. At the [checked Groq rates](PRICING_SOURCES.md#groq), one costs (3,000 × $0.17 + 500 × $0.36) / 1,000,000 = $0.00069. Twenty cost $0.0138. The guard reserves much more for safety. A report save itself makes no model call.
 
 Operating cost per saved report is $80.0138 / 40 ≈ **$2.00**. Including acquisition and sales, it is $1,240.0138 / 40 ≈ **$31.00**.
 

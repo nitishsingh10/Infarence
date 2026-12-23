@@ -2,11 +2,13 @@
 
 ## Who has a reason to try it today?
 
-Start with the **Head of Engineering at a seed or Series A customer-support software company**. The team already runs an assistant in production and tags or summarises tickets overnight. Assume $5,000–$25,000 in monthly LLM spend. This is a targeting hypothesis, not an interview finding.
+Start with the **Head of Engineering at a seed or Series A customer-support software company**. The team already runs an assistant in production and tags or summarises tickets overnight. Assume $5,000–$25,000 in monthly LLM spend. Customer interviews still need to test this spending range.
 
 The trigger is an invoice that grew faster than resolved tickets. Finance wants a savings estimate before the next budget review. Engineering needs to protect live response time. Likely searches include “LLM cost per support ticket”, “Claude cache writes more expensive than reads” and “OpenAI batch vs prompt caching”. I would lead with one question. How much of last month's bill paid for an immediate answer that nobody needed until morning?
 
 The first useful action is to put chat and tagging on separate lines, then change the tagging delay from 100% to zero. The built-in example shows a $25 difference without changing chat. It gives a skeptical engineer a result they can check before entering their own numbers.
+
+I would look for engineers comparing costs in Hacker News discussions and among readers of the [Latent Space newsletter](https://www.latent.space/about). The [OpenRouter community Discord](https://openrouter.ai/support/) is a place to learn how developers describe routing problems. I would use the latter two to refine language, without pitching in support threads or counting either as a source of signups.
 
 ## A 30-day experiment with no ad budget
 
@@ -20,7 +22,7 @@ Count one first estimate using personal workload inputs per new visitor, excludi
 | Meterline gateway, days 1–30 | Offer an optional cost review in the gateway usage summary for teams without a capacity commitment. | 160 | 40 | 6 |
 | **Total** | | **400** | **100** | **20** |
 
-The gateway is Meterline's distinctive channel. It could highlight an account's rising request volume at the moment its owner checks usage. Link to a blank estimator with a channel tag. Do not put account identifiers, prompts or usage in a URL. This placement and the audience size are assumptions. If access is unavailable, the other channels target only 60 users. I would test more introductions before promising the remaining 40.
+The gateway is Meterline's distinctive channel. It could highlight an account's rising request volume at the moment its owner checks usage. Link to the estimator with a channel tag and explain how to reset the sample. Do not put account identifiers, prompts or usage in a URL. This placement and the audience size are assumptions. If access is unavailable, the other channels target only 60 users. I would test more introductions before promising the remaining 40.
 
 ## What would count as progress?
 

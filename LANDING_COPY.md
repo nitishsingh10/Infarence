@@ -20,7 +20,7 @@ Want to keep the current model? Turn off full switching and leave the routing pi
 
 A live assistant and an overnight tagger start at $1,270 a month. Reusing the assistant's shared prompt and switching and batching the tagger brings the estimate to $735.08. The team can inspect all $534.92 of the difference before running a trial.
 
-This illustrates the built-in calculator example. It is not a customer result or a guarantee.
+These numbers come from the built-in example. Your result depends on your inputs.
 
 ## Frequently asked questions
 
