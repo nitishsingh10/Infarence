@@ -205,19 +205,19 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 
 | ID | Test | What it checks |
 | ---: | --- | --- |
-| 92 | `prices 49,600 input and 12,400 output tokens without rounding per call or session` | Reconcile exact per-session and monthly amounts with ordinary billing. |
-| 93 | `keeps token and call totals exact for uneven and very large workloads` | Up to one billion calls need no more than three groups. |
-| 94 | `keeps tiny charges until the display boundary and accepts zero output` | Preserve small input costs when output is zero. |
-| 95 | `rejects invalid or unbillable assumptions { provider: 'OpenAI' }` | Reject the invalid input before returning any scenario. |
-| 96 | `rejects invalid or unbillable assumptions { model: 'unknown' }` | Reject the invalid input before returning any scenario. |
-| 97 | `rejects invalid or unbillable assumptions { unitsPerMonth: 0 }` | Reject the invalid input before returning any scenario. |
-| 98 | `rejects invalid or unbillable assumptions { callsPerUnit: 1.5 }` | Reject the invalid input before returning any scenario. |
-| 99 | `rejects invalid or unbillable assumptions { inputPercent: 101 }` | Reject the invalid input before returning any scenario. |
-| 100 | `rejects invalid or unbillable assumptions { unitsPerMonth: 100000000 }` | Reject the invalid input before returning any scenario. |
-| 101 | `rejects invalid or unbillable assumptions { tokensPerUnit: 20 }` | Reject the invalid input before returning any scenario. |
-| 102 | `rejects invalid or unbillable assumptions { callsPerUnit: 1, …(1) }` | The high case exceeds the output limit with one call and 200,000 middle tokens. |
-| 103 | `rejects invalid or unbillable assumptions { monthly: 12 }` | Reject the invalid input before returning any scenario. |
-| 104 | `preserves monthly and per-request budgets through every scenario and ordinary pricing` | Recover exact aggregate tokens for an uneven monthly budget and for repeated per-call budgets. |
+| 94 | `prices 49,600 input and 12,400 output tokens without rounding per call or session` | Reconcile exact per-session and monthly amounts with ordinary billing. |
+| 95 | `keeps token and call totals exact for uneven and very large workloads` | Up to one billion calls need no more than three groups. |
+| 96 | `keeps tiny charges until the display boundary and accepts zero output` | Preserve small input costs when output is zero. |
+| 97 | `rejects invalid or unbillable assumptions { provider: 'OpenAI' }` | Reject the invalid input before returning any scenario. |
+| 98 | `rejects invalid or unbillable assumptions { model: 'unknown' }` | Reject the invalid input before returning any scenario. |
+| 99 | `rejects invalid or unbillable assumptions { unitsPerMonth: 0 }` | Reject the invalid input before returning any scenario. |
+| 100 | `rejects invalid or unbillable assumptions { callsPerUnit: 1.5 }` | Reject the invalid input before returning any scenario. |
+| 101 | `rejects invalid or unbillable assumptions { inputPercent: 101 }` | Reject the invalid input before returning any scenario. |
+| 102 | `rejects invalid or unbillable assumptions { unitsPerMonth: 100000000 }` | Reject the invalid input before returning any scenario. |
+| 103 | `rejects invalid or unbillable assumptions { tokensPerUnit: 20 }` | Reject the invalid input before returning any scenario. |
+| 104 | `rejects invalid or unbillable assumptions { callsPerUnit: 1, …(1) }` | The high case exceeds the output limit with one call and 200,000 middle tokens. |
+| 105 | `rejects invalid or unbillable assumptions { monthly: 12 }` | Reject the invalid input before returning any scenario. |
+| 106 | `preserves monthly and per-request budgets through every scenario and ordinary pricing` | Recover exact aggregate tokens for an uneven monthly budget and for repeated per-call budgets. |
 
 ### Single-model calculation
 
@@ -225,20 +225,20 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 
 | ID | Test | What it checks |
 | ---: | --- | --- |
-| 105 | `matches the hand calculation for 100,000 requests` | 120M input and 30M output tokens. $225 total |
-| 106 | `keeps fractions of a cent until display` | A very small call. 5,250 nanodollars retained |
-| 107 | `charges only for input when there is no output` | No generated tokens. Only input charged |
-| 108 | `accepts a known zero volume and rejects missing volume` | Zero versus omitted request count. Zero costs nothing, missing rejected |
-| 109 | `accepts the exact context and output limits at maximum volume` | Maximum count at exact context and output boundaries. Exact 780,000,000,000,000,000 nanodollars |
-| 110 | `rejects invalid or untrusted fields {"inputTokens":0}` | {"inputTokens":0}. Reject legacy workload before pricing |
-| 111 | `rejects invalid or untrusted fields {"inputTokens":399701}` | {"inputTokens":399701}. Reject legacy workload before pricing |
-| 112 | `rejects invalid or untrusted fields {"outputTokens":128001}` | {"outputTokens":128001}. Reject legacy workload before pricing |
-| 113 | `rejects invalid or untrusted fields {"monthlyRequests":-1}` | {"monthlyRequests":-1}. Reject legacy workload before pricing |
-| 114 | `rejects invalid or untrusted fields {"monthlyRequests":1000000001}` | {"monthlyRequests":1000000001}. Reject legacy workload before pricing |
-| 115 | `rejects invalid or untrusted fields {"outputTokens":0.5}` | {"outputTokens":0.5}. Reject legacy workload before pricing |
-| 116 | `rejects invalid or untrusted fields {"provider":"Other"}` | {"provider":"Other"}. Reject legacy workload before pricing |
-| 117 | `rejects invalid or untrusted fields {"model":"unknown"}` | {"model":"unknown"}. Reject legacy workload before pricing |
-| 118 | `rejects invalid or untrusted fields {"price":0}` | {"price":0}. Reject legacy workload before pricing |
+| 107 | `matches the hand calculation for 100,000 requests` | 120M input and 30M output tokens. $225 total |
+| 108 | `keeps fractions of a cent until display` | A very small call. 5,250 nanodollars retained |
+| 109 | `charges only for input when there is no output` | No generated tokens. Only input charged |
+| 110 | `accepts a known zero volume and rejects missing volume` | Zero versus omitted request count. Zero costs nothing, missing rejected |
+| 111 | `accepts the exact context and output limits at maximum volume` | Maximum count at exact context and output boundaries. Exact 780,000,000,000,000,000 nanodollars |
+| 112 | `rejects invalid or untrusted fields {"inputTokens":0}` | {"inputTokens":0}. Reject legacy workload before pricing |
+| 113 | `rejects invalid or untrusted fields {"inputTokens":399701}` | {"inputTokens":399701}. Reject legacy workload before pricing |
+| 114 | `rejects invalid or untrusted fields {"outputTokens":128001}` | {"outputTokens":128001}. Reject legacy workload before pricing |
+| 115 | `rejects invalid or untrusted fields {"monthlyRequests":-1}` | {"monthlyRequests":-1}. Reject legacy workload before pricing |
+| 116 | `rejects invalid or untrusted fields {"monthlyRequests":1000000001}` | {"monthlyRequests":1000000001}. Reject legacy workload before pricing |
+| 117 | `rejects invalid or untrusted fields {"outputTokens":0.5}` | {"outputTokens":0.5}. Reject legacy workload before pricing |
+| 118 | `rejects invalid or untrusted fields {"provider":"Other"}` | {"provider":"Other"}. Reject legacy workload before pricing |
+| 119 | `rejects invalid or untrusted fields {"model":"unknown"}` | {"model":"unknown"}. Reject legacy workload before pricing |
+| 120 | `rejects invalid or untrusted fields {"price":0}` | {"price":0}. Reject legacy workload before pricing |
 
 ### LLM output validation
 
@@ -246,42 +246,42 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 
 | ID | Test | What it checks |
 | ---: | --- | --- |
-| 119 | `retains inferred fields and withholds ambiguous model and volume choices` | Known model and a GPT-4-class job. Retain inferred flags and zeroes, withhold unknown ID and volume |
-| 120 | `keeps a single workload's model and recovers an explicit daily period` | Model and daily volume in different sentences. Retain exact ID and daily unit |
-| 121 | `prefers every day over provider period unknown` | Provider period unknown for 120 chats every day. Day wins, 3,650 monthly, stable on revalidation |
-| 122 | `prefers every day over provider period day` | Provider period day for 120 chats every day. Day wins, 3,650 monthly, stable on revalidation |
-| 123 | `prefers every day over provider period week` | Provider period week for 120 chats every day. Day wins, 3,650 monthly, stable on revalidation |
-| 124 | `prefers every day over provider period month` | Provider period month for 120 chats every day. Day wins, 3,650 monthly, stable on revalidation |
-| 125 | `prefers every day over provider period year` | Provider period year for 120 chats every day. Day wins, 3,650 monthly, stable on revalidation |
-| 126 | `resolves periods per workload and withholds conflicting units` | Weekly and monthly rows or conflicting period cues. 520 and 120 monthly, conflicts unresolved |
-| 127 | `leaves unclear volume descriptions for manual review` | Alternative or uncertain units. Leave period unknown |
-| 128 | `never rounds away annual requests or silently creates extra ones` | Nonintegral annual, weekly and daily averages. Leave fractions blank, preserve exact monthly integers |
-| 129 | `grounds the model and inferred host in the same passage as each workload` | Support and tagging with copied ID, reordered rows. Only the support passage validates that ID |
-| 130 | `accepts repeated literals in distinct workloads but refuses to share one passage` | Repeated literal versus two claims on one passage. Accept separate evidence, clear shared claims |
-| 131 | `does not resolve an invented mention or fill missing identity` | Invented quote or missing identity. No invented model, retain only actual hints |
-| 132 | `accepts only the affirmed model in Support uses GPT-6 Luna, not GPT-5.4 mini.` | Direct contrast. Keep Luna and withhold the excluded mini |
-| 133 | `accepts only the affirmed model in Support does not use GPT-5.4 mini but uses GPT-6 Luna.` | Active denial. Keep Luna and withhold the excluded mini |
-| 134 | `accepts only the affirmed model in Support doesn’t use GPT-5.4 mini, it uses GPT-6 Luna.` | Contraction. Keep Luna and withhold the excluded mini |
-| 135 | `accepts only the affirmed model in Support uses GPT-6 Luna instead of GPT-5.4 mini.` | Instead of. Keep Luna and withhold the excluded mini |
-| 136 | `accepts only the affirmed model in Support uses GPT-6 Luna rather than GPT-5.4 mini.` | Rather than. Keep Luna and withhold the excluded mini |
-| 137 | `accepts only the affirmed model in GPT-5.4 mini is not used for support, GPT-6 Luna is.` | Passive denial. Keep Luna and withhold the excluded mini |
-| 138 | `handles negation separately in each workload` | Negation across two passages. Apply exclusion to its own workload |
-| 139 | `requires independent host evidence for a DeepSeek suggestion` | Direct host suggested without separate evidence. Require independent hosting cue |
-| 140 | `requires independent host evidence for a Together AI suggestion` | Together suggested without separate evidence. Require independent hosting cue |
-| 141 | `keeps hosting evidence local and preserves direct Flash aliases` | Mix hosting cues and legacy Flash ID. Keep each host local and accept the direct alias |
-| 142 | `requires a complete model phrase even when the extractor supplies a shorter quote` | Partial family, path or version strings. Reject substrings but accept a separate exact phrase |
-| 143 | `rejects untrusted output {"model":"unknown"}` | {"model":"unknown"}. Reject the entire multi-row draft |
-| 144 | `rejects untrusted output {"provider":"Google"}` | {"provider":"Google"}. Reject the entire multi-row draft |
-| 145 | `rejects untrusted output {"prefix":-1}` | {"prefix":-1}. Reject the entire multi-row draft |
-| 146 | `rejects untrusted output {"delay":101}` | {"delay":101}. Reject the entire multi-row draft |
-| 147 | `rejects untrusted output {"requests":1.5}` | {"requests":1.5}. Reject the entire multi-row draft |
-| 148 | `rejects untrusted output {"inputTokens":0}` | {"inputTokens":0}. Reject the entire multi-row draft |
-| 149 | `rejects untrusted output {"price":0}` | {"price":0}. Reject the entire multi-row draft |
-| 150 | `rejects untrusted output {"tier":2}` | {"tier":2}. Reject the entire multi-row draft |
-| 151 | `rejects untrusted output {"savings":500}` | {"savings":500}. Reject the entire multi-row draft |
-| 152 | `rejects untrusted output {"recommendation":"switch"}` | {"recommendation":"switch"}. Reject the entire multi-row draft |
-| 153 | `rejects untrusted output {"inferred":["price"]}` | {"inferred":["price"]}. Reject the entire multi-row draft |
-| 154 | `rejects untrusted output {}` | task is undefined (omitted in JSON). Reject the entire multi-row draft |
+| 121 | `retains inferred fields and withholds ambiguous model and volume choices` | Known model and a GPT-4-class job. Retain inferred flags and zeroes, withhold unknown ID and volume |
+| 122 | `keeps a single workload's model and recovers an explicit daily period` | Model and daily volume in different sentences. Retain exact ID and daily unit |
+| 123 | `prefers every day over provider period unknown` | Provider period unknown for 120 chats every day. Day wins, 3,650 monthly, stable on revalidation |
+| 124 | `prefers every day over provider period day` | Provider period day for 120 chats every day. Day wins, 3,650 monthly, stable on revalidation |
+| 125 | `prefers every day over provider period week` | Provider period week for 120 chats every day. Day wins, 3,650 monthly, stable on revalidation |
+| 126 | `prefers every day over provider period month` | Provider period month for 120 chats every day. Day wins, 3,650 monthly, stable on revalidation |
+| 127 | `prefers every day over provider period year` | Provider period year for 120 chats every day. Day wins, 3,650 monthly, stable on revalidation |
+| 128 | `resolves periods per workload and withholds conflicting units` | Weekly and monthly rows or conflicting period cues. 520 and 120 monthly, conflicts unresolved |
+| 129 | `leaves unclear volume descriptions for manual review` | Alternative or uncertain units. Leave period unknown |
+| 130 | `never rounds away annual requests or silently creates extra ones` | Nonintegral annual, weekly and daily averages. Leave fractions blank, preserve exact monthly integers |
+| 131 | `grounds the model and inferred host in the same passage as each workload` | Support and tagging with copied ID, reordered rows. Only the support passage validates that ID |
+| 132 | `accepts repeated literals in distinct workloads but refuses to share one passage` | Repeated literal versus two claims on one passage. Accept separate evidence, clear shared claims |
+| 133 | `does not resolve an invented mention or fill missing identity` | Invented quote or missing identity. No invented model, retain only actual hints |
+| 134 | `accepts only the affirmed model in Support uses GPT-6 Luna, not GPT-5.4 mini.` | Direct contrast. Keep Luna and withhold the excluded mini |
+| 135 | `accepts only the affirmed model in Support does not use GPT-5.4 mini but uses GPT-6 Luna.` | Active denial. Keep Luna and withhold the excluded mini |
+| 136 | `accepts only the affirmed model in Support doesn’t use GPT-5.4 mini, it uses GPT-6 Luna.` | Contraction. Keep Luna and withhold the excluded mini |
+| 137 | `accepts only the affirmed model in Support uses GPT-6 Luna instead of GPT-5.4 mini.` | Instead of. Keep Luna and withhold the excluded mini |
+| 138 | `accepts only the affirmed model in Support uses GPT-6 Luna rather than GPT-5.4 mini.` | Rather than. Keep Luna and withhold the excluded mini |
+| 139 | `accepts only the affirmed model in GPT-5.4 mini is not used for support, GPT-6 Luna is.` | Passive denial. Keep Luna and withhold the excluded mini |
+| 140 | `handles negation separately in each workload` | Negation across two passages. Apply exclusion to its own workload |
+| 141 | `requires independent host evidence for a DeepSeek suggestion` | Direct host suggested without separate evidence. Require independent hosting cue |
+| 142 | `requires independent host evidence for a Together AI suggestion` | Together suggested without separate evidence. Require independent hosting cue |
+| 143 | `keeps hosting evidence local and preserves direct Flash aliases` | Mix hosting cues and legacy Flash ID. Keep each host local and accept the direct alias |
+| 144 | `requires a complete model phrase even when the extractor supplies a shorter quote` | Partial family, path or version strings. Reject substrings but accept a separate exact phrase |
+| 145 | `rejects untrusted output {"model":"unknown"}` | {"model":"unknown"}. Reject the entire multi-row draft |
+| 146 | `rejects untrusted output {"provider":"Google"}` | {"provider":"Google"}. Reject the entire multi-row draft |
+| 147 | `rejects untrusted output {"prefix":-1}` | {"prefix":-1}. Reject the entire multi-row draft |
+| 148 | `rejects untrusted output {"delay":101}` | {"delay":101}. Reject the entire multi-row draft |
+| 149 | `rejects untrusted output {"requests":1.5}` | {"requests":1.5}. Reject the entire multi-row draft |
+| 150 | `rejects untrusted output {"inputTokens":0}` | {"inputTokens":0}. Reject the entire multi-row draft |
+| 151 | `rejects untrusted output {"price":0}` | {"price":0}. Reject the entire multi-row draft |
+| 152 | `rejects untrusted output {"tier":2}` | {"tier":2}. Reject the entire multi-row draft |
+| 153 | `rejects untrusted output {"savings":500}` | {"savings":500}. Reject the entire multi-row draft |
+| 154 | `rejects untrusted output {"recommendation":"switch"}` | {"recommendation":"switch"}. Reject the entire multi-row draft |
+| 155 | `rejects untrusted output {"inferred":["price"]}` | {"inferred":["price"]}. Reject the entire multi-row draft |
+| 156 | `rejects untrusted output {}` | task is undefined (omitted in JSON). Reject the entire multi-row draft |
 
 ### Plan selection and double counting
 
@@ -289,20 +289,20 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 
 | ID | Test | What it checks |
 | ---: | --- | --- |
-| 155 | `reconciles $100 → $60 → $50 with no double counting and a separate $10 commitment` | $100 baseline, $60 switch, $50 batch and ineligible prefix. $40 switch + $10 batch, zero route/cache, $600 annual, $40 after commitment |
-| 156 | `conserves integer requests and never credits both routing and switching` | Compare unconfirmed pilot and confirmed 30% route. Keep pilot separate, allocate 70,003 + 30,000 and zero switch credit |
-| 157 | `does not resell existing discounts or stack the commercial offer` | Original negotiated rates or existing batch. No repeated discount, no invented saving |
-| 158 | `preserves negative changes and blocks incomplete totals` | Force a higher floor with and without switch permission. Show $40 increase or withhold aggregate |
-| 159 | `filters context, output, and incompatible batch cache rates` | Narrow replacement or incompatible reuse. Exclude oversize options and suppress batch reads |
-| 160 | `sums before rounding and changes only tagging when delay tolerance changes` | Delay tolerance change alters tagging by $25 while keeping support unchanged. Verify exact reconciliation. |
-| 161 | `uses strict thresholds without rounding` | One unit around $50 and $1,000. Alerts below, ordinary at both boundaries, call above |
-| 162 | `applies commitment to only the new destination of a mixed-rate route` | Mixed route with negotiated original rate. Apply 20% only to new eligible spend |
-| 163 | `shows negative switching value when losing a negotiated rate` | Switch sacrifices negotiated discount. −$5 switch plus $10 batch equals $5 saved |
-| 164 | `deduplicates hosts in the comparison while pricing both endpoints` | Same Flash family at two hosts. Evaluate both, show one full-model alternative |
-| 165 | `explains the $49.50 to $34.00 reversal using the actual batch counts` | Warm cache beats 50,000 batches. Recommend moving them online and explain $15.50 saving |
-| 166 | `distinguishes a batch increase from unchanged batch volume` | Increased batch versus equal batch volume. Describe 30,000 moving to batch or prefix reuse respectively |
-| 167 | `estimates cache hit rates from traffic volume, pattern and provider TTL` | Steady vs burst request frequencies against 5-min and 30-min caches produce differentiated suggested hit rates. |
-| 168 | `switches Gemini 4 cache write rates on 2027-01-12` | Effective-dated pricing switches Gemini 4 write cost from 1× before 2027-01-12 to 1.25× input on/after 2027-01-12. |
+| 157 | `reconciles $100 → $60 → $50 with no double counting and a separate $10 commitment` | $100 baseline, $60 switch, $50 batch and ineligible prefix. $40 switch + $10 batch, zero route/cache, $600 annual, $40 after commitment |
+| 158 | `conserves integer requests and never credits both routing and switching` | Compare unconfirmed pilot and confirmed 30% route. Keep pilot separate, allocate 70,003 + 30,000 and zero switch credit |
+| 159 | `does not resell existing discounts or stack the commercial offer` | Original negotiated rates or existing batch. No repeated discount, no invented saving |
+| 160 | `preserves negative changes and blocks incomplete totals` | Force a higher floor with and without switch permission. Show $40 increase or withhold aggregate |
+| 161 | `filters context, output, and incompatible batch cache rates` | Narrow replacement or incompatible reuse. Exclude oversize options and suppress batch reads |
+| 162 | `sums before rounding and changes only tagging when delay tolerance changes` | Delay tolerance change alters tagging by $25 while keeping support unchanged. Verify exact reconciliation. |
+| 163 | `uses strict thresholds without rounding` | One unit around $50 and $1,000. Alerts below, ordinary at both boundaries, call above |
+| 164 | `applies commitment to only the new destination of a mixed-rate route` | Mixed route with negotiated original rate. Apply 20% only to new eligible spend |
+| 165 | `shows negative switching value when losing a negotiated rate` | Switch sacrifices negotiated discount. −$5 switch plus $10 batch equals $5 saved |
+| 166 | `deduplicates hosts in the comparison while pricing both endpoints` | Same Flash family at two hosts. Evaluate both, show one full-model alternative |
+| 167 | `explains the $49.50 to $34.00 reversal using the actual batch counts` | Warm cache beats 50,000 batches. Recommend moving them online and explain $15.50 saving |
+| 168 | `distinguishes a batch increase from unchanged batch volume` | Increased batch versus equal batch volume. Describe 30,000 moving to batch or prefix reuse respectively |
+| 169 | `estimates cache hit rates from traffic volume, pattern and provider TTL` | Steady vs burst request frequencies against 5-min and 30-min caches produce differentiated suggested hit rates. |
+| 170 | `switches Gemini 4 cache write rates on 2027-01-12` | Effective-dated pricing switches Gemini 4 write cost from 1× before 2027-01-12 to 1.25× input on/after 2027-01-12. |
 
 ### Public snapshot contracts
 
@@ -310,9 +310,9 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 
 | ID | Test | What it checks |
 | ---: | --- | --- |
-| 167 | `returns only allowed inputs and exact frozen amounts` | With Maximum, keep the exact $534.92 saving and remove identifying labels. |
-| 168 | `reads retired IDs without repricing and retains missing plans` | Load a historical model and an infeasible plan. Preserve old version, retired ID and missing winner |
-| 169 | `separates report inputs from consent and private fields` | Inject totals or private data into a report. Reject extras, normalize contact email and require intent |
+| 171 | `returns only allowed inputs and exact frozen amounts` | With Maximum, keep the exact $534.92 saving and remove identifying labels. |
+| 172 | `reads retired IDs without repricing and retains missing plans` | Load a historical model and an infeasible plan. Preserve old version, retired ID and missing winner |
+| 173 | `separates report inputs from consent and private fields` | Inject totals or private data into a report. Reject extras, normalize contact email and require intent |
 
 ## Playwright on desktop and phone
 
@@ -322,9 +322,9 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 
 | ID | Test | What it checks |
 | ---: | --- | --- |
-| 170 | `compares like benchmarks, enforces app access and restores both choices` | Verifies Untested tier-matched Direct API switches, rejected benchmark drop (`-8.58 pp`), 3 comparison options, step order, and persisted app/strategy choices. |
-| 171 | `keeps unconfirmed routing out of savings and lets a visitor review it without a full switch` | A pilot contributes $0 until confirmation. An editor restriction removes an incompatible route. |
-| 172 | `shows native scores and benchmark sources for each additional workload` | Changing tasks replaces the rating and evidence link together. |
+| 174 | `compares like benchmarks, enforces app access and restores both choices` | Verifies Untested tier-matched Direct API switches, rejected benchmark drop (`-8.58 pp`), 3 comparison options, step order, and persisted app/strategy choices. |
+| 175 | `keeps unconfirmed routing out of savings and lets a visitor review it without a full switch` | A pilot contributes $0 until confirmation. An editor restriction removes an incompatible route. |
+| 176 | `shows native scores and benchmark sources for each additional workload` | Changing tasks replaces the rating and evidence link together. |
 
 ### Estimator interactions
 
@@ -332,12 +332,12 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 
 | ID | Test | What it checks |
 | ---: | --- | --- |
-| 173 | `only tagging changes when the delay share changes` | Verifies no inline breakdown on `/`, Quality of work card on `#estimate`, clickable modal charts, Cards/Details views, and expanded options on `/breakdown`. |
-| 174 | `preserves incomplete rows across reload, handles invalid values and resets` | Duplicate and reload a blank row, then reset. Retain blanks, show bounds and restore sample |
-| 175 | `separates the pilot and resolves legacy versions` | Confirm pilot, choose legacy Flash, require frontier. Route 30,000, resolve alias and suppress blocked totals |
-| 176 | `survives disabled local storage` | Simulate unavailable local storage. Warn, keep in-session calculations working, and preserve edits when navigating to `/breakdown`. |
-| 177 | `explains why 50,000 batched requests should move online` | Online hit rate exceeds batch hit rate. Explain moving 50,000 online and $49.50 to $34.00 change |
-| 178 | `shows task-specific evidence and labels inferred tiers` | Expands comparisons and hosted evidence, tests traffic-pattern (`burst`) cache hit suggestions, and verifies catalog freshness footer notes. |
+| 177 | `only tagging changes when the delay share changes` | Verifies no inline breakdown on `/`, Quality of work card on `#estimate`, clickable modal charts, Cards/Details views, and expanded options on `/breakdown`. |
+| 178 | `preserves incomplete rows across reload, handles invalid values and resets` | Duplicate and reload a blank row, then reset. Retain blanks, show bounds and restore sample |
+| 179 | `separates the pilot and resolves legacy versions` | Confirm pilot, choose legacy Flash, require frontier. Route 30,000, resolve alias and suppress blocked totals |
+| 180 | `survives disabled local storage` | Simulate unavailable local storage. Warn, keep in-session calculations working, and preserve edits when navigating to `/breakdown`. |
+| 181 | `explains why 50,000 batched requests should move online` | Online hit rate exceeds batch hit rate. Explain moving 50,000 online and $49.50 to $34.00 change |
+| 182 | `shows task-specific evidence and labels inferred tiers` | Expands comparisons and hosted evidence, tests traffic-pattern (`burst`) cache hit suggestions, and verifies catalog freshness footer notes. |
 
 ### Guided scenario review
 
@@ -345,16 +345,16 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 
 | ID | Test | What it checks |
 | ---: | --- | --- |
-| 179 | `estimates a routine locally and only transfers the reviewed middle scenario` | The default stays Middle. Three hours daily becomes 900 calls and $19.44 without an intake request. |
-| 180 | `preserves a combined session total, supports corrections and protects manual work` | Editing call counts keeps 62,000 tokens. Cancel and transfer both protect existing work. |
-| 181 | `uses validated AI hints once and refuses an unsupported model claim` | An ungrounded model stays unresolved despite a usable task hint. |
-| 182 | `keeps the local questions available after a budget rejection` | A budget rejection leaves local estimation available. |
-| 183 | `lets incomplete AI drafts try the guide without losing precise edits` | Switching paths preserves unfinished manual work. |
-| 184 | `asks how often each customer chats and discards that basis when switching activities` | 500 customers require an activity frequency. A change of unit clears the previous count. |
-| 185 | `reviews individual volume before converting chats to requests` | 100 × 12 yields 1,200 chats and 3,600 API calls. |
-| 186 | `uses the selected Low scenario for the bill and editable rows` | The low case transfers 120 calls with 2,480 input tokens each. |
-| 187 | `uses the selected High scenario for the bill and editable rows` | The high case transfers 120 calls with 9,920 input tokens each and retains sub-cent precision. |
-| 188 | `prices five calls per half-hour and preserves a whole month's token budget` | 30 minutes daily means 150 calls. Summing the resulting rows recovers 62,000 tokens. |
+| 183 | `estimates a routine locally and only transfers the reviewed middle scenario` | The default stays Middle. Three hours daily becomes 900 calls and $19.44 without an intake request. |
+| 184 | `preserves a combined session total, supports corrections and protects manual work` | Editing call counts keeps 62,000 tokens. Cancel and transfer both protect existing work. |
+| 185 | `uses validated AI hints once and refuses an unsupported model claim` | An ungrounded model stays unresolved despite a usable task hint. |
+| 186 | `keeps the local questions available after a budget rejection` | A budget rejection leaves local estimation available. |
+| 187 | `lets incomplete AI drafts try the guide without losing precise edits` | Switching paths preserves unfinished manual work. |
+| 188 | `asks how often each customer chats and discards that basis when switching activities` | 500 customers require an activity frequency. A change of unit clears the previous count. |
+| 189 | `reviews individual volume before converting chats to requests` | 100 × 12 yields 1,200 chats and 3,600 API calls. |
+| 190 | `uses the selected Low scenario for the bill and editable rows` | The low case transfers 120 calls with 2,480 input tokens each. |
+| 191 | `uses the selected High scenario for the bill and editable rows` | The high case transfers 120 calls with 9,920 input tokens each and retains sub-cent precision. |
+| 192 | `prices five calls per half-hour and preserves a whole month's token budget` | 30 minutes daily means 150 calls. Summing the resulting rows recovers 62,000 tokens. |
 
 ### AI review interactions
 
@@ -362,16 +362,16 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 
 | ID | Test | What it checks |
 | ---: | --- | --- |
-| 189 | `requires review of every row and appends only after explicit confirmation` | Review multi-row suggestion with an ambiguous model. Preserve original until all rows are valid and confirmed |
-| 190 | `cancel preserves manual edits, exact resubmission reuses the draft and reset clears it` | Cancel and resubmit identical text. Manual edit preserved, draft reused, reset clears cache |
-| 191 | `uses the explicit daily count in the reviewed draft and final bill` | Review 120 daily chats. 3,650 monthly and $41.55 bill |
-| 192 | `leaves a negated model and its host unselected` | Provider selects negated model. No preselected excluded model |
-| 193 | `requires an explicit host and hosted model for shared Flash names` | Ambiguous Flash, then choose Together. Explicit host required, $43.20 current cost |
-| 194 | `shows the original annual volume and the effect of the user's monthly choice` | Four yearly requests, choose one monthly. Show 0.333 average and twelve projected annual requests |
-| 195 | `explains a timeout and preserves even unfinished manual entries` | Timeout with unfinished field. Show timeout, retain name and blank tokens |
-| 196 | `replaces untouched examples by default after review` | Confirm with unedited sample. Default to replacing both examples |
-| 197 | `keeps manual work alongside a confirmed draft and drops only untouched examples` | Mix sample and personal edits. Retain personal row, drop untouched example |
-| 198 | `keeps an untouched sample replaceable through numeric focus and blur` | Tab through grouped volume. No saved edit, reviewed row replaces sample |
+| 193 | `requires review of every row and appends only after explicit confirmation` | Review multi-row suggestion with an ambiguous model. Preserve original until all rows are valid and confirmed |
+| 194 | `cancel preserves manual edits, exact resubmission reuses the draft and reset clears it` | Cancel and resubmit identical text. Manual edit preserved, draft reused, reset clears cache |
+| 195 | `uses the explicit daily count in the reviewed draft and final bill` | Review 120 daily chats. 3,650 monthly and $41.55 bill |
+| 196 | `leaves a negated model and its host unselected` | Provider selects negated model. No preselected excluded model |
+| 197 | `requires an explicit host and hosted model for shared Flash names` | Ambiguous Flash, then choose Together. Explicit host required, $43.20 current cost |
+| 198 | `shows the original annual volume and the effect of the user's monthly choice` | Four yearly requests, choose one monthly. Show 0.333 average and twelve projected annual requests |
+| 199 | `explains a timeout and preserves even unfinished manual entries` | Timeout with unfinished field. Show timeout, retain name and blank tokens |
+| 200 | `replaces untouched examples by default after review` | Confirm with unedited sample. Default to replacing both examples |
+| 201 | `keeps manual work alongside a confirmed draft and drops only untouched examples` | Mix sample and personal edits. Retain personal row, drop untouched example |
+| 202 | `keeps an untouched sample replaceable through numeric focus and blur` | Tab through grouped volume. No saved edit, reviewed row replaces sample |
 
 ### Navigation and layout
 
@@ -379,9 +379,9 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 
 | ID | Test | What it checks |
 | ---: | --- | --- |
-| 199 | `keeps the estimate within reach while editing on a narrow screen` | Jump to estimate and back, tighten quality. Focus follows navigation, show increase then current bill only |
-| 200 | `recovers a collapsed advanced error and focuses a newly added workload` | Hide invalid cache choice, then add row. Reveal and focus checkbox, then new name |
-| 201 | `keeps long amounts legible and chart rows aligned on small screens` | Mix one billion requests and fractional savings. Keep $272,435,250.024 legible, align chart and avoid overflow |
+| 203 | `keeps the estimate within reach while editing on a narrow screen` | Jump to estimate and back, tighten quality. Focus follows navigation, show increase then current bill only |
+| 204 | `recovers a collapsed advanced error and focuses a newly added workload` | Hide invalid cache choice, then add row. Reveal and focus checkbox, then new name |
+| 205 | `keeps long amounts legible and chart rows aligned on small screens` | Mix one billion requests and fractional savings. Keep $272,435,250.024 legible, align chart and avoid overflow |
 
 ### Sharing and delivery
 
@@ -389,16 +389,16 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 
 | ID | Test | What it checks |
 | ---: | --- | --- |
-| 202 | `offers a call or alerts without bundling consent` | Exercise both extremes of savings. Call and alerts remain separate opt-ins |
-| 203 | `checks contact availability before collecting private details` | Check availability before asking for details. Unavailable services give an honest fallback |
-| 204 | `retains a saved link and retries only the failed step` | Simulate failed contact after save. Reuse saved link and retry only failed action |
-| 205 | `saves privately, renders crawler metadata and forks a report without changing the original` | Save, capture contact, inspect crawler HTML, card and fork. No private fields, 1200 × 630 PNG, original and local inputs unchanged |
-| 206 | `ignores a late save response after reopening email` | Close during save and reopen. Old success cannot change the new form |
-| 207 | `ignores a late contact response after reopening email` | Close during contact and reopen. Old contact cannot complete the new form |
-| 208 | `ignores a late failure response after reopening email` | Close during a failing request and reopen. Old error cannot appear in the new form |
-| 209 | `isolates private API traffic and keeps the manual estimator usable without provider keys` | Real compiled API without provider keys. Restrict origin, return 503 for intake and preserve $169.92 manual result |
-| 210 | `rechecks contact readiness once when the store recovers` | A negative probe followed by a positive one exposes the email field only after confirmation. Exactly two GETs. |
-| 211 | `rechecks contact readiness once when the store stays offline` | Two negative probes leave private fields hidden, display the fallback and stop. No POST. |
+| 206 | `offers a call or alerts without bundling consent` | Exercise both extremes of savings. Call and alerts remain separate opt-ins |
+| 207 | `checks contact availability before collecting private details` | Check availability before asking for details. Unavailable services give an honest fallback |
+| 208 | `retains a saved link and retries only the failed step` | Simulate failed contact after save. Reuse saved link and retry only failed action |
+| 209 | `saves privately, renders crawler metadata and forks a report without changing the original` | Save, capture contact, inspect crawler HTML, card and fork. No private fields, 1200 × 630 PNG, original and local inputs unchanged |
+| 210 | `ignores a late save response after reopening email` | Close during save and reopen. Old success cannot change the new form |
+| 211 | `ignores a late contact response after reopening email` | Close during contact and reopen. Old contact cannot complete the new form |
+| 212 | `ignores a late failure response after reopening email` | Close during a failing request and reopen. Old error cannot appear in the new form |
+| 213 | `isolates private API traffic and keeps the manual estimator usable without provider keys` | Real compiled API without provider keys. Restrict origin, return 503 for intake and preserve $169.92 manual result |
+| 214 | `rechecks contact readiness once when the store recovers` | A negative probe followed by a positive one exposes the email field only after confirmation. Exactly two GETs. |
+| 215 | `rechecks contact readiness once when the store stays offline` | Two negative probes leave private fields hidden, display the fallback and stop. No POST. |
 
 ### Currency conversion and full-page breakdown
 
@@ -406,5 +406,5 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 
 | ID | Test | What it checks |
 | ---: | --- | --- |
-| 212 | `converts estimates with forex rates and navigates to full-page breakdown` | Switch currency to INR, persist across reload, inspect full-width `/breakdown` and edit workload back on `/` |
-| 213 | `reverts to USD and surfaces an alert when exchange-rate retrieval fails` | Simulate `/api/forex` 500 failure. Reverts selected code to `USD`, preserves USD totals, and alerts cleanly. |
+| 216 | `converts estimates with forex rates and navigates to full-page breakdown` | Switch currency to INR, persist across reload, inspect full-width `/breakdown` and edit workload back on `/` |
+| 217 | `reverts to USD and surfaces an alert when exchange-rate retrieval fails` | Simulate `/api/forex` 500 failure. Reverts selected code to `USD`, preserves USD totals, and alerts cleanly. |

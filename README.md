@@ -135,7 +135,7 @@ For a production-only build run `npm run build`. In two terminals, with runtime 
 
 | Workspace | What runs there |
 | --- | --- |
-| [apps/web](apps/web) | Next.js App Router, React, Tailwind CSS, Recharts, local drafts and server-rendered report pages |
+| [apps/web](apps/web) | Next.js App Router, React, Tailwind CSS, CSS contribution charts, local drafts and server-rendered report pages |
 | [apps/api](apps/api) | Express, Zod, Drizzle and PostgreSQL, Groq and Resend HTTP clients |
 | [packages/engine](packages/engine) | Independent TypeScript validation, pricing, eligibility, plan ranking and public projections |
 | [CI](.github/workflows/ci.yml) | GitHub Actions with PostgreSQL, Vitest, Supertest and Playwright |
