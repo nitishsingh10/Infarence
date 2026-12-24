@@ -110,7 +110,12 @@ const option = z.object({
   batches: z.int(),
 });
 const analysis = z.object({
-  inputs,
+  // Apply defaults only when editing a copy. Historical API responses must not
+  // claim a visitor chose a strategy or app before those controls existed.
+  inputs: inputs.extend({
+    strategy: rowFields.shape.strategy.removeDefault().optional(),
+    application: rowFields.shape.application.removeDefault().optional(),
+  }),
   baseline: bill,
   reason: z.string(),
   winner: z

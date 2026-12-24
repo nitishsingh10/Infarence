@@ -155,5 +155,8 @@ it("defaults legacy inputs safely and freezes the report's original basis", () =
   delete saved.winner.assessment;
   delete saved.inputs.application;
   delete saved.inputs.strategy;
-  expect(snapshotSchema.parse(frozen).analyses[0]!.winner!.assessment).toBeUndefined();
+  const historical = snapshotSchema.parse(frozen).analyses[0]!;
+  expect(historical.winner!.assessment).toBeUndefined();
+  expect(historical.inputs.strategy).toBeUndefined();
+  expect(historical.inputs.application).toBeUndefined();
 });

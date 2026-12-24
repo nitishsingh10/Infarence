@@ -4,7 +4,7 @@
 
 import { useState } from "react";
 import { Copy, ArrowLeft, ArrowUpRight } from "lucide-react";
-import type { Snapshot } from "@infarence/engine";
+import { defaults, type Snapshot } from "@infarence/engine";
 import CapabilityNote from "../../capability-note";
 import { money, precision } from "../../amounts";
 import { formatCount } from "../../display";
@@ -42,7 +42,12 @@ export default function ReportView({ data, id }: { data: Snapshot; id: string })
         </div>
         <Estimator
           copy={data.analyses.map((analysis, index) =>
-            draft({ ...analysis.inputs, name: "Workload " + (index + 1) }),
+            draft({
+              ...analysis.inputs,
+              strategy: analysis.inputs.strategy ?? defaults.strategy,
+              application: analysis.inputs.application ?? defaults.application,
+              name: "Workload " + (index + 1),
+            }),
           )}
         />
       </>
@@ -108,7 +113,7 @@ function SavedWorkload({
         {formatCount(inputs.monthlyRequests)} monthly requests · {formatCount(inputs.inputTokens)}{" "}
         input and {formatCount(inputs.outputTokens)} output tokens per request
       </p>
-      {(winner?.assessment || excluded.some((option) => option.assessment)) && (
+      {inputs.strategy && inputs.application && (
         <p>
           {inputs.strategy} · {inputs.application} · Benchmark differences in percentage points (pp)
         </p>

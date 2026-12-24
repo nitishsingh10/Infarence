@@ -88,3 +88,37 @@ it("rejects invented discounts outside the bounds and extra result fields", asyn
     .expect(400);
   await request(app).post("/optimize").send([]).expect(400);
 });
+
+// Recompute app and performance gates server-side even for a confirmed pilot.
+// A client cannot supply its own evidence to make an ineligible model cheaper.
+it("enforces editor restrictions and rejects forged benchmark assessments", async () => {
+  const row = {
+    ...sample[0]!,
+    provider: "Google",
+    model: "gemini-4-hydrogen",
+    application: "Antigravity",
+    task: "Agentic / multi-step",
+    monthlyRequests: 360,
+    inputTokens: 19200,
+    outputTokens: 4800,
+    prefix: 0,
+    confirmed: true,
+    allowSwitch: true,
+    strategy: "Maximum savings",
+  };
+  const response = await request(app).post("/optimize").send([row]).expect(200);
+  const analysis = response.body.analyses[0];
+  expect(analysis.winner.kind).toBe("keep");
+  expect(analysis.pilot).toBeNull();
+  expect(analysis.winner.proof.assessment.comparison).toContain("53.53%");
+  expect(analysis.rejected).toContainEqual(
+    expect.objectContaining({
+      model: "deepseek-flash",
+      reason: expect.stringContaining("Antigravity"),
+    }),
+  );
+  await request(app)
+    .post("/optimize")
+    .send([{ ...row, assessment: { comparison: "100%" } }])
+    .expect(400);
+});
