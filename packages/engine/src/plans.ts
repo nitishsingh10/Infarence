@@ -204,8 +204,9 @@ function analyzeWorkload(row: Row, data: Catalog, activeModels: readonly Model[]
   const pilot = candidate && candidate.total < referenceTotal ? candidate : null;
   const pilotSaving = pilot ? referenceTotal - pilot.total : 0n;
 
-  // Always present up to 3 distinct-family options per line, filling with rejected models when needed.
-  const options: DisplayOption[] = ranked.slice(0, 3).map((plan) => ({
+  // Always present up to 3 distinct-family options per line, while keeping all remaining
+  // eligible and rejected families in `allOptions` for expandable details and card views.
+  const eligibleOptions: DisplayOption[] = ranked.map((plan) => ({
     model: plan.target.model,
     proof: plan.proof,
     total: plan.total,
@@ -214,49 +215,43 @@ function analyzeWorkload(row: Row, data: Catalog, activeModels: readonly Model[]
     eligible: true,
     reason: null,
   }));
-  if (options.length < 3) {
-    const seen = new Set(options.map((item) => item.model.family));
-    const rejectedFill: DisplayOption[] = [];
-    for (const check of checks) {
-      if (!check.reason || seen.has(check.model.family)) {
-        continue;
-      }
-      seen.add(check.model.family);
-      const overLimit = capacity(row, check.model) !== null;
-      const preview = overLimit
-        ? null
-        : buildPlan("switch", baselineCost, check.proof, [
-            destination(row, check.model, row.monthlyRequests, false),
-          ]);
-      rejectedFill.push({
-        model: check.model,
-        proof: check.proof,
-        total: preview ? preview.total : null,
-        batches: preview ? preview.target.batches : 0,
-        kind: "switch",
-        eligible: false,
-        reason: check.reason,
-      });
+  const seen = new Set(eligibleOptions.map((item) => item.model.family));
+  const rejectedFill: DisplayOption[] = [];
+  for (const check of checks) {
+    if (!check.reason || seen.has(check.model.family)) {
+      continue;
     }
-    rejectedFill.sort((a, b) => {
-      if (a.total === null && b.total === null) {
-        return 0;
-      }
-      if (a.total === null) {
-        return 1;
-      }
-      if (b.total === null) {
-        return -1;
-      }
-      return a.total < b.total ? -1 : a.total > b.total ? 1 : 0;
+    seen.add(check.model.family);
+    const overLimit = capacity(row, check.model) !== null;
+    const preview = overLimit
+      ? null
+      : buildPlan("switch", baselineCost, check.proof, [
+          destination(row, check.model, row.monthlyRequests, false),
+        ]);
+    rejectedFill.push({
+      model: check.model,
+      proof: check.proof,
+      total: preview ? preview.total : null,
+      batches: preview ? preview.target.batches : 0,
+      kind: "switch",
+      eligible: false,
+      reason: check.reason,
     });
-    for (const item of rejectedFill) {
-      if (options.length >= 3) {
-        break;
-      }
-      options.push(item);
-    }
   }
+  rejectedFill.sort((a, b) => {
+    if (a.total === null && b.total === null) {
+      return 0;
+    }
+    if (a.total === null) {
+      return 1;
+    }
+    if (b.total === null) {
+      return -1;
+    }
+    return a.total < b.total ? -1 : a.total > b.total ? 1 : 0;
+  });
+  const allOptions = [...eligibleOptions, ...rejectedFill];
+  const options = allOptions.slice(0, 3);
 
   return {
     row,
@@ -268,6 +263,7 @@ function analyzeWorkload(row: Row, data: Catalog, activeModels: readonly Model[]
     pilotSaving,
     alternatives: ranked,
     options,
+    allOptions,
     checks,
     reason: explainRecommendation(winner, original.reason, row, baseline.start.batches, pilot),
   };

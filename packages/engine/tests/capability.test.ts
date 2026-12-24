@@ -175,6 +175,7 @@ it("always returns three options including rejected models and computes savings 
     model: "gemini-4-carbon",
   });
   expect(narrow.options).toHaveLength(3);
+  expect(narrow.allOptions.length).toBeGreaterThan(3);
   expect(narrow.options.some((opt) => !opt.eligible && opt.reason)).toBe(true);
   // Switching produces a ±15% savings range while keeping produces an exact point estimate.
   const switched = optimize(sample);
@@ -191,6 +192,9 @@ it("defaults legacy inputs safely and freezes the report's original basis", () =
   expect(rowSchema.safeParse({ ...legacy, strategy: "unlimited" }).success).toBe(false);
   expect(rowSchema.safeParse({ ...legacy, application: "forged" }).success).toBe(false);
   const report = snapshot([{ ...session, application: "Antigravity" }]);
+  expect(report.analyses[0]?.baseline.tier).toBe("General");
+  expect(report.analyses[0]?.winner?.tier).toBe("General");
+  expect(report.analyses[0]?.allOptions?.length).toBeGreaterThan(3);
   const frozen = JSON.parse(serializeSnapshot(report));
   const saved = frozen.analyses[0];
   expect(saved.inputs.application).toBe("Antigravity");

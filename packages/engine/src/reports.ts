@@ -82,6 +82,7 @@ const amount = z.union([
 const model = z.object({ provider: z.string(), name: z.string(), id: z.string() });
 const bill = z.object({
   model,
+  tier: z.string().optional(),
   total: amount,
   requests: z.int(),
   batches: z.int(),
@@ -126,6 +127,7 @@ const analysis = z.object({
   winner: z
     .object({
       kind: z.enum(["keep", "switch", "route"]),
+      tier: z.string().optional(),
       assessment,
       allocated: amount,
       batched: amount,
@@ -137,6 +139,7 @@ const analysis = z.object({
     .nullable(),
   alternatives: z.array(option).max(3),
   options: z.array(option).max(3).optional(),
+  allOptions: z.array(option).max(25).optional(),
   pilotSaving: amount.optional(),
   eligible: z.int(),
   excluded: z.array(z.object({ model, reason: z.string(), assessment })),
@@ -202,14 +205,19 @@ function publicOption(item: DisplayOption) {
 }
 
 function publicAnalysis(analysis: Analysis) {
-  const { winner, alternatives, options, checks, pilotSaving } = analysis;
-  const top = options.slice(0, 3).map(publicOption);
+  const { winner, alternatives, allOptions, checks, pilotSaving } = analysis;
+  const fullOptions = allOptions.map(publicOption);
+  const top = fullOptions.slice(0, 3);
   return {
     inputs: analysis.row,
-    baseline: publicBill(analysis.baseline),
+    baseline: {
+      ...publicBill(analysis.baseline),
+      tier: tiers[analysis.original.proof.level],
+    },
     reason: analysis.reason,
     winner: winner && {
       kind: winner.kind,
+      tier: tiers[winner.proof.level],
       assessment: winner.proof.assessment,
       allocated: winner.allocated,
       batched: winner.batched,
@@ -221,6 +229,7 @@ function publicAnalysis(analysis: Analysis) {
     eligible: alternatives.length,
     alternatives: top.filter((item) => item.eligible !== false),
     options: top,
+    allOptions: fullOptions,
     pilotSaving,
     excluded: checks
       .filter((check) => check.reason)
