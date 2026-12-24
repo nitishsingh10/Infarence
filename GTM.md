@@ -2,11 +2,11 @@
 
 ## Who has a reason to try it today?
 
-Start with the **Head of Engineering at a seed or Series A customer-support software company**. The team already runs an assistant in production and tags or summarises tickets overnight. Assume $5,000–$25,000 in monthly LLM spend. Customer interviews still need to test this spending range.
+Start with the **Head of Engineering at a seed or Series A customer-support software company**. The team already runs an assistant in production and tags or summarises tickets overnight. Assume $5,000–$25,000 in monthly LLM spend. Treat that range as a hypothesis.
 
 The trigger is an invoice that grew faster than resolved tickets. Finance wants a savings estimate before the next budget review. Engineering needs to protect live response time. Likely searches include “LLM cost per support ticket”, “Claude cache writes more expensive than reads” and “OpenAI batch vs prompt caching”. I would lead with one question. How much of last month's bill paid for an immediate answer that nobody needed until morning?
 
-The first useful action is to put chat and tagging on separate lines, then change the tagging delay from 100% to zero. The built-in example shows a $25 difference without changing chat. It gives a skeptical engineer a result they can check before entering their own numbers.
+The first useful action is to put chat and tagging on separate lines, then change the tagging delay from 100% to zero. With the default strategy, turning off batch eligibility raises the tagger's bill from $195 to $390 while support stays at $710.08. The separate $25 tagging plan requires Maximum savings and a model change. Ask which ticket labels must survive a trial before counting that saving.
 
 I would look for engineers comparing costs in Hacker News discussions and among readers of the [Latent Space newsletter](https://www.latent.space/about). The [OpenRouter community Discord](https://openrouter.ai/support/) is a place to learn how developers describe routing problems. I would use the latter two to refine language, without pitching in support threads or counting either as a source of signups.
 
@@ -26,6 +26,6 @@ The gateway is Meterline's distinctive channel. It could highlight an account's 
 
 ## What would count as progress?
 
-By day seven I would look for 100 visits, 25 first estimates, ten saved reports, two explicit call requests and one booking. By day 30 the [target funnel](METRICS.md) calls for 40 reports, eight requests and six bookings. These are projections. The second launch is a chance to address the most common first-week objection.
+By day seven I would look for 100 visits, 25 first estimates, ten saved reports, two explicit call requests and one booking. By day 30 the [target funnel](METRICS.md) calls for 40 reports, eight requests and six bookings. These are projections. If engineers run a comparison but avoid sharing, ask whether the public disclosure or the estimate itself is the obstacle.
 
 Above $1,000 estimated monthly savings, a call can test whether demand is steady enough for committed capacity or mixed enough for routing. A public report lets the engineering lead bring finance into that discussion. An alert signup alone gives no permission to call.

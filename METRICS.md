@@ -6,13 +6,13 @@
 
 ## Three input metrics
 
-1. **Estimate completion** equals new visitors who reach a valid estimate with their own inputs divided by new calculator visitors. Exclude untouched examples and repeated edits.
+1. **Estimate completion** equals new visitors who reach a valid estimate with their own inputs divided by new calculator visitors. Count a guided or AI draft only after transfer into a valid estimate. Exclude untouched examples and repeated edits.
 2. **Report save rate** equals first-time completers who successfully save at least one snapshot divided by all first-time completers.
 3. **Report-to-booking rate** equals saved reports credited with a booked call divided by saved reports. Credit one originating report per booking and deduplicate reschedules. Count a follow-up checkbox only as a request until a time is agreed.
 
 ## Expected funnel
 
-For the [first 30 days](GTM.md), assume 400 visitors → 100 first estimates → 40 saved reports → eight call requests → six bookings → four qualified opportunities → one contract. For planning, assume one save per saver. The three rates are 25%, 40% and 15%. One win from six bookings matches [the financial model](UNIT_ECONOMICS.md). These are planning targets. Actual conversions are unknown.
+For the [first 30 days](GTM.md), assume 400 visitors → 100 first estimates → 40 saved reports → eight call requests → six bookings → four qualified opportunities → one contract. For planning, assume one save per saver. The three rates are 25%, 40% and 15%. One win from six bookings matches [the financial model](UNIT_ECONOMICS.md). These are planning targets. Week one targets 100 visitors, 25 completions, ten saves, two requests and one booking. Actual conversions are unknown.
 
 ## Record the smallest useful trail
 
@@ -22,4 +22,4 @@ First add consent-aware visit and first-valid-estimate events with a short-lived
 
 ## When to change direction
 
-If fewer than **two of the first 100 saved reports** lead to a booking within 30 days of each save, pause wider distribution. That is near the modeled 1.93% break-even boundary. Review the share of high-savings reports and ask consenting teams what blocked action. If high-saving teams rarely request a call, test an invoice review offer before trying to attract more traffic.
+If fewer than **20 of the first 100 visitors** complete an estimate, inspect where guided and manual users stop before spending more time on distribution. If fewer than **two of the first 100 saved reports** lead to a booking within 30 days of each save, pause wider distribution. That is near the modeled 1.93% break-even boundary. Review the share of high-savings reports and ask consenting teams what blocked action. If high-saving teams rarely request a call, test an invoice review offer before trying to attract more traffic.

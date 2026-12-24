@@ -6,7 +6,7 @@ Assume a team signs a **$36,000 annual capacity contract** with Meterline. That 
 
 ## Cost of the first cohort
 
-The [30-day plan](GTM.md) targets 100 first estimates, 40 public reports, eight call requests, six booked calls, [four qualified opportunities](METRICS.md) and one contract. Use $40 per hour for founder or employee acquisition work and $60 per booked call for preparation, follow-up and sales time. There is no ad spend.
+This is a hypothetical cohort. The [30-day plan](GTM.md) targets 100 first estimates, 40 public reports, eight call requests, six booked calls, [four qualified opportunities](METRICS.md) and one contract. Use $40 per hour for founder or employee acquisition work and $60 per booked call for preparation, follow-up and sales time. There is no ad spend.
 
 | Channel | Hours × $40 | Estimates | Cost per estimate | Expected wins | Acquisition labor per win |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -17,7 +17,7 @@ The [30-day plan](GTM.md) targets 100 first estimates, 40 public reports, eight 
 
 These expected values assume the same 1% estimate-to-contract rate across channels. Add six calls × $60 per expected win. Channel CAC including sales is therefore $1,160, $1,160, $1,960 and $960 respectively. Blended CAC is ($800 + $360) / 1 = **$1,160**.
 
-Budget $80 per month for the tool, split into $40 web and API hosting, $25 database and $15 email and monitoring. Replace these allowances with actual invoices once available. Assume 20 uncached extractions averaging 3,000 input and 500 output tokens. At the [checked Groq rates](PRICING_SOURCES.md#groq), one costs (3,000 × $0.17 + 500 × $0.36) / 1,000,000 = $0.00069. Twenty cost $0.0138. The guard reserves much more for safety. A report save itself makes no model call.
+Assume $80 per month for the tool, split into $40 web and API hosting, $25 database and $15 email and monitoring. Replace these allowances with actual invoices once available. Assume 20 uncached extractions averaging 3,000 input and 500 output tokens. At the [checked Groq rates](PRICING_SOURCES.md#groq), one costs (3,000 × $0.17 + 500 × $0.36) / 1,000,000 = $0.00069. Twenty cost $0.0138. The $0.0237568 reservation per attempt is a safety ceiling. A report save itself makes no model call.
 
 Operating cost per saved report is $80.0138 / 40 ≈ **$2.00**. Including acquisition and sales, it is $1,240.0138 / 40 ≈ **$31.00**.
 
@@ -35,4 +35,4 @@ At six bookings, break-even requires $1,240.0138 / (6 × $7,200) ≈ 2.87% of bo
 
 ## The $1 million ARR test
 
-By month 18, 28 active contracts produce $1,008,000 ARR. With no churn, no sales delay and unchanged conversion, that takes 168 bookings, 1,120 reports and 2,800 first estimates. The base pace yields only 18 contracts or $648,000 ARR. After 100 estimates in month one, the next 17 months need about 159 each. Gateway reach, realized margin and close rate matter more than the extraction bill. If only a reseller fee qualifies as revenue, the ARR target needs a different contract count.
+By month 18, 28 active contracts produce $1,008,000 ARR. With no churn, no sales delay and unchanged conversion, that takes 168 bookings, 1,120 reports and 2,800 first estimates. The base pace yields only 18 contracts or $648,000 ARR. After 100 estimates in month one, the next 17 months need 2,700 / 17 ≈ 159 each. At 25% completion that takes about 636 monthly visits. Gateway reach, realized margin and close rate matter more than the extraction bill. If only a reseller fee qualifies as revenue, the ARR target needs a different contract count.
