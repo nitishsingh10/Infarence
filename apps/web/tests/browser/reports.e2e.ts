@@ -298,3 +298,40 @@ test("isolates private API traffic and keeps the manual estimator usable without
   await page.getByLabel("Can wait 24 hours").fill("0");
   await expect(page.locator(".savings")).toContainText("$169.92");
 });
+
+// A sleeping database can miss the first readiness deadline and then recover.
+// Never retry a write, collect private details early or poll a persistent outage.
+for (const recovers of [true, false]) {
+  test(
+    "rechecks contact readiness once when the store " + (recovers ? "recovers" : "stays offline"),
+    async ({ page }) => {
+      const methods: string[] = [];
+      const pending = Promise.withResolvers<void>();
+      await page.route("**/reports**", async (route) => {
+        methods.push(route.request().method());
+        if (methods.length === 2) {
+          await pending.promise;
+        }
+        const available = recovers && methods.length === 2;
+        await route.fulfill({ headers, json: { contact: available, delivery: available } });
+      });
+      await start(page);
+      await page.getByRole("button", { name: "Email report" }).click();
+      const dialog = page.getByRole("dialog");
+      const email = dialog.getByLabel("Email address");
+      try {
+        await expect.poll(() => methods.length, { timeout: 3500 }).toBe(2);
+        await expect(email).toHaveCount(0);
+      } finally {
+        pending.resolve();
+      }
+      if (recovers) {
+        await expect(email).toBeVisible();
+      } else {
+        await expect(dialog.getByRole("alert")).toContainText("Contact options are unavailable");
+        await expect(email).toHaveCount(0);
+      }
+      expect(methods).toEqual(["GET", "GET"]);
+    },
+  );
+}

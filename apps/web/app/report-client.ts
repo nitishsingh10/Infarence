@@ -4,7 +4,7 @@ import { publicRows, reportId, type Contact, type Row } from "@infarence/engine"
 import { browserApiOrigin } from "./api-origin";
 
 // Use the configured Express origin only. Deployed clients never fall back to the visitor's computer.
-async function reportRequest(path: string, body?: unknown) {
+async function reportRequest(path: string, body?: unknown, signal = AbortSignal.timeout(25000)) {
   const checkingAvailability = path === "/availability";
   const { base, local } = browserApiOrigin();
   if (!local && !base.startsWith("https://")) {
@@ -16,7 +16,7 @@ async function reportRequest(path: string, body?: unknown) {
     credentials: "omit",
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(checkingAvailability ? 5000 : 25000),
+    signal,
     ...(body
       ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
       : {}),
@@ -36,8 +36,17 @@ async function reportRequest(path: string, body?: unknown) {
 }
 
 // Never collect an email address until the API confirms the private store is reachable.
-export async function contactAvailability() {
-  const result = await reportRequest("/availability");
+export async function contactAvailability(cancel: AbortSignal) {
+  // A cold database may wake just after the server’s 1.5-second probe. Retry
+  // only an explicit negative readiness result, sharing one five-second budget.
+  // Never repeat a save, email or contact submission here.
+  const signal = AbortSignal.any([cancel, AbortSignal.timeout(5000)]);
+  let result = await reportRequest("/availability", undefined, signal);
+  if (result?.contact === false) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    signal.throwIfAborted();
+    result = await reportRequest("/availability", undefined, signal);
+  }
   if (result?.contact !== true) {
     return "offline";
   }

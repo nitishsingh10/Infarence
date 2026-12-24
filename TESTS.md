@@ -2,7 +2,7 @@
 
 ## Reproduce the run
 
-The 2026-12-24 local run used Node 24.11.1 and isolated PostgreSQL. **167 Vitest cases in 17 files** passed. **40 browser scenarios in six files** each passed on desktop and phone, for **80 browser executions**. That is 207 distinct expanded cases and 247 executions, with zero skips. The inventory below comes from the Vitest JSON reporter and Playwright's test list. It counts parameter values separately and lists each browser scenario once.
+The 2026-12-24 local run used Node 24.11.1 and isolated PostgreSQL. **167 Vitest cases in 17 files** passed. **42 browser scenarios in six files** each passed on desktop and phone, for **84 browser executions**. That is 209 distinct expanded cases and 251 executions, with zero skips. The inventory below comes from the Vitest JSON reporter and Playwright's test list. It counts parameter values separately and lists each browser scenario once.
 
 1. From the root, run `npm ci` using Node 24 and npm. Use a new local PostgreSQL database with a user allowed to create and drop schemas. Set `TEST_DATABASE_URL` in the test shell to that database on `localhost` or `127.0.0.1`. Never use a production database. Keep provider credentials unset.
 2. Run `npm run check`. This runs Prettier in check mode, ESLint, TypeScript for all workspaces, Vitest and production builds. To run Vitest alone use `npm test`. For one file use `npx vitest run packages/engine/tests/plans.test.ts`. Add `-t "no double counting"` to narrow by title.
@@ -379,7 +379,7 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 
 ### Sharing and delivery
 
-[apps/web/tests/browser/reports.e2e.ts](apps/web/tests/browser/reports.e2e.ts) · 8 cases
+[apps/web/tests/browser/reports.e2e.ts](apps/web/tests/browser/reports.e2e.ts) · 10 cases
 
 | ID | Test | What it checks |
 | ---: | --- | --- |
@@ -390,4 +390,6 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 | 204 | `ignores a late save response after reopening email` | Close during save and reopen. Old success cannot change the new form |
 | 205 | `ignores a late contact response after reopening email` | Close during contact and reopen. Old contact cannot complete the new form |
 | 206 | `ignores a late failure response after reopening email` | Close during a failing request and reopen. Old error cannot appear in the new form |
-| 207 | `isolates private API traffic and keeps the manual estimator usable without provider keys` | Real compiled API without provider keys. Restrict origin, return 503 for intake and preserve $509.92 manual result |
+| 207 | `isolates private API traffic and keeps the manual estimator usable without provider keys` | Real compiled API without provider keys. Restrict origin, return 503 for intake and preserve $169.92 manual result |
+| 208 | `rechecks contact readiness once when the store recovers` | A negative probe followed by a positive one exposes the email field only after confirmation. Exactly two GETs. |
+| 209 | `rechecks contact readiness once when the store stays offline` | Two negative probes leave private fields hidden, display the fallback and stop. No POST. |

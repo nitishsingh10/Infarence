@@ -125,7 +125,8 @@ export default function Share({ action, rows, savedId }: Props) {
       return;
     }
 
-    void contactAvailability()
+    const controller = new AbortController();
+    void contactAvailability(controller.signal)
       .then((availability) => {
         if (isCurrentDialog()) {
           setOptions(availability);
@@ -136,6 +137,7 @@ export default function Share({ action, rows, savedId }: Props) {
           setOptions("offline");
         }
       });
+    return () => controller.abort();
   }, [opening, showForm, isCurrentDialog]);
 
   // Only the visible dialog holds contact fields. Discard private values on close.
