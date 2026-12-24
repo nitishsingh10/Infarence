@@ -1,6 +1,6 @@
 # Infarence
 
-Infarence combines *inference* and *fare*. It helps engineers and founders compare what their LLM workloads cost today with what they could cost under different models, caching policies and batch schedules. It is a free planning tool for Meterline, a fictional capacity and routing provider.
+Infarence helps engineers and founders estimate a monthly LLM bill and decide which changes are worth testing. It prices live traffic, delayed work and cache reuse, then checks cheaper model choices against task evidence and application support. It also shows an optional commitment from Meterline, a fictional capacity and routing provider.
 
 **Live deployment URL** — https://infarence-1.vercel.app/
 
@@ -10,17 +10,33 @@ Infarence combines *inference* and *fare*. It helps engineers and founders compa
 
 A live support reply has to arrive now. A ticket label might only be needed tomorrow morning. Putting both through the same model and processing mode hides the price of that difference.
 
-1. Open the sample or reset it and enter up to 30 workloads. Use monthly requests and average **billed** input and output tokens per request. Include the system message in input and any billed reasoning in output.
-2. Alternatively, describe up to eight workloads. Review inferred values and fill unresolved fields before confirming. Skip this step to keep the description off the network.
-3. Choose a task and a quality floor. Set the repeated prefix and the fraction that can wait 24 hours. Use advanced settings for existing batches, discounts, cache hits, off-peak share or a routing pilot.
-4. Inspect the current and proposed bills, signed savings, four contributions and up to three eligible model families per row. A stricter quality floor can increase spend. The separate Meterline offer assumes a fictional 20% discount.
-5. Save a public snapshot after reviewing what it reveals. Email delivery, call requests and price-drop signup are optional. Anyone with the link can see usage, assumptions and costs. Editing a copy leaves the original intact.
+### Choose an input path
+
+- **Guided estimate** works locally. Describe one routine, such as “100 users each making 12 chats per month”. Confirm the count, model, API calls, combined tokens and input share. Select **Low**, **Middle** or **High** to transfer half, the stated amount or twice the text into the calculator. The user count stays fixed. A chat may involve several API calls.
+- **Manual entry** supports 30 rows. Use monthly API calls and average billed input and output per call. Count system instructions and billed reasoning. The browser remembers edits on this device.
+- **Describe workloads with AI** sends a description to Groq through Express on request. Check inferred values and unresolved fields on up to eight drafts. Confirmation replaces untouched examples and lets you keep personal rows. No model call is needed to price them.
+
+### Choose what can change
+
+Set the task, quality floor, application, repeated input and delay tolerance for each workload. Use advanced settings for existing batches, discounts, cache hits, off-peak traffic and the easy share for routing.
+
+| Strategy | What a new destination must demonstrate |
+| --- | --- |
+| **Preserve current capability** (default) | At least the current task tier and an equal or higher score on the same test. |
+| **Balanced savings** | A comparable score within 5 percentage points or 0.50 rating points out of 10 of the current score, or higher. |
+| **Maximum savings** | A lower or unknown score is permitted. Inspect the warning and test before switching. |
+
+All three respect the chosen floor, context limits and app restrictions. Check plan access separately. The [benchmark guide](MODEL_TIERS.md) explains why a cheaper model can be ineligible. Turning off full switching still permits same-model savings and confirmed partial routes. A displayed pilot alone contributes nothing.
+
+Inspect the four contributions and compare up to three eligible families. A higher required tier can increase spend. The optional 20% capacity offer stays separate. Saving creates a public link to an immutable snapshot of usage, assumptions and costs. Names and contact details stay out of that link. Email, call requests and price-drop signup are optional.
 
 ## Screenshots
 
 Captured in Chromium against a local production build with the built-in sample and a disposable PostgreSQL database.
 
 ![Manual workload editor beside the monthly estimate and contribution chart](docs/screenshots/estimator.png)
+
+![Selecting High for a guided coding session with an explicit token count](docs/screenshots/guided.png)
 
 ![Three replacement options for overnight tagging with different costs and quality evidence](docs/screenshots/comparison.png)
 
@@ -32,13 +48,17 @@ Captured in Chromium against a local production build with the built-in sample a
 
 Choose **Load sample** if you have already edited the form. Both rows use **Good enough is fine**. Leave the illustrative 30% route unconfirmed.
 
-| Monthly workload | Input / output per request | Today | Proposed | Reason |
-| --- | --- | ---: | ---: | --- |
-| 100,000 live chats on Claude Sonnet 5.5 | 2,400 / 400 | $880.00 | $710.08 | Keep the model. Reuse a 60% prefix at 70% online hits. |
-| 500,000 tags on GPT-5.4 mini | 800 / 40 | $390.00 | $25.00 | Switch to GPT-6 Luna and batch all tags. |
-| Total | | $1,270.00 | $735.08 | $534.92 per month or $6,419.04 per year |
+| Monthly workload | Input / output per call | Current | Preserve both | Maximum on tagging only |
+| --- | --- | ---: | ---: | ---: |
+| 100,000 live chats on Claude Sonnet 5.5 | 2,400 / 400 | $880.00 | $710.08 | $710.08 |
+| 500,000 tags on GPT-5.4 mini | 800 / 40 | $390.00 | $195.00 | $25.00 |
+| Monthly bill | | **$1,270.00** | **$905.08** | **$735.08** |
+| Monthly savings | | | **$364.92** | **$534.92** |
+| Annual savings | | | **$4,379.04** | **$6,419.04** |
 
-Set **Can wait 24 hours** on tagging to 0%. Its proposed bill becomes $50 and the monthly saving falls to $509.92. Support stays at $710.08. These are reproducible estimates from the [versioned catalog](PRICING_SOURCES.md). The [worked calculation](ARCHITECTURE.md#worked-example) shows exactly where each dollar goes.
+Support keeps its model and reuses a 60% prefix at a 70% hit rate. GPT-5.4 mini has no matched tagging evaluation against Luna. Preserve keeps mini and batches every tag. Set **Optimization strategy** on **Overnight ticket tagging** to **Maximum savings** to allow a move to GPT-6 Luna and batch there instead. The extra $170 monthly saving depends on accepting that evidence gap.
+
+While still on Maximum, set tagging's **Can wait 24 hours** to 0%. Its proposed cost becomes $50 and total savings fall to $509.92. See the [worked calculation](ARCHITECTURE.md#worked-example) and [published rates](PRICING_SOURCES.md).
 
 ## Coverage
 
@@ -100,7 +120,7 @@ npx playwright install --only-shell chromium
 npm run test:browser -w @infarence/web
 ```
 
-`check` runs formatting, ESLint, TypeScript, Vitest and both production builds. Set the isolated test variable before running either suite for database coverage. [TESTS.md](TESTS.md) maps each test to its assertions.
+`check` runs formatting, ESLint, TypeScript, Vitest and both production builds. Export `TEST_DATABASE_URL` for a disposable loopback database before running either suite for database coverage. [TESTS.md](TESTS.md) maps each test to its assertions.
 
 For a production-only build run `npm run build`. In two terminals, with runtime variables supplied by the environment, run `npm run start -w @infarence/api` and `npm run start -w @infarence/web`. The compiled API start command does not load the development file.
 
@@ -108,7 +128,7 @@ For a production-only build run `npm run build`. In two terminals, with runtime 
 
 1. Provision Neon and run the migration command against the intended database from a trusted environment. Keep the connection and mail and AI credentials off the frontend.
 2. Create a [Render web service](https://render.com/docs/web-services) from the repository root using Node 24. Build with `npm ci --include=dev && npm run build -w @infarence/api` and start with `npm run start -w @infarence/api`. Accept the platform port and set the health check to `/health`. Verify trusted proxy ranges before enabling per-IP production traffic.
-3. Import the [monorepo on Vercel](https://vercel.com/docs/monorepos) with `apps/web` as the Next.js project root. Include workspace sources outside that directory. Configure the web origins before building. Match `SITE_ORIGIN` and the API's `WEB_ORIGIN` to the final HTTPS frontend. Rebuild if the public API origin changes.
+3. Import the [monorepo on Vercel](https://vercel.com/docs/monorepos) with `apps/web` as the Next.js project root. Include workspace sources outside that directory. Configure the web origins before building. Match `SITE_ORIGIN` and the API's `WEB_ORIGIN` to the final HTTPS frontend. Rebuild if the public API origin changes. Redeploy both workspaces after shared engine changes, including when only `packages/engine` changed.
 4. Check `/reports/availability` separately from liveness. Try the sample, save a report, open it in a private window and inspect its `/card` image. Check the deployed URL with mobile Lighthouse. Test paid intake and delivery only with authorized credentials.
 
 ## Code map
@@ -126,7 +146,7 @@ For a production-only build run `npm run build`. In two terminals, with runtime 
 2. **Separate Express service.** Next.js route handlers could reduce deployment work. Express keeps credentials, admission and database pools behind an independently testable boundary. The extra service needs explicit origin configuration and monitoring.
 3. **Pure pricing functions.** A mutable calculator class could reuse state between alternatives. Separate input and result values let tests replay a plan without hidden state. Large reports allocate more intermediate objects.
 4. **Integer money.** Floating-point dollar totals can disagree by a cent. Scaled integers preserve tiny cache charges across rows. JSON requires explicit string conversion and the display must choose a common precision.
-5. **AI drafts only.** A single generated recommendation would be simpler to present but difficult to reproduce. Groq extracts fields and deterministic code prices them after confirmation. Ambiguous descriptions require another editing step.
+5. **AI drafts only.** A generated recommendation would be difficult to reproduce. Groq extracts fields and deterministic code prices them after confirmation. Ambiguous descriptions require another editing step.
 
 ## Limits
 

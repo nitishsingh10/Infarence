@@ -4,6 +4,12 @@ The useful part of an LLM here is recognizing that “120 chats every day” des
 
 [Express calls Groq](apps/api/src/intake/provider.ts) using [openai/gpt-oss-20b](https://console.groq.com/docs/model/openai/gpt-oss-20b). The small on-demand model supports [structured output](https://console.groq.com/docs/structured-outputs) and has a published token price, so a short extraction can be budgeted before dispatch. This choice does not imply a measured advantage over other models.
 
+## Which path uses this prompt?
+
+[Guided estimate](apps/web/app/usage-profiles.ts) parses one routine locally. Its activity profiles suggest calls and tokens, and its review distinguishes individual from total usage, minute durations and monthly, per-activity or per-call token counts. Choosing Low, Middle or High changes the selected text volume. None of that invokes Groq. A visitor may explicitly request AI assistance, then review one incomplete extraction in the guide or edit precise rows directly.
+
+The request below was compared on 2026-12-24 with the JSON built by `extract` using a stub transport. The system text, serialized user example, model settings and structural schema matched. No paid completion was used for this check.
+
 ## Exact system message
 
 The following is the content of `messages[0]` with role `system`, including the runtime list of provider, display name and ID triples. Captured from the request builder with an injected transport.
@@ -297,7 +303,7 @@ The remaining request fields below accompany `messages` in a single POST to the 
 4. Each wire flag is a required boolean. The adapter converts true flags into an ordered list of field names. Flags must be unique and describe populated fields. An invented ID or incompatible host/model pair invalidates the result. A known ID without adequate textual evidence is withheld for review.
 5. The validator splits passages and looks for the workload name or a distinct, non-inferred request quantity. Two rows cannot claim the same passage. Single-row descriptions can put the volume in another sentence. It checks complete, affirmed model phrases, recognizes the two approved Flash aliases and requires independent hosting evidence for shared display names. A family label is insufficient. These are English heuristics, so review is still necessary.
 6. An explicit request unit can override even a confident, contradictory period. Ambiguous units can become `unknown`. The monthly calculation multiplies the original count by 365, 52, 12 or 1 and divides by 12. Only whole monthly counts populate the field automatically. A fractional hint leaves the choice to the visitor.
-7. [The review dialog](apps/web/app/intake.tsx) marks inferred values and converted volumes, uses blanks for unknowns and applies the manual defaults to advanced settings. Review each row, correct errors, choose whether to replace existing work and confirm. Until then, the existing estimate uses the original manual rows.
+7. [The review dialog](apps/web/app/intake-dialog.tsx) marks inferred values and converted volumes, uses blanks for unknowns and applies the manual defaults to advanced settings. Review each row, correct errors, choose whether to replace existing work and confirm. Until then, the existing estimate uses the original manual rows.
 
 ## Illustrative fixtures
 
@@ -369,6 +375,10 @@ A separate message reduces instruction confusion. The safeguard is that the mode
 [The guard](apps/api/src/intake/guard.ts) admits five attempts per IP per minute and atomically reserves $0.0237568 against a shared $5 UTC limit. See the [rate calculation](PRICING_SOURCES.md#groq). If the limit is reached the API returns 429 without contacting Groq. No request is dispatched on uncertain admission, in the final UTC minute, after rate verification expires or when dependencies are missing. The server aborts provider transport after 20 seconds. The browser's 32-second window includes the version fetch. Failed or cancelled attempts do not release a reservation.
 
 The interface distinguishes a busy provider, invalid output, timeout, unavailable service and exhausted allowance. An HTTP 400 with `json_validate_failed` is an invalid generation. The rejected body stays off the client. A manual retry is a new attempt. Cancel or use the manual form to preserve edits.
+
+## A failure worth replaying
+
+Use “Support uses GPT-6 Luna, not GPT-5.4 mini.” Supply a simulated response selecting mini and quoting its exact name. A substring match succeeds even though the user excluded it. The prompt now asks for the current model and the validator checks the quote in context. A conflicting claim leaves the model unresolved. In another reported case, “120 chats every day” with a generated monthly period produced 120 monthly requests. The explicit day cue now takes precedence, giving 120 × 365 / 12 = 3,650. These are validation counterexamples, not estimates of provider error frequency.
 
 ## How the contract changed
 

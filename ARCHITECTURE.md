@@ -6,7 +6,11 @@ The important boundary is **confirmation**. A visitor can change a draft without
 
 ```mermaid
 flowchart TD
-    U["Browser editor and review"] -->|validated rows| E["Engine in browser"]
+    Gd["Local activity profiles"] -->|review frequency and tokens| Sc["Select low, middle or high"]
+    Sc -->|exact call groups| U["Browser editor and review"]
+    U -->|validated rows| E["Engine in browser"]
+    V["Versioned prices, task tiers, benchmarks and app lists"] --> E
+    V --> S
     E -->|live estimate| U
     U <-->|manual edits| L["Local storage"]
     U <-->|last validated draft| T["Tab session storage"]
@@ -40,7 +44,17 @@ The engine uses functions that take rows and catalogs and return new data. A pri
 3. [Row validation](packages/engine/src/workloads.ts) projects only engine fields, checks 1–30 rows, exact provider/model pairing, whole percentages, 0–1 billion monthly requests, 1–1,050,000 input tokens and 0–384,000 output tokens. Per-model bounds can be tighter. An existing batch cannot exceed delay tolerance. Existing caching needs an eligible prefix. Any invalid row blocks the aggregate.
 4. A valid change calls `optimize` locally. The UI shows each row's recommendation, the signed change and all eligible alternatives behind the comparison. The main comparison shows at most three distinct families. No save or paid call is needed. The separate `POST /estimate` legacy calculator and `POST /optimize` multi-row API support stateless clients.
 
-### Plain-English path
+The estimator waits for local restoration before optimizing and reuses the validated report across accordion changes. The [intake dialog](apps/web/app/intake-dialog.tsx) loads when requested. The [chart layer](apps/web/app/contribution-bars.tsx) loads separately while exact signed text amounts stay visible. Per-host evidence mounts when the visitor opens the comparison. This reduces startup work at the cost of an extra chunk on demand.
+
+### Guided path
+
+[Activity profiles](apps/web/app/usage-profiles.ts) provide editable examples for one routine. “100 users each making 12 chats per month” means 1,200 chats. “200 chats per month for 100 users” means 200 chats. An unclear relationship leaves the quantity blank for confirmation. With 10 assumed calls per hour, 30 minutes becomes five calls. A tool name sets an application constraint and does not establish a model or a subscription price.
+
+[Guided review](apps/web/app/guided-estimate.tsx) separates token scope from frequency. Twelve sessions a month with 62,000 tokens each means 744,000 tokens in the middle scenario. At ten calls per session that gives 120 requests. Half and double change only token consumption. For a monthly token budget the engine distributes that budget over all calls in the month. For a per-call total it repeats the budget on every request.
+
+[Grouping](packages/engine/src/guided.ts) rounds the input share once per budget and assigns the remainder to output. It spreads each integer count evenly over calls, giving the first few calls one extra token. Two remainder boundaries create at most three different request sizes. This preserves every token and applies context pricing to actual call sizes. All scenarios must validate. The selected scenario alone transfers to the editor. It starts at list prices with no batch or cache savings assumed. Only ordinary rows persist, so a saved report cannot reconstruct the original prose or hypothetical range.
+
+### AI-assisted path
 
 ```mermaid
 sequenceDiagram
@@ -89,6 +103,10 @@ One dollar equals `10^17` internal units. The engine rounds each per-million rat
 
 [Ranking](packages/engine/src/plans.ts) looks up the selected task in [the quality matrix](MODEL_TIERS.md). Tiers 1, 2 and 3 correspond to increasing minimum requirements. Tier 0 never qualifies. A model can be billable as the baseline while failing the requested floor.
 
+[Capability checks](packages/engine/src/capability.ts) apply to both switches and partial routes. A direct API workload may change provider. Cursor and Antigravity restrict new destinations to listed releases. An unknown app allows no new destination. The current model can still be costed even without a listing.
+
+[Benchmark lookup](packages/engine/src/benchmarks.ts) matches both IDs within one evaluation. Preserve requires a nonnegative score difference and no lower task tier. Balanced permits a drop of 500 hundredths of a percentage point or 50 hundredths of a ten-point rating. Both exclude missing comparisons. Maximum accepts that uncertainty but keeps the selected floor. No strategy converts a tier into a score, borrows evidence from another host or lets an LLM rank plans.
+
 - **Keep** the current host if eligible. Compare caching and processing modes even if model switching is off.
 - **Switch** all traffic to an eligible candidate when permitted. Full-model comparisons remain visible when a switch is disabled.
 - **Route** `floor(requests × easy / 100)` requests to a small, eligible model from another family and keep the remainder on the eligible original. The default 30% is a cautious illustration that leaves the majority unchanged. There is no request classifier or measured evidence for that share. Only a confirmed, nonempty, partial split competes. Each destination gets its own processing split and cold starts.
@@ -116,8 +134,9 @@ The engine adds rows before display rounding. Annual savings are twelve times th
 Use the [sample rows](packages/engine/src/workloads.ts) and [catalog rates](PRICING_SOURCES.md). Token quantities below are in millions.
 
 - **Support** starts at `240 × $2 + 40 × $10 = $880`. A 1,440-token prefix gets 70,000 reads and 30,000 writes. The new bill is `96 × $2 + 100.8 × $0.10 + 43.2 × $2.50 + 40 × $10 = $710.08`. Caching contributes $169.92.
-- **Tagging** starts at `400 × $0.75 + 20 × $4.50 = $390`. Luna online costs `400 × $0.10 + 20 × $0.50 = $50`. The entire job can wait, so the batch bill is $25. Switching contributes $340 and batching $25.
-- The four contributions sum to `340 + 0 + 25 + 169.92 = $534.92`. That reconciles with `$1,270 − $735.08`. Optional commitment removes another $147.016, leaving $588.064 before display rounding.
+- **Tagging** starts at `400 × $0.75 + 20 × $4.50 = $390`. The default requires a shared test. Mini lacks one here, so its half-price batch costs $195. The default bill is $905.08, saving $364.92 monthly or $4,379.04 annually. Commitment would separately remove $181.016.
+- **Maximum savings on tagging only** allows a lower or unknown benchmark. Luna online costs `400 × $0.10 + 20 × $0.50 = $50`. The entire job can wait, so the batch bill is $25. Switching contributes $340 and batching $25.
+- In that second scenario the four contributions sum to `340 + 0 + 25 + 169.92 = $534.92`. That reconciles with `$1,270 − $735.08` and saves $6,419.04 annually. Optional commitment removes another $147.016, leaving $588.064 before display rounding.
 
 ## Saving, sharing and email
 
@@ -152,6 +171,8 @@ sequenceDiagram
 3. [Next.js](apps/web/app/r/%5Bid%5D/page.tsx) fetches the stored public projection through `GET /reports/:id`. A request-local React cache shares the read with metadata generation. The page, Twitter card tags and 1200 × 630 PNG at `/r/{id}/card` use frozen figures. The public query never joins leads. A public URL can be forwarded. Generic names protect labels, but volumes and assumptions can still be sensitive.
 4. The browser checks availability before collecting contact details. [The store](apps/api/src/reports/store.ts) shares an in-flight readiness query and bounds the wait at 1.5 seconds. Email is normalized, optional company and role are limited to 100 characters each, and at least one of delivery, follow-up or alerts is required. Duplicate submissions merge positive preferences. This form has no opt-out workflow.
 5. A conditional update gives one worker permission to send. [Resend](apps/api/src/reports/email.ts) gets a plain-text link with the lead ID as part of its idempotency key. The call has a ten-second deadline. A stale sending claim can be reclaimed after one minute. Retries stop 23 hours after the first attempt, inside [Resend’s 24-hour key lifetime](https://resend.com/docs/dashboard/emails/idempotency-keys). Acceptance is terminal and does not prove inbox delivery. Closing the dialog invalidates its UI session. An old response cannot change a reopened form.
+
+Saved recommendations include the original assessment text, checked date and source URLs. The report reader validates historical records without filling missing assessments from today’s catalog. Editing a copy deliberately recalculates with current rules. Older inputs without strategy or application start a new calculation in Preserve and Direct API. Deploy shared catalog updates to both workspaces together to avoid temporary differences between a preview and a newly saved report.
 
 ### Data ownership and transactions
 
