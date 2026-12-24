@@ -1,7 +1,7 @@
-// The guide keeps one routine private until the visitor chooses to add its middle
+// The guide keeps one routine private until the visitor chooses to add a usage
 // scenario. Only ordinary validated rows can cross into the precise calculator.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import {
   applications,
@@ -446,13 +446,17 @@ function Scenarios({
   customTotal: boolean;
   application: Application;
 }) {
-  const results = estimateGuided(usage);
-  const middle = results[1]!;
+  // Changing the selection must change the displayed price, split, row limit
+  // and transferred workloads together. Keep the reviewed assumptions fixed.
+  const results = useMemo(() => estimateGuided(usage), [usage]);
+  const [index, select] = useState(1);
+  const selected = results[index]!;
+  const label = selected.label.toLowerCase();
   const tokenUnit =
     !usage.tokenBasis || usage.tokenBasis === "unit" ? profile.unit : usage.tokenBasis;
   const model = models.find((item) => item.id === usage.model)!;
-  const inputTokens = Math.round((usage.tokensPerUnit * usage.inputPercent) / 100);
-  const overflow = personalCount + middle.rows.length > 30;
+  const inputTokens = Math.round((selected.tokens * usage.inputPercent) / 100);
+  const overflow = personalCount + selected.rows.length > 30;
   return (
     <>
       <p>
@@ -460,11 +464,11 @@ function Scenarios({
         {example && " (example model)"} · {formatCount(usage.unitsPerMonth)} {profile.unit}
         {usage.unitsPerMonth === 1 ? "" : "s"} per month
       </p>
-      <div className="guided-total">
-        <span>Middle scenario · USD per month</span>
-        <strong>{money(middle.monthly)}</strong>
+      <div className="guided-total" aria-live="polite">
+        <span>{selected.label} scenario · USD per month</span>
+        <strong>{money(selected.monthly)}</strong>
         <span>
-          {money(middle.perUnit)} per {profile.unit}
+          {money(selected.perUnit)} per {profile.unit}
         </span>
       </div>
       <table className="guided-range">
@@ -477,11 +481,20 @@ function Scenarios({
           </tr>
         </thead>
         <tbody>
-          {results.map((item) => (
-            <tr key={item.label}>
+          {results.map((item, position) => (
+            <tr key={item.label} className={position === index ? "selected" : undefined}>
               <th scope="row">
-                {item.label}
-                <small>{formatCount(item.tokens)} tokens</small>
+                <label className="scenario-choice">
+                  <input
+                    type="radio"
+                    name="usage-scenario"
+                    aria-label={item.label + " scenario"}
+                    checked={index === position}
+                    onChange={() => select(position)}
+                  />
+                  {item.label}
+                  <small>{formatCount(item.tokens)} tokens</small>
+                </label>
               </th>
               <td>{money(item.perUnit)}</td>
               <td>{money(item.monthly)}</td>
@@ -502,8 +515,8 @@ function Scenarios({
           {100 - usage.inputPercent}% output, split as evenly as possible across calls.
         </p>
         <p className="mt-2">
-          The middle scenario uses {formatCount(inputTokens)} input tokens and{" "}
-          {formatCount(usage.tokensPerUnit - inputTokens)} output tokens per {tokenUnit}.
+          The {label} scenario uses {formatCount(inputTokens)} input tokens and{" "}
+          {formatCount(selected.tokens - inputTokens)} output tokens per {tokenUnit}.
         </p>
         <p className="mt-2">
           Base prices per million tokens are ${model.online.input} input and ${model.online.output}{" "}
@@ -516,13 +529,13 @@ function Scenarios({
       </details>
       <div className="intake-target">
         <p>
-          Use the middle scenario in the precise calculator to refine your numbers and compare
+          Use the {label} scenario in the precise calculator to refine your numbers and compare
           savings. It starts with Preserve current capability.
           {count > personalCount && " This replaces untouched samples."}
           {personalCount > 0 && " Your own workloads stay."}
-          {middle.rows.length > 1 &&
+          {selected.rows.length > 1 &&
             " We use " +
-              middle.rows.length +
+              selected.rows.length +
               " rows to preserve every token across different call sizes."}
         </p>
         {overflow && (
@@ -536,7 +549,7 @@ function Scenarios({
           disabled={overflow}
           onClick={() =>
             apply(
-              middle.rows.map((row) =>
+              selected.rows.map((row) =>
                 draft({
                   ...row,
                   application,
@@ -547,7 +560,7 @@ function Scenarios({
             )
           }
         >
-          Use middle scenario
+          Use {label} scenario
         </button>
       </div>
     </>

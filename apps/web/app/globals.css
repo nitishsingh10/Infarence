@@ -1016,7 +1016,19 @@ dialog p {
   text-align: left;
   width: 38%;
 }
-.guided-range tbody tr:nth-child(2) {
+.guided-range .scenario-choice {
+  display: block;
+  cursor: pointer;
+  margin: 0;
+}
+.scenario-choice input {
+  width: 1em;
+  height: 1em;
+  accent-color: #4930be;
+  margin-right: 0.35em;
+  vertical-align: middle;
+}
+.guided-range tbody tr.selected {
   background: #f3f0ff;
   color: #4930be;
   font-weight: 600;

@@ -190,3 +190,31 @@ test("reviews individual volume before converting chats to requests", async ({ p
   await dialog.getByText("Use middle scenario").click();
   await expect(page.locator("#monthlyRequests")).toHaveValue("3,600");
 });
+
+// Transfer both outer scenarios and verify the main calculator independently prices the same calls.
+for (const [choice, price, input] of [
+  ["Low", "$1.00", "2,480"],
+  ["High", "$4.02", "9,920"],
+] as const) {
+  test(`uses the selected ${choice} scenario for the bill and editable rows`, async ({ page }) => {
+    const { dialog } = await start(
+      page,
+      "I use Cursor for 12 sessions per month using 62,000 total tokens per session.",
+    );
+    await dialog.getByText("Continue", { exact: true }).click();
+    await dialog.getByLabel("Which model").selectOption("example");
+    await expect(dialog.getByLabel("Sessions per month")).toHaveValue("12");
+    await expect(dialog).toContainText("62,000 combined tokens per session");
+    await dialog.getByText("Calculate range").click();
+    await expect(dialog.getByRole("radio", { name: "Middle scenario" })).toBeChecked();
+    await dialog.getByRole("radio", { name: choice + " scenario" }).check();
+    await expect(dialog.locator(".guided-total")).toContainText(price);
+    await dialog.getByText("Use " + choice.toLowerCase() + " scenario").click();
+    await expect(page.locator("#inputTokens")).toHaveValue(input);
+    await expect(page.locator("#monthlyRequests")).toHaveValue("120");
+    // The detailed view increases precision if rounded contributions would disagree.
+    await expect(page.locator(".metrics strong").first()).toHaveText(
+      choice === "High" ? "$4.018" : "$1.00",
+    );
+  });
+}
