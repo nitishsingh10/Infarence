@@ -2,7 +2,7 @@
 
 ## Reproduce the run
 
-On 2026-12-23 a clean worktree at `df8c5e3` with Node 24.11.1 and a disposable PostgreSQL 17 instance passed **129 Vitest cases across 13 files** and **27 Chromium scenarios across four files**, each run on desktop and phone. That makes 156 case definitions after parameter expansion and **183 executions**. No cases were skipped. These are local results. No live Groq generation, inbox delivery or deployed Lighthouse score is implied.
+The 2026-12-24 local run used Node 24.11.1 and isolated PostgreSQL. **167 Vitest cases in 17 files** passed. **40 browser scenarios in six files** each passed on desktop and phone, for **80 browser executions**. That is 207 distinct expanded cases and 247 executions, with zero skips. The inventory below comes from the Vitest JSON reporter and Playwright's test list. It counts parameter values separately and lists each browser scenario once.
 
 1. From the root, run `npm ci` using Node 24 and npm. Use a new local PostgreSQL database with a user allowed to create and drop schemas. Set `TEST_DATABASE_URL` in the test shell to that database on `localhost` or `127.0.0.1`. Never use a production database. Keep provider credentials unset.
 2. Run `npm run check`. This runs Prettier in check mode, ESLint, TypeScript for all workspaces, Vitest and production builds. To run Vitest alone use `npm test`. For one file use `npx vitest run packages/engine/tests/plans.test.ts`. Add `-t "no double counting"` to narrow by title.
@@ -11,289 +11,383 @@ On 2026-12-23 a clean worktree at `df8c5e3` with Node 24.11.1 and a disposable P
 
 [GitHub Actions](.github/workflows/ci.yml) runs on pushes to main and pull requests. It provisions PostgreSQL 17, installs from the lockfile, checks formatting, lint and types, runs tests and builds, then installs Chromium and runs both profiles. Supertest exercises Express routing. Injected transports and Playwright interception cover external failures without real email or LLM charges. The desktop viewport starts at 1366 × 900 and touch mode at 390 × 844. Some checks resize to 320 or 768 pixels.
 
-## Where to start
+## How to audit a change
 
-- **Cost engine** — Cases 50, 51, 52, 54 and 56 isolate billing rules. Cases 58–60 guard against missing an intermediate batch split when cache hits round down.
-- **No double counting** — Case 115 uses controlled rates. A $100 bill falls to $60 after switching and $50 after batching. The new prefix is too short for a cache hit. The $10 commitment comes after the $50 saving.
-- **LLM validation** — Cases 79 and 89 check unresolved fields and identity leakage. Cases 103–114 reject one bad row even when a neighboring row is valid.
-- **Concurrency and privacy** — Case 9 races independent pools for the last budget slot. Cases 30–35 cover private storage, duplicate sends, unavailable databases and rate limits. Case 152 checks public HTML, JSON and the social image.
-- **Regression policy** — Recreate arithmetic errors with a small independent calculation. Recreate UI failures with the original interaction order, including delayed responses after reopening a dialog. Keep provider output controllable so rare errors can be reproduced.
+Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` with the test database set. Compare each file's `assertionResults` with the Vitest sections below. In `apps/web`, run `npx playwright test --list --reporter=json` to see scenario titles and the two projects. Listing alone does not run the tests. To run any individual file, use the linked path after `npx vitest run` or the browser filename after `npm run test:browser -w @infarence/web --`.
 
-## Inventory
+- **Cost engine and double counting**. Start with `plans.test.ts`. The controlled $100 → $60 → $50 example attributes $40 to switching and $10 to batching. The optional $10 commitment stays separate. Billing also checks every feasible split on small workloads.
+- **LLM validation and security**. Read the intake validator beside the API transport tests. The PostgreSQL guard test races separate pools for the final budget slot. Report tests check claim ownership, permissions, storage failure and public projections.
+- **New guided regressions**. The profile cases isolate per-user counts, minute durations and conflicting token periods. The engine checks integer remainders. The guided browser cases exercise all three transfers, including 1,200 chats and a monthly budget spread across 150 calls.
+- **Benchmark eligibility**. Compare the policy tests with the mixed HTTP preview and desktop and phone checks. They distinguish missing evidence, a lower rating, a different host and a different task.
 
-IDs below identify test cases in this document. Each table links to its source. Repeated titles represent separate inputs to a parameterized test. The last four tables run once per browser profile. All paths are relative to the repository root.
+## Vitest
 
-### Express estimate routes
+### Express estimate contracts
 
-[apps/api/tests/app.test.ts](apps/api/tests/app.test.ts)
+[apps/api/tests/app.test.ts](apps/api/tests/app.test.ts) · 10 cases
 
-| ID | Test name | File | Feature | Scenario | Expected behavior |
-| ---: | --- | --- | --- | --- | --- |
-| 1 | `reports health without requiring credentials` | [app.test.ts](apps/api/tests/app.test.ts) | API | No keys configured | GET /health returns ok |
-| 2 | `recomputes line items using server rates and sends exact decimal strings` | [app.test.ts](apps/api/tests/app.test.ts) | API | 100,000 calls with 1,200 in and 300 out | $90 input and $135 output in exact nanodollars |
-| 3 | `rejects client-supplied totals` | [app.test.ts](apps/api/tests/app.test.ts) | API | Submit a computed total | 400 before pricing |
-| 4 | `identifies the invalid field` | [app.test.ts](apps/api/tests/app.test.ts) | API | Negative input length | Error identifies inputTokens |
-| 5 | `keeps malformed request contents out of errors` | [app.test.ts](apps/api/tests/app.test.ts) | API | Broken JSON with private text | 400 without reflecting content |
-| 6 | `caps JSON body size` | [app.test.ts](apps/api/tests/app.test.ts) | API | Body over 4 KiB | 413 |
-| 7 | `returns exact aggregate amounts and separates commitment` | [app.test.ts](apps/api/tests/app.test.ts) | API | Two sample workloads | $1,270 baseline, $25 tagging winner and no-store header |
-| 8 | `rejects invented discounts outside the bounds and extra result fields` | [app.test.ts](apps/api/tests/app.test.ts) | API | Invalid discount or injected result | 400 with row/field details |
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 1 | `reports health without requiring credentials` | No keys configured. GET /health returns ok |
+| 2 | `recomputes line items using server rates and sends exact decimal strings` | 100,000 calls with 1,200 in and 300 out. $90 input and $135 output in exact nanodollars |
+| 3 | `rejects client-supplied totals` | Submit a computed total. 400 before pricing |
+| 4 | `identifies the invalid field` | Negative input length. Error identifies inputTokens |
+| 5 | `keeps malformed request contents out of errors` | Broken JSON with private text. 400 without reflecting content |
+| 6 | `caps JSON body size` | Body over 4 KiB. 413 |
+| 7 | `returns exact aggregate amounts and separates commitment` | $1,270 baseline, $195 default tagging bill and $25 under Maximum. Check no-store headers. |
+| 8 | `rejects invented discounts outside the bounds and extra result fields` | Invalid discount or injected result. 400 with row/field details |
+| 9 | `enforces editor restrictions and rejects forged benchmark assessments` | Antigravity excludes unsupported hosts. A client-supplied score is rejected. |
+| 10 | `returns the correct benchmark and score for each workload in a single preview` | A single POST returns all five task-specific comparisons with matching sources and units. |
 
-### Shared AI budget
+### Database concurrency and shared budget
 
-[apps/api/tests/intake/guard.test.ts](apps/api/tests/intake/guard.test.ts)
+[apps/api/tests/intake/guard.test.ts](apps/api/tests/intake/guard.test.ts) · 1 case
 
-| ID | Test name | File | Feature | Scenario | Expected behavior |
-| ---: | --- | --- | --- | --- | --- |
-| 9 | `serializes concurrent reservations across pools, caps IP attempts and rolls over at UTC midnight` | [guard.test.ts](apps/api/tests/intake/guard.test.ts) | **Admission** | Twelve callers compete for one remaining slot across pools | One admitted, eleven denied. Same IP gets five slots per minute. UTC rollover and expiry block dispatch |
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 11 | `serializes concurrent reservations across pools, caps IP attempts and rolls over at UTC midnight` | Twelve callers compete for one remaining slot across pools. One admitted, eleven denied. Same IP gets five slots per minute. UTC rollover and expiry block dispatch |
 
-### Groq request handling
+### Intake transport, validation and limits
 
-[apps/api/tests/intake/router.test.ts](apps/api/tests/intake/router.test.ts)
+[apps/api/tests/intake/router.test.ts](apps/api/tests/intake/router.test.ts) · 19 cases
 
-| ID | Test name | File | Feature | Scenario | Expected behavior |
-| ---: | --- | --- | --- | --- | --- |
-| 10 | `books first, sends one strict request, returns only the validated draft` | [router.test.ts](apps/api/tests/intake/router.test.ts) | Intake API | Inject an instruction in a valid description | Reserve first, issue one strict request and return sanitized fields |
-| 11 | `withholds a copied identity before returning a multi-workload draft to the browser` | [router.test.ts](apps/api/tests/intake/router.test.ts) | Intake API | Provider repeats the first workload’s ID | Second workload remains unresolved |
-| 12 | `rejects invalid submissions before admission and keeps the version probe free` | [router.test.ts](apps/api/tests/intake/router.test.ts) | Intake API | Probe version or send foreign origin, blanks, extra keys or overlong text | No reservation and no model call |
-| 13 | `blocks rate before dispatch` | [router.test.ts](apps/api/tests/intake/router.test.ts) | Intake API | Minute allowance consumed | Return rate without sending |
-| 14 | `blocks budget before dispatch` | [router.test.ts](apps/api/tests/intake/router.test.ts) | Intake API | Daily allowance consumed | Return budget without sending |
-| 15 | `blocks rollover before dispatch` | [router.test.ts](apps/api/tests/intake/router.test.ts) | Intake API | Last minute of UTC day | Return rollover without sending |
-| 16 | `blocks unverified before dispatch` | [router.test.ts](apps/api/tests/intake/router.test.ts) | Intake API | Price or admission uncertain | Return unverified without sending |
-| 17 | `fails closed without a key or when a reservation is uncertain` | [router.test.ts](apps/api/tests/intake/router.test.ts) | Intake API | Missing key or thrown reservation error | 503 and zero provider requests |
-| 18 | `handles invalid_output without retry` | [router.test.ts](apps/api/tests/intake/router.test.ts) | Intake API | Broken completion JSON | 502 invalid_output, one attempt |
-| 19 | `handles invalid_output without retry` | [router.test.ts](apps/api/tests/intake/router.test.ts) | Intake API | Row contains savings | 502 invalid_output, one attempt |
-| 20 | `handles invalid_output without retry` | [router.test.ts](apps/api/tests/intake/router.test.ts) | Intake API | Truncated finish reason | 502 invalid_output, one attempt |
-| 21 | `handles invalid_output without retry` | [router.test.ts](apps/api/tests/intake/router.test.ts) | Intake API | Old inferred list instead of flags | 502 invalid_output, one attempt |
-| 22 | `handles invalid_output without retry` | [router.test.ts](apps/api/tests/intake/router.test.ts) | Intake API | Extra price flag | 502 invalid_output, one attempt |
-| 23 | `handles invalid_output without retry` | [router.test.ts](apps/api/tests/intake/router.test.ts) | Intake API | Null preference marked inferred | 502 invalid_output, one attempt |
-| 24 | `handles invalid_output without retry` | [router.test.ts](apps/api/tests/intake/router.test.ts) | Intake API | Groq 400 json_validate_failed | 502 invalid_output, rejected text withheld |
-| 25 | `handles provider without retry` | [router.test.ts](apps/api/tests/intake/router.test.ts) | Intake API | Other upstream 400 | 502 provider, one attempt |
-| 26 | `handles provider_limit without retry` | [router.test.ts](apps/api/tests/intake/router.test.ts) | Intake API | Upstream 429 | 502 provider_limit, one attempt |
-| 27 | `handles provider without retry` | [router.test.ts](apps/api/tests/intake/router.test.ts) | Intake API | Upstream 500 | 502 provider, one attempt |
-| 28 | `keeps one reservation when the provider times out` | [router.test.ts](apps/api/tests/intake/router.test.ts) | Intake API | Stalled provider transport | Abort and retain the single reservation |
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 12 | `books first, sends one strict request, returns only the validated draft` | Inject an instruction in a valid description. Reserve first, issue one strict request and return sanitized fields |
+| 13 | `withholds a copied identity before returning a multi-workload draft to the browser` | Provider repeats the first workload’s ID. Second workload remains unresolved |
+| 14 | `rejects invalid submissions before admission and keeps the version probe free` | Probe version or send foreign origin, blanks, extra keys or overlong text. No reservation and no model call |
+| 15 | `blocks rate before dispatch` | Minute allowance consumed. Return rate without sending |
+| 16 | `blocks budget before dispatch` | Daily allowance consumed. Return budget without sending |
+| 17 | `blocks rollover before dispatch` | Last minute of UTC day. Return rollover without sending |
+| 18 | `blocks unverified before dispatch` | Price or admission uncertain. Return unverified without sending |
+| 19 | `fails closed without a key or when a reservation is uncertain` | Missing key or thrown reservation error. 503 and zero provider requests |
+| 20 | `handles invalid_output without retry` | Broken completion JSON. 502 invalid_output, one attempt |
+| 21 | `handles invalid_output without retry` | Row contains savings. 502 invalid_output, one attempt |
+| 22 | `handles invalid_output without retry` | Truncated finish reason. 502 invalid_output, one attempt |
+| 23 | `handles invalid_output without retry` | Old inferred list instead of flags. 502 invalid_output, one attempt |
+| 24 | `handles invalid_output without retry` | Extra price flag. 502 invalid_output, one attempt |
+| 25 | `handles invalid_output without retry` | Null preference marked inferred. 502 invalid_output, one attempt |
+| 26 | `handles invalid_output without retry` | Groq 400 json_validate_failed. 502 invalid_output, rejected text withheld |
+| 27 | `handles provider without retry` | Other upstream 400. 502 provider, one attempt |
+| 28 | `handles provider_limit without retry` | Upstream 429. 502 provider_limit, one attempt |
+| 29 | `handles provider without retry` | Upstream 500. 502 provider, one attempt |
+| 30 | `keeps one reservation when the provider times out` | Stalled provider transport. Abort and retain the single reservation |
 
-### Report persistence and privacy
+### Report storage, consent and delivery
 
-[apps/api/tests/reports/router.test.ts](apps/api/tests/reports/router.test.ts)
+[apps/api/tests/reports/router.test.ts](apps/api/tests/reports/router.test.ts) · 7 cases
 
-| ID | Test name | File | Feature | Scenario | Expected behavior |
-| ---: | --- | --- | --- | --- | --- |
-| 29 | `rejects untrusted origins, oversized requests and unavailable storage` | [router.test.ts](apps/api/tests/reports/router.test.ts) | Report API | Wrong origin, large body or missing store | 403, 413 or unavailable without persisting |
-| 30 | `recomputes, deduplicates and reads a privacy-filtered report after edits` | [router.test.ts](apps/api/tests/reports/router.test.ts) | Report API | Replay a save, then change its input | Stable ID on replay, conflict on change, only allowed snapshot fields readable |
-| 31 | `stores a private lead before delivery and retries failures with one stable key` | [router.test.ts](apps/api/tests/reports/router.test.ts) | Report API | Simulate failure then concurrent resubmission | One private lead, stable mail key and terminal acceptance |
-| 32 | `never claims delivery without a configured mailer and rejects invalid contacts` | [router.test.ts](apps/api/tests/reports/router.test.ts) | Report API | No mailer or invalid contact | Reject bad inputs, distinguish unavailable from unrequested email |
-| 33 | `bounds readiness while waiting for a pool slot and recovers after release` | [router.test.ts](apps/api/tests/reports/router.test.ts) | Report API | Exhaust the pool and issue parallel probes | One bounded pending query and readiness recovers |
-| 34 | `limits concurrent contact attempts by network and operation` | [router.test.ts](apps/api/tests/reports/router.test.ts) | Report API | Race requests from one network | Five contacts admitted, saves and other IPs independent |
-| 35 | `reports unavailable when the configured database refuses connections` | [router.test.ts](apps/api/tests/reports/router.test.ts) | Report API | Connection refused with mail configured | Both availability flags false, no mail |
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 31 | `rejects untrusted origins, oversized requests and unavailable storage` | Wrong origin, large body or missing store. 403, 413 or unavailable without persisting |
+| 32 | `recomputes, deduplicates and reads a privacy-filtered report after edits` | Replay a save, then change its input. Stable ID on replay, conflict on change, only allowed snapshot fields readable |
+| 33 | `stores a private lead before delivery and retries failures with one stable key` | Simulate failure then concurrent resubmission. One private lead, stable mail key and terminal acceptance |
+| 34 | `never claims delivery without a configured mailer and rejects invalid contacts` | No mailer or invalid contact. Reject bad inputs, distinguish unavailable from unrequested email |
+| 35 | `bounds readiness while waiting for a pool slot and recovers after release` | Exhaust the pool and issue parallel probes. One bounded pending query and readiness recovers |
+| 36 | `limits concurrent contact attempts by network and operation` | Race requests from one network. Five contacts admitted, saves and other IPs independent |
+| 37 | `reports unavailable when the configured database refuses connections` | Connection refused with mail configured. Both availability flags false, no mail |
 
 ### Number formatting
 
-[apps/web/tests/display.test.ts](apps/web/tests/display.test.ts)
+[apps/web/tests/display.test.ts](apps/web/tests/display.test.ts) · 4 cases
 
-| ID | Test name | File | Feature | Scenario | Expected behavior |
-| ---: | --- | --- | --- | --- | --- |
-| 36 | `finds a common precision for sub-cent workloads instead of adding rounded prices` | [display.test.ts](apps/web/tests/display.test.ts) | Display | Two $0.006 rows | Display $0.012 total and $0.006 lines |
-| 37 | `formats small charges and negative changes without floating-point conversion` | [display.test.ts](apps/web/tests/display.test.ts) | Display | Tiny, negative and zero amounts | Preserve smallest unit, minus sign and cents |
-| 38 | `reconciles visible technical and optional amounts separately` | [display.test.ts](apps/web/tests/display.test.ts) | Display | Technical estimate plus optional offer | Displayed amounts reconcile separately |
-| 39 | `distinguishes blank, invalid and grouped counts from zero` | [display.test.ts](apps/web/tests/display.test.ts) | Display | Blank, zero, grouped and malformed strings | Missing, 0, parsed integer or NaN respectively |
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 38 | `finds a common precision for sub-cent workloads instead of adding rounded prices` | Two $0.006 rows. Display $0.012 total and $0.006 lines |
+| 39 | `formats small charges and negative changes without floating-point conversion` | Tiny, negative and zero amounts. Preserve smallest unit, minus sign and cents |
+| 40 | `reconciles visible technical and optional amounts separately` | Technical estimate plus optional offer. Displayed amounts reconcile separately |
+| 41 | `distinguishes blank, invalid and grouped counts from zero` | Blank, zero, grouped and malformed strings. Missing, 0, parsed integer or NaN respectively |
 
 ### Local editor storage
 
-[apps/web/tests/drafts.test.ts](apps/web/tests/drafts.test.ts)
+[apps/web/tests/drafts.test.ts](apps/web/tests/drafts.test.ts) · 6 cases
 
-| ID | Test name | File | Feature | Scenario | Expected behavior |
-| ---: | --- | --- | --- | --- | --- |
-| 40 | `round trips multiple rows and their assumptions` | [drafts.test.ts](apps/web/tests/drafts.test.ts) | Drafts | Serialize and reload multiple drafts | All fields survive |
-| 41 | `preserves blanks and identifies the affected row` | [drafts.test.ts](apps/web/tests/drafts.test.ts) | Drafts | One unfinished row | Keep blanks and associate validation with the row |
-| 42 | `rejects corrupt or enriched storage` | [drafts.test.ts](apps/web/tests/drafts.test.ts) | Drafts | Malformed or extra stored data | Reject restoration |
-| 43 | `restores sample provenance without sending it to the engine` | [drafts.test.ts](apps/web/tests/drafts.test.ts) | Drafts | Sample metadata round trip | Local flag survives, engine projection excludes it |
-| 44 | `recognizes original samples in older local drafts` | [drafts.test.ts](apps/web/tests/drafts.test.ts) | Drafts | Legacy rows without flags | Recognize unchanged samples in place |
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 42 | `round trips multiple rows and their assumptions` | Serialize and reload multiple drafts. All fields survive |
+| 43 | `preserves blanks and identifies the affected row` | One unfinished row. Keep blanks and associate validation with the row |
+| 44 | `rejects corrupt or enriched storage` | Malformed or extra stored data. Reject restoration |
+| 45 | `restores sample provenance without sending it to the engine` | Sample metadata round trip. Local flag survives, engine projection excludes it |
+| 46 | `recognizes original samples in older local drafts` | Legacy rows without flags. Recognize unchanged samples in place |
+| 47 | `upgrades stored rows without quality settings and retains a later explicit choice` | An old draft gets secure defaults while an explicit later choice survives restoration. |
 
 ### Private draft reuse
 
-[apps/web/tests/intake-client.test.ts](apps/web/tests/intake-client.test.ts)
+[apps/web/tests/intake-client.test.ts](apps/web/tests/intake-client.test.ts) · 5 cases
 
-| ID | Test name | File | Feature | Scenario | Expected behavior |
-| ---: | --- | --- | --- | --- | --- |
-| 45 | `reuses only identical, version-matched data in one session for under 30 minutes` | [intake-client.test.ts](apps/web/tests/intake-client.test.ts) | Session | Reuse a draft while changing text, time or version | Hit only before expiry with matching digest |
-| 46 | `clears the cache after reload even when the user never asks for a second draft` | [intake-client.test.ts](apps/web/tests/intake-client.test.ts) | Session | Reload with a cached draft | Clear at original deadline even without a second request |
-| 47 | `disables extraction on a public site without a secure API origin` | [intake-client.test.ts](apps/web/tests/intake-client.test.ts) | Session | Public host with missing or insecure API | No paid request |
-| 48 | `does not store invalid output` | [intake-client.test.ts](apps/web/tests/intake-client.test.ts) | Session | Invalid extraction | No cached result |
-| 49 | `keeps unresolved periods, model, and token counts blank and preserves explicit zeroes` | [intake-client.test.ts](apps/web/tests/intake-client.test.ts) | Session | Unknown quantities and explicit zero | Review shows blanks and keeps zero |
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 48 | `reuses only identical, version-matched data in one session for under 30 minutes` | Reuse a draft while changing text, time or version. Hit only before expiry with matching digest |
+| 49 | `clears the cache after reload even when the user never asks for a second draft` | Reload with a cached draft. Clear at original deadline even without a second request |
+| 50 | `disables extraction on a public site without a secure API origin` | Public host with missing or insecure API. No paid request |
+| 51 | `does not store invalid output` | Invalid extraction. No cached result |
+| 52 | `keeps unresolved periods, model, and token counts blank and preserves explicit zeroes` | Unknown quantities and explicit zero. Review shows blanks and keeps zero |
+
+### Guided language and activity profiles
+
+[apps/web/tests/usage-profiles.test.ts](apps/web/tests/usage-profiles.test.ts) · 7 cases
+
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 53 | `keeps a Google Cloud coding session distinct from a named model or an API request` | A cloud platform alone gives no billable model. |
+| 54 | `respects a combined session total without guessing a split, period or model` | A stated total survives while unclear identity and split stay unresolved. |
+| 55 | `carries supported quantities and asks for fractional time conversions` | Convert known units and leave fractional conversions open for review. |
+| 56 | `distinguishes individual, aggregate and ambiguous audience counts` | 100 × 12 differs from 200 across 100 people. A bare pair of counts needs confirmation. |
+| 57 | `converts minutes and mixed durations without guessing between alternatives` | Handle 30 minutes, 90 minutes and mixed hours. Reject competing durations. |
+| 58 | `binds each token count to its local scope instead of the activity period` | Keep 12 sessions separate from the scope of the 62,000-token figure. |
+| 59 | `does not read each month as each person or assume the upper end of a range` | A time modifier cannot multiply the audience. Recognize compact and fractional time formats. |
+
+### Task benchmarks and score units
+
+[packages/engine/tests/benchmarks.test.ts](packages/engine/tests/benchmarks.test.ts) · 8 cases
+
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 60 | `covers every task and restricts scores to the verified catalog releases` | Count exact release matches by task. Exclude unsuffixed Flash results. |
+| 61 | `uses the task's own score even when the same pair reverses order` | Carbon improves chat but falls below Hydrogen for supplied-document answers. |
+| 62 | `keeps judge ratings on a ten-point scale and caps balanced losses at half a point` | A 0.13-point decrease is within Balanced. A 0.83-point decrease fails. |
+| 63 | `never subtracts two ratings from different evaluations of the combined task` | Two different Fronset tests cannot establish one score delta. |
+| 64 | `preserves the Chat score and source in a saved report` | Round-trip the snapshot and compare the rating and source with local optimization. |
+| 65 | `preserves the Classification / extraction score and source in a saved report` | Round-trip the snapshot and compare the rating and source with local optimization. |
+| 66 | `preserves the Summarisation score and source in a saved report` | Round-trip the snapshot and compare the rating and source with local optimization. |
+| 67 | `preserves the RAG / Q&A score and source in a saved report` | Round-trip the snapshot and compare the rating and source with local optimization. |
 
 ### Billing and allocation
 
-[packages/engine/tests/billing.test.ts](packages/engine/tests/billing.test.ts)
+[packages/engine/tests/billing.test.ts](packages/engine/tests/billing.test.ts) · 11 cases
 
-| ID | Test name | File | Feature | Scenario | Expected behavior |
-| ---: | --- | --- | --- | --- | --- |
-| 50 | `bills 500 requests online and 500 in batch` | [billing.test.ts](packages/engine/tests/billing.test.ts) | **Billing** | Half of 1,000 requests can wait | $1.50 split and $0.65 in the batch cache variant |
-| 51 | `keeps warm online traffic when batching loses reuse` | [billing.test.ts](packages/engine/tests/billing.test.ts) | **Billing** | 90% online hits | Zero batched, $0.34 total |
-| 52 | `rejects costly writes and forces a cold start` | [billing.test.ts](packages/engine/tests/billing.test.ts) | **Billing** | Low hits then nominal 100% hits | Avoid costly writes and charge at least one cold prefix |
-| 53 | `rejects invalid percentages, context, missing numbers and injected savings` | [billing.test.ts](packages/engine/tests/billing.test.ts) | Billing | Out-of-range or injected row fields | Reject bad rows and accept valid controls |
-| 54 | `uses whole-request long pricing and separate peak assumptions` | [billing.test.ts](packages/engine/tests/billing.test.ts) | **Billing** | Haiku around 100,000 inputs and DeepSeek time mix | Apply correct whole-request band and weighted rate |
-| 55 | `skips expensive storage, including when there is only one request` | [billing.test.ts](packages/engine/tests/billing.test.ts) | Billing | Storage exceeds reuse benefit | Prefer plain processing even for a single request |
-| 56 | `charges the unique suffix and output once on cache hits` | [billing.test.ts](packages/engine/tests/billing.test.ts) | **Billing** | Partially repeated prompt | Bill suffix and output once with correct prefix reads and writes |
-| 57 | `keeps an existing warm cache in the baseline` | [billing.test.ts](packages/engine/tests/billing.test.ts) | Billing | Existing online caching | $0.34 baseline with no new saving |
-| 58 | `retains the two-request optimum when a third request can wait` | [billing.test.ts](packages/engine/tests/billing.test.ts) | Billing | Raise delay from 20% to 30% for ten requests | Two batches remain optimal at $0.0124 |
-| 59 | `matches every feasible split and never costs more as delay tolerance grows` | [billing.test.ts](packages/engine/tests/billing.test.ts) | Billing | Sweep delay from 0 to 100 against exhaustive enumeration | Equal minimum at every setting and no increase |
-| 60 | `finds an intermediate optimum at billion-request scale` | [billing.test.ts](packages/engine/tests/billing.test.ts) | Billing | One billion requests and 50% tolerance | 499,999,998 batched with fewer than 20 evaluations |
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 68 | `bills 500 requests online and 500 in batch` | Half of 1,000 requests can wait. $1.50 split and $0.65 in the batch cache variant |
+| 69 | `keeps warm online traffic when batching loses reuse` | 90% online hits. Zero batched, $0.34 total |
+| 70 | `rejects costly writes and forces a cold start` | Low hits then nominal 100% hits. Avoid costly writes and charge at least one cold prefix |
+| 71 | `rejects invalid percentages, context, missing numbers and injected savings` | Out-of-range or injected row fields. Reject bad rows and accept valid controls |
+| 72 | `uses whole-request long pricing and separate peak assumptions` | Haiku around 100,000 inputs and DeepSeek time mix. Apply correct whole-request band and weighted rate |
+| 73 | `skips expensive storage, including when there is only one request` | Storage exceeds reuse benefit. Prefer plain processing even for a single request |
+| 74 | `charges the unique suffix and output once on cache hits` | Partially repeated prompt. Bill suffix and output once with correct prefix reads and writes |
+| 75 | `keeps an existing warm cache in the baseline` | Existing online caching. $0.34 baseline with no new saving |
+| 76 | `retains the two-request optimum when a third request can wait` | Raise delay from 20% to 30% for ten requests. Two batches remain optimal at $0.0124 |
+| 77 | `matches every feasible split and never costs more as delay tolerance grows` | Sweep delay from 0 to 100 against exhaustive enumeration. Equal minimum at every setting and no increase |
+| 78 | `finds an intermediate optimum at billion-request scale` | One billion requests and 50% tolerance. 499,999,998 batched with fewer than 20 evaluations |
+
+### Capability and application checks
+
+[packages/engine/tests/capability.test.ts](packages/engine/tests/capability.test.ts) · 7 cases
+
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 79 | `distinguishes a score decrease from missing host evidence` | A lower published score and an untested hosted variant receive different reasons. |
+| 80 | `compares only like tasks and permits bounded losses only by explicit choice` | Compare the same evaluation and enforce the chosen tolerance. |
+| 81 | `keeps app constraints independent of savings and treats unknowns conservatively` | Even Maximum cannot bypass an editor restriction. |
+| 82 | `keeps Hydrogen by default and never borrows another endpoint's score` | The $23.328 baseline stays intact under Preserve. The direct score cannot transfer to Together. |
+| 83 | `keeps same-model savings and counts only real confirmed partial routes when switching is off` | Keep eligible cache and batch savings and exclude a 100% route when switching is disabled. |
+| 84 | `allows a verified gain and permits a 0.50 point drop only in balanced or maximum mode` | Check tier floors and the approved editor list before ranking alternatives. |
+| 85 | `defaults legacy inputs safely and freezes the report's original basis` | New inputs receive defaults. Historical snapshots without an assessment remain readable. |
 
 ### Catalog and evidence
 
-[packages/engine/tests/catalog.test.ts](packages/engine/tests/catalog.test.ts)
+[packages/engine/tests/catalog.test.ts](packages/engine/tests/catalog.test.ts) · 4 cases
 
-| ID | Test name | File | Feature | Scenario | Expected behavior |
-| ---: | --- | --- | --- | --- | --- |
-| 61 | `keeps versions, primary sources and explicit task assessments together` | [catalog.test.ts](packages/engine/tests/catalog.test.ts) | Catalog | Inspect all catalog IDs and task profiles | Unique IDs, six hosts and HTTPS evidence links |
-| 62 | `maps only verified DeepSeek aliases to one billable model` | [catalog.test.ts](packages/engine/tests/catalog.test.ts) | Catalog | Try legacy direct and hosted names | Only approved aliases resolve directly, two direct entries |
-| 63 | `treats extraction and tool orchestration differently` | [catalog.test.ts](packages/engine/tests/catalog.test.ts) | Catalog | Luna extraction versus agents | Levels 2 and 0, unknown models score 0 |
-| 64 | `distinguishes direct evidence from inferred fit and missing support` | [catalog.test.ts](packages/engine/tests/catalog.test.ts) | Catalog | Inspect evidence and copied profiles | Separate guidance, benchmark, indirect and unverified |
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 86 | `keeps versions, primary sources and explicit task assessments together` | Inspect all catalog IDs and task profiles. Unique IDs, six hosts and HTTPS evidence links |
+| 87 | `maps only verified DeepSeek aliases to one billable model` | Try legacy direct and hosted names. Only approved aliases resolve directly, two direct entries |
+| 88 | `treats extraction and tool orchestration differently` | Luna extraction versus agents. Levels 2 and 0, unknown models score 0 |
+| 89 | `distinguishes direct evidence from inferred fit and missing support` | Inspect evidence and copied profiles. Separate guidance, benchmark, indirect and unverified |
+
+### Guided calculation and integer allocation
+
+[packages/engine/tests/guided.test.ts](packages/engine/tests/guided.test.ts) · 13 cases
+
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 90 | `prices 49,600 input and 12,400 output tokens without rounding per call or session` | Reconcile exact per-session and monthly amounts with ordinary billing. |
+| 91 | `keeps token and call totals exact for uneven and very large workloads` | Up to one billion calls need no more than three groups. |
+| 92 | `keeps tiny charges until the display boundary and accepts zero output` | Preserve small input costs when output is zero. |
+| 93 | `rejects invalid or unbillable assumptions { provider: 'OpenAI' }` | Reject the invalid input before returning any scenario. |
+| 94 | `rejects invalid or unbillable assumptions { model: 'unknown' }` | Reject the invalid input before returning any scenario. |
+| 95 | `rejects invalid or unbillable assumptions { unitsPerMonth: 0 }` | Reject the invalid input before returning any scenario. |
+| 96 | `rejects invalid or unbillable assumptions { callsPerUnit: 1.5 }` | Reject the invalid input before returning any scenario. |
+| 97 | `rejects invalid or unbillable assumptions { inputPercent: 101 }` | Reject the invalid input before returning any scenario. |
+| 98 | `rejects invalid or unbillable assumptions { unitsPerMonth: 100000000 }` | Reject the invalid input before returning any scenario. |
+| 99 | `rejects invalid or unbillable assumptions { tokensPerUnit: 20 }` | Reject the invalid input before returning any scenario. |
+| 100 | `rejects invalid or unbillable assumptions { callsPerUnit: 1, …(1) }` | The high case exceeds the output limit with one call and 200,000 middle tokens. |
+| 101 | `rejects invalid or unbillable assumptions { monthly: 12 }` | Reject the invalid input before returning any scenario. |
+| 102 | `preserves monthly and per-request budgets through every scenario and ordinary pricing` | Recover exact aggregate tokens for an uneven monthly budget and for repeated per-call budgets. |
 
 ### Single-model calculation
 
-[packages/engine/tests/index.test.ts](packages/engine/tests/index.test.ts)
+[packages/engine/tests/index.test.ts](packages/engine/tests/index.test.ts) · 14 cases
 
-| ID | Test name | File | Feature | Scenario | Expected behavior |
-| ---: | --- | --- | --- | --- | --- |
-| 65 | `matches the hand calculation for 100,000 requests` | [index.test.ts](packages/engine/tests/index.test.ts) | Legacy | 120M input and 30M output tokens | $225 total |
-| 66 | `keeps fractions of a cent until display` | [index.test.ts](packages/engine/tests/index.test.ts) | Legacy | A very small call | 5,250 nanodollars retained |
-| 67 | `charges only for input when there is no output` | [index.test.ts](packages/engine/tests/index.test.ts) | Legacy | No generated tokens | Only input charged |
-| 68 | `accepts a known zero volume and rejects missing volume` | [index.test.ts](packages/engine/tests/index.test.ts) | Legacy | Zero versus omitted request count | Zero costs nothing, missing rejected |
-| 69 | `accepts the exact context and output limits at maximum volume` | [index.test.ts](packages/engine/tests/index.test.ts) | Legacy | Maximum count at exact context and output boundaries | Exact 780,000,000,000,000,000 nanodollars |
-| 70 | `rejects invalid or untrusted fields {"inputTokens":0}` | [index.test.ts](packages/engine/tests/index.test.ts) | Legacy | {"inputTokens":0} | Reject legacy workload before pricing |
-| 71 | `rejects invalid or untrusted fields {"inputTokens":399701}` | [index.test.ts](packages/engine/tests/index.test.ts) | Legacy | {"inputTokens":399701} | Reject legacy workload before pricing |
-| 72 | `rejects invalid or untrusted fields {"outputTokens":128001}` | [index.test.ts](packages/engine/tests/index.test.ts) | Legacy | {"outputTokens":128001} | Reject legacy workload before pricing |
-| 73 | `rejects invalid or untrusted fields {"monthlyRequests":-1}` | [index.test.ts](packages/engine/tests/index.test.ts) | Legacy | {"monthlyRequests":-1} | Reject legacy workload before pricing |
-| 74 | `rejects invalid or untrusted fields {"monthlyRequests":1000000001}` | [index.test.ts](packages/engine/tests/index.test.ts) | Legacy | {"monthlyRequests":1000000001} | Reject legacy workload before pricing |
-| 75 | `rejects invalid or untrusted fields {"outputTokens":0.5}` | [index.test.ts](packages/engine/tests/index.test.ts) | Legacy | {"outputTokens":0.5} | Reject legacy workload before pricing |
-| 76 | `rejects invalid or untrusted fields {"provider":"Other"}` | [index.test.ts](packages/engine/tests/index.test.ts) | Legacy | {"provider":"Other"} | Reject legacy workload before pricing |
-| 77 | `rejects invalid or untrusted fields {"model":"unknown"}` | [index.test.ts](packages/engine/tests/index.test.ts) | Legacy | {"model":"unknown"} | Reject legacy workload before pricing |
-| 78 | `rejects invalid or untrusted fields {"price":0}` | [index.test.ts](packages/engine/tests/index.test.ts) | Legacy | {"price":0} | Reject legacy workload before pricing |
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 103 | `matches the hand calculation for 100,000 requests` | 120M input and 30M output tokens. $225 total |
+| 104 | `keeps fractions of a cent until display` | A very small call. 5,250 nanodollars retained |
+| 105 | `charges only for input when there is no output` | No generated tokens. Only input charged |
+| 106 | `accepts a known zero volume and rejects missing volume` | Zero versus omitted request count. Zero costs nothing, missing rejected |
+| 107 | `accepts the exact context and output limits at maximum volume` | Maximum count at exact context and output boundaries. Exact 780,000,000,000,000,000 nanodollars |
+| 108 | `rejects invalid or untrusted fields {"inputTokens":0}` | {"inputTokens":0}. Reject legacy workload before pricing |
+| 109 | `rejects invalid or untrusted fields {"inputTokens":399701}` | {"inputTokens":399701}. Reject legacy workload before pricing |
+| 110 | `rejects invalid or untrusted fields {"outputTokens":128001}` | {"outputTokens":128001}. Reject legacy workload before pricing |
+| 111 | `rejects invalid or untrusted fields {"monthlyRequests":-1}` | {"monthlyRequests":-1}. Reject legacy workload before pricing |
+| 112 | `rejects invalid or untrusted fields {"monthlyRequests":1000000001}` | {"monthlyRequests":1000000001}. Reject legacy workload before pricing |
+| 113 | `rejects invalid or untrusted fields {"outputTokens":0.5}` | {"outputTokens":0.5}. Reject legacy workload before pricing |
+| 114 | `rejects invalid or untrusted fields {"provider":"Other"}` | {"provider":"Other"}. Reject legacy workload before pricing |
+| 115 | `rejects invalid or untrusted fields {"model":"unknown"}` | {"model":"unknown"}. Reject legacy workload before pricing |
+| 116 | `rejects invalid or untrusted fields {"price":0}` | {"price":0}. Reject legacy workload before pricing |
 
 ### LLM output validation
 
-[packages/engine/tests/intake.test.ts](packages/engine/tests/intake.test.ts)
+[packages/engine/tests/intake.test.ts](packages/engine/tests/intake.test.ts) · 36 cases
 
-| ID | Test name | File | Feature | Scenario | Expected behavior |
-| ---: | --- | --- | --- | --- | --- |
-| 79 | `retains inferred fields and withholds ambiguous model and volume choices` | [intake.test.ts](packages/engine/tests/intake.test.ts) | **Validation** | Known model and a GPT-4-class job | Retain inferred flags and zeroes, withhold unknown ID and volume |
-| 80 | `keeps a single workload's model and recovers an explicit daily period` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Model and daily volume in different sentences | Retain exact ID and daily unit |
-| 81 | `prefers every day over provider period unknown` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Provider period unknown for 120 chats every day | Day wins, 3,650 monthly, stable on revalidation |
-| 82 | `prefers every day over provider period day` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Provider period day for 120 chats every day | Day wins, 3,650 monthly, stable on revalidation |
-| 83 | `prefers every day over provider period week` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Provider period week for 120 chats every day | Day wins, 3,650 monthly, stable on revalidation |
-| 84 | `prefers every day over provider period month` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Provider period month for 120 chats every day | Day wins, 3,650 monthly, stable on revalidation |
-| 85 | `prefers every day over provider period year` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Provider period year for 120 chats every day | Day wins, 3,650 monthly, stable on revalidation |
-| 86 | `resolves periods per workload and withholds conflicting units` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Weekly and monthly rows or conflicting period cues | 520 and 120 monthly, conflicts unresolved |
-| 87 | `leaves unclear volume descriptions for manual review` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Alternative or uncertain units | Leave period unknown |
-| 88 | `never rounds away annual requests or silently creates extra ones` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Nonintegral annual, weekly and daily averages | Leave fractions blank, preserve exact monthly integers |
-| 89 | `grounds the model and inferred host in the same passage as each workload` | [intake.test.ts](packages/engine/tests/intake.test.ts) | **Validation** | Support and tagging with copied ID, reordered rows | Only the support passage validates that ID |
-| 90 | `accepts repeated literals in distinct workloads but refuses to share one passage` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Repeated literal versus two claims on one passage | Accept separate evidence, clear shared claims |
-| 91 | `does not resolve an invented mention or fill missing identity` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Invented quote or missing identity | No invented model, retain only actual hints |
-| 92 | `accepts only the affirmed model in Support uses GPT-6 Luna, not GPT-5.4 mini.` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Direct contrast | Keep Luna and withhold the excluded mini |
-| 93 | `accepts only the affirmed model in Support does not use GPT-5.4 mini but uses GPT-6 Luna.` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Active denial | Keep Luna and withhold the excluded mini |
-| 94 | `accepts only the affirmed model in Support doesn’t use GPT-5.4 mini, it uses GPT-6 Luna.` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Contraction | Keep Luna and withhold the excluded mini |
-| 95 | `accepts only the affirmed model in Support uses GPT-6 Luna instead of GPT-5.4 mini.` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Instead of | Keep Luna and withhold the excluded mini |
-| 96 | `accepts only the affirmed model in Support uses GPT-6 Luna rather than GPT-5.4 mini.` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Rather than | Keep Luna and withhold the excluded mini |
-| 97 | `accepts only the affirmed model in GPT-5.4 mini is not used for support, GPT-6 Luna is.` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Passive denial | Keep Luna and withhold the excluded mini |
-| 98 | `handles negation separately in each workload` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Negation across two passages | Apply exclusion to its own workload |
-| 99 | `requires independent host evidence for a DeepSeek suggestion` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Direct host suggested without separate evidence | Require independent hosting cue |
-| 100 | `requires independent host evidence for a Together AI suggestion` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Together suggested without separate evidence | Require independent hosting cue |
-| 101 | `keeps hosting evidence local and preserves direct Flash aliases` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Mix hosting cues and legacy Flash ID | Keep each host local and accept the direct alias |
-| 102 | `requires a complete model phrase even when the extractor supplies a shorter quote` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | Partial family, path or version strings | Reject substrings but accept a separate exact phrase |
-| 103 | `rejects untrusted output {"model":"unknown"}` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | {"model":"unknown"} | Reject the entire multi-row draft |
-| 104 | `rejects untrusted output {"provider":"Google"}` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | {"provider":"Google"} | Reject the entire multi-row draft |
-| 105 | `rejects untrusted output {"prefix":-1}` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | {"prefix":-1} | Reject the entire multi-row draft |
-| 106 | `rejects untrusted output {"delay":101}` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | {"delay":101} | Reject the entire multi-row draft |
-| 107 | `rejects untrusted output {"requests":1.5}` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | {"requests":1.5} | Reject the entire multi-row draft |
-| 108 | `rejects untrusted output {"inputTokens":0}` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | {"inputTokens":0} | Reject the entire multi-row draft |
-| 109 | `rejects untrusted output {"price":0}` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | {"price":0} | Reject the entire multi-row draft |
-| 110 | `rejects untrusted output {"tier":2}` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | {"tier":2} | Reject the entire multi-row draft |
-| 111 | `rejects untrusted output {"savings":500}` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | {"savings":500} | Reject the entire multi-row draft |
-| 112 | `rejects untrusted output {"recommendation":"switch"}` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | {"recommendation":"switch"} | Reject the entire multi-row draft |
-| 113 | `rejects untrusted output {"inferred":["price"]}` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | {"inferred":["price"]} | Reject the entire multi-row draft |
-| 114 | `rejects untrusted output {}` | [intake.test.ts](packages/engine/tests/intake.test.ts) | Validation | task is undefined (omitted in JSON) | Reject the entire multi-row draft |
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 117 | `retains inferred fields and withholds ambiguous model and volume choices` | Known model and a GPT-4-class job. Retain inferred flags and zeroes, withhold unknown ID and volume |
+| 118 | `keeps a single workload's model and recovers an explicit daily period` | Model and daily volume in different sentences. Retain exact ID and daily unit |
+| 119 | `prefers every day over provider period unknown` | Provider period unknown for 120 chats every day. Day wins, 3,650 monthly, stable on revalidation |
+| 120 | `prefers every day over provider period day` | Provider period day for 120 chats every day. Day wins, 3,650 monthly, stable on revalidation |
+| 121 | `prefers every day over provider period week` | Provider period week for 120 chats every day. Day wins, 3,650 monthly, stable on revalidation |
+| 122 | `prefers every day over provider period month` | Provider period month for 120 chats every day. Day wins, 3,650 monthly, stable on revalidation |
+| 123 | `prefers every day over provider period year` | Provider period year for 120 chats every day. Day wins, 3,650 monthly, stable on revalidation |
+| 124 | `resolves periods per workload and withholds conflicting units` | Weekly and monthly rows or conflicting period cues. 520 and 120 monthly, conflicts unresolved |
+| 125 | `leaves unclear volume descriptions for manual review` | Alternative or uncertain units. Leave period unknown |
+| 126 | `never rounds away annual requests or silently creates extra ones` | Nonintegral annual, weekly and daily averages. Leave fractions blank, preserve exact monthly integers |
+| 127 | `grounds the model and inferred host in the same passage as each workload` | Support and tagging with copied ID, reordered rows. Only the support passage validates that ID |
+| 128 | `accepts repeated literals in distinct workloads but refuses to share one passage` | Repeated literal versus two claims on one passage. Accept separate evidence, clear shared claims |
+| 129 | `does not resolve an invented mention or fill missing identity` | Invented quote or missing identity. No invented model, retain only actual hints |
+| 130 | `accepts only the affirmed model in Support uses GPT-6 Luna, not GPT-5.4 mini.` | Direct contrast. Keep Luna and withhold the excluded mini |
+| 131 | `accepts only the affirmed model in Support does not use GPT-5.4 mini but uses GPT-6 Luna.` | Active denial. Keep Luna and withhold the excluded mini |
+| 132 | `accepts only the affirmed model in Support doesn’t use GPT-5.4 mini, it uses GPT-6 Luna.` | Contraction. Keep Luna and withhold the excluded mini |
+| 133 | `accepts only the affirmed model in Support uses GPT-6 Luna instead of GPT-5.4 mini.` | Instead of. Keep Luna and withhold the excluded mini |
+| 134 | `accepts only the affirmed model in Support uses GPT-6 Luna rather than GPT-5.4 mini.` | Rather than. Keep Luna and withhold the excluded mini |
+| 135 | `accepts only the affirmed model in GPT-5.4 mini is not used for support, GPT-6 Luna is.` | Passive denial. Keep Luna and withhold the excluded mini |
+| 136 | `handles negation separately in each workload` | Negation across two passages. Apply exclusion to its own workload |
+| 137 | `requires independent host evidence for a DeepSeek suggestion` | Direct host suggested without separate evidence. Require independent hosting cue |
+| 138 | `requires independent host evidence for a Together AI suggestion` | Together suggested without separate evidence. Require independent hosting cue |
+| 139 | `keeps hosting evidence local and preserves direct Flash aliases` | Mix hosting cues and legacy Flash ID. Keep each host local and accept the direct alias |
+| 140 | `requires a complete model phrase even when the extractor supplies a shorter quote` | Partial family, path or version strings. Reject substrings but accept a separate exact phrase |
+| 141 | `rejects untrusted output {"model":"unknown"}` | {"model":"unknown"}. Reject the entire multi-row draft |
+| 142 | `rejects untrusted output {"provider":"Google"}` | {"provider":"Google"}. Reject the entire multi-row draft |
+| 143 | `rejects untrusted output {"prefix":-1}` | {"prefix":-1}. Reject the entire multi-row draft |
+| 144 | `rejects untrusted output {"delay":101}` | {"delay":101}. Reject the entire multi-row draft |
+| 145 | `rejects untrusted output {"requests":1.5}` | {"requests":1.5}. Reject the entire multi-row draft |
+| 146 | `rejects untrusted output {"inputTokens":0}` | {"inputTokens":0}. Reject the entire multi-row draft |
+| 147 | `rejects untrusted output {"price":0}` | {"price":0}. Reject the entire multi-row draft |
+| 148 | `rejects untrusted output {"tier":2}` | {"tier":2}. Reject the entire multi-row draft |
+| 149 | `rejects untrusted output {"savings":500}` | {"savings":500}. Reject the entire multi-row draft |
+| 150 | `rejects untrusted output {"recommendation":"switch"}` | {"recommendation":"switch"}. Reject the entire multi-row draft |
+| 151 | `rejects untrusted output {"inferred":["price"]}` | {"inferred":["price"]}. Reject the entire multi-row draft |
+| 152 | `rejects untrusted output {}` | task is undefined (omitted in JSON). Reject the entire multi-row draft |
 
-### Plan selection and attribution
+### Plan selection and double counting
 
-[packages/engine/tests/plans.test.ts](packages/engine/tests/plans.test.ts)
+[packages/engine/tests/plans.test.ts](packages/engine/tests/plans.test.ts) · 12 cases
 
-| ID | Test name | File | Feature | Scenario | Expected behavior |
-| ---: | --- | --- | --- | --- | --- |
-| 115 | `reconciles $100 → $60 → $50 with no double counting and a separate $10 commitment` | [plans.test.ts](packages/engine/tests/plans.test.ts) | **Optimizer** | $100 baseline, $60 switch, $50 batch and ineligible prefix | $40 switch + $10 batch, zero route/cache, $600 annual, $40 after commitment |
-| 116 | `conserves integer requests and never credits both routing and switching` | [plans.test.ts](packages/engine/tests/plans.test.ts) | Optimizer | Compare unconfirmed pilot and confirmed 30% route | Keep pilot separate, allocate 70,003 + 30,000 and zero switch credit |
-| 117 | `does not resell existing discounts or stack the commercial offer` | [plans.test.ts](packages/engine/tests/plans.test.ts) | Optimizer | Original negotiated rates or existing batch | No repeated discount, no invented saving |
-| 118 | `preserves negative changes and blocks incomplete totals` | [plans.test.ts](packages/engine/tests/plans.test.ts) | Optimizer | Force a higher floor with and without switch permission | Show $40 increase or withhold aggregate |
-| 119 | `filters context, output, and incompatible batch cache rates` | [plans.test.ts](packages/engine/tests/plans.test.ts) | Optimizer | Narrow replacement or incompatible reuse | Exclude oversize options and suppress batch reads |
-| 120 | `sums before rounding and changes only tagging when delay tolerance changes` | [plans.test.ts](packages/engine/tests/plans.test.ts) | Optimizer | Compare live-only tagging against sample | Support unchanged, $25 delta and exact reconciliation |
-| 121 | `uses strict thresholds without rounding` | [plans.test.ts](packages/engine/tests/plans.test.ts) | Optimizer | One unit around $50 and $1,000 | Alerts below, ordinary at both boundaries, call above |
-| 122 | `applies commitment to only the new destination of a mixed-rate route` | [plans.test.ts](packages/engine/tests/plans.test.ts) | Optimizer | Mixed route with negotiated original rate | Apply 20% only to new eligible spend |
-| 123 | `shows negative switching value when losing a negotiated rate` | [plans.test.ts](packages/engine/tests/plans.test.ts) | Optimizer | Switch sacrifices negotiated discount | −$5 switch plus $10 batch equals $5 saved |
-| 124 | `deduplicates hosts in the comparison while pricing both endpoints` | [plans.test.ts](packages/engine/tests/plans.test.ts) | Optimizer | Same Flash family at two hosts | Evaluate both, show one full-model alternative |
-| 125 | `explains the $49.50 to $34.00 reversal using the actual batch counts` | [plans.test.ts](packages/engine/tests/plans.test.ts) | Optimizer | Warm cache beats 50,000 batches | Recommend moving them online and explain $15.50 saving |
-| 126 | `distinguishes a batch increase from unchanged batch volume` | [plans.test.ts](packages/engine/tests/plans.test.ts) | Optimizer | Increased batch versus equal batch volume | Describe 30,000 moving to batch or prefix reuse respectively |
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 153 | `reconciles $100 → $60 → $50 with no double counting and a separate $10 commitment` | $100 baseline, $60 switch, $50 batch and ineligible prefix. $40 switch + $10 batch, zero route/cache, $600 annual, $40 after commitment |
+| 154 | `conserves integer requests and never credits both routing and switching` | Compare unconfirmed pilot and confirmed 30% route. Keep pilot separate, allocate 70,003 + 30,000 and zero switch credit |
+| 155 | `does not resell existing discounts or stack the commercial offer` | Original negotiated rates or existing batch. No repeated discount, no invented saving |
+| 156 | `preserves negative changes and blocks incomplete totals` | Force a higher floor with and without switch permission. Show $40 increase or withhold aggregate |
+| 157 | `filters context, output, and incompatible batch cache rates` | Narrow replacement or incompatible reuse. Exclude oversize options and suppress batch reads |
+| 158 | `sums before rounding and changes only tagging when delay tolerance changes` | Maximum pricing yields a $25 difference when delay changes. Verify exact reconciliation. |
+| 159 | `uses strict thresholds without rounding` | One unit around $50 and $1,000. Alerts below, ordinary at both boundaries, call above |
+| 160 | `applies commitment to only the new destination of a mixed-rate route` | Mixed route with negotiated original rate. Apply 20% only to new eligible spend |
+| 161 | `shows negative switching value when losing a negotiated rate` | Switch sacrifices negotiated discount. −$5 switch plus $10 batch equals $5 saved |
+| 162 | `deduplicates hosts in the comparison while pricing both endpoints` | Same Flash family at two hosts. Evaluate both, show one full-model alternative |
+| 163 | `explains the $49.50 to $34.00 reversal using the actual batch counts` | Warm cache beats 50,000 batches. Recommend moving them online and explain $15.50 saving |
+| 164 | `distinguishes a batch increase from unchanged batch volume` | Increased batch versus equal batch volume. Describe 30,000 moving to batch or prefix reuse respectively |
 
-### Snapshot contracts
+### Public snapshot contracts
 
-[packages/engine/tests/reports.test.ts](packages/engine/tests/reports.test.ts)
+[packages/engine/tests/reports.test.ts](packages/engine/tests/reports.test.ts) · 3 cases
 
-| ID | Test name | File | Feature | Scenario | Expected behavior |
-| ---: | --- | --- | --- | --- | --- |
-| 127 | `returns only allowed inputs and exact frozen amounts` | [reports.test.ts](packages/engine/tests/reports.test.ts) | Snapshot | Serialize and restore a snapshot | No private labels, exact $534.92 saving |
-| 128 | `reads retired IDs without repricing and retains missing plans` | [reports.test.ts](packages/engine/tests/reports.test.ts) | Snapshot | Load a historical model and an infeasible plan | Preserve old version, retired ID and missing winner |
-| 129 | `separates report inputs from consent and private fields` | [reports.test.ts](packages/engine/tests/reports.test.ts) | Snapshot | Inject totals or private data into a report | Reject extras, normalize contact email and require intent |
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 165 | `returns only allowed inputs and exact frozen amounts` | With Maximum, keep the exact $534.92 saving and remove identifying labels. |
+| 166 | `reads retired IDs without repricing and retains missing plans` | Load a historical model and an infeasible plan. Preserve old version, retired ID and missing winner |
+| 167 | `separates report inputs from consent and private fields` | Inject totals or private data into a report. Reject extras, normalize contact email and require intent |
+
+## Playwright on desktop and phone
+
+### Application and benchmark controls
+
+[apps/web/tests/browser/capability.e2e.ts](apps/web/tests/browser/capability.e2e.ts) · 3 cases
+
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 168 | `compares like benchmarks, enforces app access and restores both choices` | The comparison explains rejected models and persists the selected app and strategy. |
+| 169 | `keeps unconfirmed routing out of savings and lets a visitor review it without a full switch` | A pilot contributes $0 until confirmation. An editor restriction removes an incompatible route. |
+| 170 | `shows native scores and benchmark sources for each additional workload` | Changing tasks replaces the rating and evidence link together. |
 
 ### Estimator interactions
 
-[apps/web/tests/browser/estimator.e2e.ts](apps/web/tests/browser/estimator.e2e.ts)
+[apps/web/tests/browser/estimator.e2e.ts](apps/web/tests/browser/estimator.e2e.ts) · 6 cases
 
-| ID | Test name | File | Feature | Scenario | Expected behavior |
-| ---: | --- | --- | --- | --- | --- |
-| 130 | `only tagging changes when the delay share changes` | [estimator.e2e.ts](apps/web/tests/browser/estimator.e2e.ts) | Editor | Remove delay tolerance and inspect evidence | Tagging doubles to $50, support unchanged, Edit focuses name |
-| 131 | `preserves incomplete rows across reload, handles invalid values and resets` | [estimator.e2e.ts](apps/web/tests/browser/estimator.e2e.ts) | Editor | Duplicate and reload a blank row, then reset | Retain blanks, show bounds and restore sample |
-| 132 | `separates the pilot and resolves legacy versions` | [estimator.e2e.ts](apps/web/tests/browser/estimator.e2e.ts) | Editor | Confirm pilot, choose legacy Flash, require frontier | Route 30,000, resolve alias and suppress blocked totals |
-| 133 | `survives disabled local storage` | [estimator.e2e.ts](apps/web/tests/browser/estimator.e2e.ts) | Editor | Simulate unavailable local storage | Warn and keep in-memory estimation working |
-| 134 | `explains why 50,000 batched requests should move online` | [estimator.e2e.ts](apps/web/tests/browser/estimator.e2e.ts) | Editor | Online hit rate exceeds batch hit rate | Explain moving 50,000 online and $49.50 to $34.00 change |
-| 135 | `shows task-specific evidence and labels inferred tiers` | [estimator.e2e.ts](apps/web/tests/browser/estimator.e2e.ts) | Editor | Expand comparisons and hosted evidence | Show direct guidance and label indirect evidence |
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 171 | `only tagging changes when the delay share changes` | With Maximum, changing delay doubles tagging from $25 to $50. Support stays unchanged. |
+| 172 | `preserves incomplete rows across reload, handles invalid values and resets` | Duplicate and reload a blank row, then reset. Retain blanks, show bounds and restore sample |
+| 173 | `separates the pilot and resolves legacy versions` | Confirm pilot, choose legacy Flash, require frontier. Route 30,000, resolve alias and suppress blocked totals |
+| 174 | `survives disabled local storage` | Simulate unavailable local storage. Warn and keep in-memory estimation working |
+| 175 | `explains why 50,000 batched requests should move online` | Online hit rate exceeds batch hit rate. Explain moving 50,000 online and $49.50 to $34.00 change |
+| 176 | `shows task-specific evidence and labels inferred tiers` | Expand comparisons and hosted evidence. Show direct guidance and label indirect evidence |
+
+### Guided scenario review
+
+[apps/web/tests/browser/guided.e2e.ts](apps/web/tests/browser/guided.e2e.ts) · 10 cases
+
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 177 | `estimates a routine locally and only transfers the reviewed middle scenario` | The default stays Middle. Three hours daily becomes 900 calls and $19.44 without an intake request. |
+| 178 | `preserves a combined session total, supports corrections and protects manual work` | Editing call counts keeps 62,000 tokens. Cancel and transfer both protect existing work. |
+| 179 | `uses validated AI hints once and refuses an unsupported model claim` | An ungrounded model stays unresolved despite a usable task hint. |
+| 180 | `keeps the local questions available after a budget rejection` | A budget rejection leaves local estimation available. |
+| 181 | `lets incomplete AI drafts try the guide without losing precise edits` | Switching paths preserves unfinished manual work. |
+| 182 | `asks how often each customer chats and discards that basis when switching activities` | 500 customers require an activity frequency. A change of unit clears the previous count. |
+| 183 | `reviews individual volume before converting chats to requests` | 100 × 12 yields 1,200 chats and 3,600 API calls. |
+| 184 | `uses the selected Low scenario for the bill and editable rows` | The low case transfers 120 calls with 2,480 input tokens each. |
+| 185 | `uses the selected High scenario for the bill and editable rows` | The high case transfers 120 calls with 9,920 input tokens each and retains sub-cent precision. |
+| 186 | `prices five calls per half-hour and preserves a whole month's token budget` | 30 minutes daily means 150 calls. Summing the resulting rows recovers 62,000 tokens. |
 
 ### AI review interactions
 
-[apps/web/tests/browser/intake.e2e.ts](apps/web/tests/browser/intake.e2e.ts)
+[apps/web/tests/browser/intake.e2e.ts](apps/web/tests/browser/intake.e2e.ts) · 10 cases
 
-| ID | Test name | File | Feature | Scenario | Expected behavior |
-| ---: | --- | --- | --- | --- | --- |
-| 136 | `requires review of every row and appends only after explicit confirmation` | [intake.e2e.ts](apps/web/tests/browser/intake.e2e.ts) | Review | Review multi-row suggestion with an ambiguous model | Preserve original until all rows are valid and confirmed |
-| 137 | `cancel preserves manual edits, exact resubmission reuses the draft and reset clears it` | [intake.e2e.ts](apps/web/tests/browser/intake.e2e.ts) | Review | Cancel and resubmit identical text | Manual edit preserved, draft reused, reset clears cache |
-| 138 | `uses the explicit daily count in the reviewed draft and final bill` | [intake.e2e.ts](apps/web/tests/browser/intake.e2e.ts) | Review | Review 120 daily chats | 3,650 monthly and $41.55 bill |
-| 139 | `leaves a negated model and its host unselected` | [intake.e2e.ts](apps/web/tests/browser/intake.e2e.ts) | Review | Provider selects negated model | No preselected excluded model |
-| 140 | `requires an explicit host and hosted model for shared Flash names` | [intake.e2e.ts](apps/web/tests/browser/intake.e2e.ts) | Review | Ambiguous Flash, then choose Together | Explicit host required, $43.20 current cost |
-| 141 | `shows the original annual volume and the effect of the user's monthly choice` | [intake.e2e.ts](apps/web/tests/browser/intake.e2e.ts) | Review | Four yearly requests, choose one monthly | Show 0.333 average and twelve projected annual requests |
-| 142 | `explains a timeout and preserves even unfinished manual entries` | [intake.e2e.ts](apps/web/tests/browser/intake.e2e.ts) | Review | Timeout with unfinished field | Show timeout, retain name and blank tokens |
-| 143 | `replaces untouched examples by default after review` | [intake.e2e.ts](apps/web/tests/browser/intake.e2e.ts) | Review | Confirm with unedited sample | Default to replacing both examples |
-| 144 | `keeps manual work alongside a confirmed draft and drops only untouched examples` | [intake.e2e.ts](apps/web/tests/browser/intake.e2e.ts) | Review | Mix sample and personal edits | Retain personal row, drop untouched example |
-| 145 | `keeps an untouched sample replaceable through numeric focus and blur` | [intake.e2e.ts](apps/web/tests/browser/intake.e2e.ts) | Review | Tab through grouped volume | No saved edit, reviewed row replaces sample |
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 187 | `requires review of every row and appends only after explicit confirmation` | Review multi-row suggestion with an ambiguous model. Preserve original until all rows are valid and confirmed |
+| 188 | `cancel preserves manual edits, exact resubmission reuses the draft and reset clears it` | Cancel and resubmit identical text. Manual edit preserved, draft reused, reset clears cache |
+| 189 | `uses the explicit daily count in the reviewed draft and final bill` | Review 120 daily chats. 3,650 monthly and $41.55 bill |
+| 190 | `leaves a negated model and its host unselected` | Provider selects negated model. No preselected excluded model |
+| 191 | `requires an explicit host and hosted model for shared Flash names` | Ambiguous Flash, then choose Together. Explicit host required, $43.20 current cost |
+| 192 | `shows the original annual volume and the effect of the user's monthly choice` | Four yearly requests, choose one monthly. Show 0.333 average and twelve projected annual requests |
+| 193 | `explains a timeout and preserves even unfinished manual entries` | Timeout with unfinished field. Show timeout, retain name and blank tokens |
+| 194 | `replaces untouched examples by default after review` | Confirm with unedited sample. Default to replacing both examples |
+| 195 | `keeps manual work alongside a confirmed draft and drops only untouched examples` | Mix sample and personal edits. Retain personal row, drop untouched example |
+| 196 | `keeps an untouched sample replaceable through numeric focus and blur` | Tab through grouped volume. No saved edit, reviewed row replaces sample |
 
 ### Navigation and layout
 
-[apps/web/tests/browser/navigation.e2e.ts](apps/web/tests/browser/navigation.e2e.ts)
+[apps/web/tests/browser/navigation.e2e.ts](apps/web/tests/browser/navigation.e2e.ts) · 3 cases
 
-| ID | Test name | File | Feature | Scenario | Expected behavior |
-| ---: | --- | --- | --- | --- | --- |
-| 146 | `keeps the estimate within reach while editing on a narrow screen` | [navigation.e2e.ts](apps/web/tests/browser/navigation.e2e.ts) | Navigation | Jump to estimate and back, tighten quality | Focus follows navigation, show increase then current bill only |
-| 147 | `recovers a collapsed advanced error and focuses a newly added workload` | [navigation.e2e.ts](apps/web/tests/browser/navigation.e2e.ts) | Navigation | Hide invalid cache choice, then add row | Reveal and focus checkbox, then new name |
-| 148 | `keeps long amounts legible and chart rows aligned on small screens` | [navigation.e2e.ts](apps/web/tests/browser/navigation.e2e.ts) | Navigation | Mix one billion requests and fractional savings | Keep $272,435,250.024 legible, align chart and avoid overflow |
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 197 | `keeps the estimate within reach while editing on a narrow screen` | Jump to estimate and back, tighten quality. Focus follows navigation, show increase then current bill only |
+| 198 | `recovers a collapsed advanced error and focuses a newly added workload` | Hide invalid cache choice, then add row. Reveal and focus checkbox, then new name |
+| 199 | `keeps long amounts legible and chart rows aligned on small screens` | Mix one billion requests and fractional savings. Keep $272,435,250.024 legible, align chart and avoid overflow |
 
 ### Sharing and delivery
 
-[apps/web/tests/browser/reports.e2e.ts](apps/web/tests/browser/reports.e2e.ts)
+[apps/web/tests/browser/reports.e2e.ts](apps/web/tests/browser/reports.e2e.ts) · 8 cases
 
-| ID | Test name | File | Feature | Scenario | Expected behavior |
-| ---: | --- | --- | --- | --- | --- |
-| 149 | `offers a call or alerts without bundling consent` | [reports.e2e.ts](apps/web/tests/browser/reports.e2e.ts) | Sharing | Exercise both extremes of savings | Call and alerts remain separate opt-ins |
-| 150 | `checks contact availability before collecting private details` | [reports.e2e.ts](apps/web/tests/browser/reports.e2e.ts) | Sharing | Check availability before asking for details | Unavailable services give an honest fallback |
-| 151 | `retains a saved link and retries only the failed step` | [reports.e2e.ts](apps/web/tests/browser/reports.e2e.ts) | Sharing | Simulate failed contact after save | Reuse saved link and retry only failed action |
-| 152 | `saves privately, renders crawler metadata and forks a report without changing the original` | [reports.e2e.ts](apps/web/tests/browser/reports.e2e.ts) | **Sharing** | Save, capture contact, inspect crawler HTML, card and fork | No private fields, 1200 × 630 PNG, original and local inputs unchanged |
-| 153 | `ignores a late save response after reopening email` | [reports.e2e.ts](apps/web/tests/browser/reports.e2e.ts) | Sharing | Close during save and reopen | Old success cannot change the new form |
-| 154 | `ignores a late contact response after reopening email` | [reports.e2e.ts](apps/web/tests/browser/reports.e2e.ts) | Sharing | Close during contact and reopen | Old contact cannot complete the new form |
-| 155 | `ignores a late failure response after reopening email` | [reports.e2e.ts](apps/web/tests/browser/reports.e2e.ts) | Sharing | Close during a failing request and reopen | Old error cannot appear in the new form |
-| 156 | `isolates private API traffic and keeps the manual estimator usable without provider keys` | [reports.e2e.ts](apps/web/tests/browser/reports.e2e.ts) | Sharing | Real compiled API without provider keys | Restrict origin, return 503 for intake and preserve $509.92 manual result |
+| ID | Test | What it checks |
+| ---: | --- | --- |
+| 200 | `offers a call or alerts without bundling consent` | Exercise both extremes of savings. Call and alerts remain separate opt-ins |
+| 201 | `checks contact availability before collecting private details` | Check availability before asking for details. Unavailable services give an honest fallback |
+| 202 | `retains a saved link and retries only the failed step` | Simulate failed contact after save. Reuse saved link and retry only failed action |
+| 203 | `saves privately, renders crawler metadata and forks a report without changing the original` | Save, capture contact, inspect crawler HTML, card and fork. No private fields, 1200 × 630 PNG, original and local inputs unchanged |
+| 204 | `ignores a late save response after reopening email` | Close during save and reopen. Old success cannot change the new form |
+| 205 | `ignores a late contact response after reopening email` | Close during contact and reopen. Old contact cannot complete the new form |
+| 206 | `ignores a late failure response after reopening email` | Close during a failing request and reopen. Old error cannot appear in the new form |
+| 207 | `isolates private API traffic and keeps the manual estimator usable without provider keys` | Real compiled API without provider keys. Restrict origin, return 503 for intake and preserve $509.92 manual result |
