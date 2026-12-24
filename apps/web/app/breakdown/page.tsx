@@ -9,7 +9,15 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { optimize } from "@infarence/engine";
 import Breakdown from "../breakdown";
-import { examples, restore, storageKey, validate, type Draft } from "../drafts";
+import {
+  examples,
+  readMemoryDrafts,
+  restore,
+  storageKey,
+  validate,
+  writeMemoryDrafts,
+  type Draft,
+} from "../drafts";
 import { money, precision } from "../amounts";
 import { CurrencyPicker, useCurrency } from "../currency";
 import { SpotlightCard } from "../reactbits";
@@ -17,20 +25,32 @@ import { SpotlightCard } from "../reactbits";
 export default function BreakdownPage() {
   const router = useRouter();
   const { currency } = useCurrency();
-  const [rows, setRows] = useState<Draft[]>(() => examples());
-  const [ready, setReady] = useState(false);
+  const [rows, setRows] = useState<Draft[]>(() => readMemoryDrafts() ?? examples());
+  const [warning, setWarning] = useState("");
 
   useEffect(() => {
     queueMicrotask(() => {
       try {
         const raw = localStorage.getItem(storageKey);
         if (raw !== null) {
-          setRows(restore(raw));
+          const saved = restore(raw);
+          writeMemoryDrafts(saved);
+          setRows(saved);
+        } else {
+          const mem = readMemoryDrafts();
+          if (mem) {
+            setRows(mem);
+          }
         }
       } catch {
-        // Keep built-in examples if storage cannot be read.
+        const mem = readMemoryDrafts();
+        if (mem) {
+          setRows(mem);
+          setWarning("Device storage unavailable. Showing your in-session workloads.");
+        } else {
+          setWarning("Saved inputs could not be read. Showing the sample.");
+        }
       }
-      setReady(true);
     });
   }, []);
 
@@ -55,6 +75,7 @@ export default function BreakdownPage() {
         </div>
       </header>
       <main className="wrap full-breakdown">
+        {warning && <p role="alert">{warning}</p>}
         <div className="report-heading">
           <div>
             <h1>Full workload breakdown</h1>
@@ -65,11 +86,7 @@ export default function BreakdownPage() {
           </div>
           <CurrencyPicker />
         </div>
-        {!ready ? (
-          <p className="estimator-loading" role="status">
-            Loading workloads…
-          </p>
-        ) : !report ? (
+        {!report ? (
           <div className="panel editor">
             <h2>Incomplete workloads</h2>
             <p className="hint mt-2">

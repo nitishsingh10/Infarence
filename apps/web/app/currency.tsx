@@ -23,12 +23,14 @@ export const currencyCatalog: ReadonlyArray<{
 ];
 
 const storageKey = "infarence.currency";
+let memoryCode: CurrencyCode | null = null;
 
 type CurrencyState = {
   currency: CurrencyFormat;
   code: CurrencyCode;
   forex: ForexSnapshot | null;
   loading: boolean;
+  error: string;
   setCode: (next: CurrencyCode) => void;
 };
 
@@ -37,26 +39,47 @@ const CurrencyContext = createContext<CurrencyState>({
   code: "USD",
   forex: null,
   loading: false,
+  error: "",
   setCode: () => {},
 });
+
+function hasValidRate(data: ForexSnapshot | null, code: CurrencyCode) {
+  if (!data || data.rates?.USD !== 1) {
+    return false;
+  }
+  const rate = data.rates[code];
+  return typeof rate === "number" && Number.isFinite(rate) && rate > 0;
+}
 
 export function CurrencyProvider({ children }: { children: ReactNode }) {
   const [code, setCodeState] = useState<CurrencyCode>("USD");
   const [forex, setForex] = useState<ForexSnapshot | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const loadRates = useCallback(async () => {
+  const loadRates = useCallback(async (requestedCode: CurrencyCode) => {
     setLoading(true);
+    setError("");
     try {
       const res = await fetch("/api/forex", { cache: "no-store" });
       if (res.ok) {
         const data = (await res.json()) as ForexSnapshot;
-        if (data?.rates?.USD === 1) {
+        if (hasValidRate(data, requestedCode)) {
           setForex(data);
+          return;
         }
       }
+      throw new Error("FX unavailable");
     } catch {
-      // Keep USD cleanly if offline or aborted.
+      // Revert back to USD transparently so display code and numeric currency never diverge.
+      memoryCode = "USD";
+      setCodeState("USD");
+      setError(`Could not load ${requestedCode} exchange rate. Showing amounts in USD.`);
+      try {
+        localStorage.removeItem(storageKey);
+      } catch {
+        // Ignore storage failures.
+      }
     } finally {
       setLoading(false);
     }
@@ -64,42 +87,62 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     queueMicrotask(() => {
+      let initial = memoryCode;
       try {
         const saved = localStorage.getItem(storageKey);
-        if (saved && saved !== "USD" && currencyCatalog.some((c) => c.code === saved)) {
-          setCodeState(saved as CurrencyCode);
-          void loadRates();
+        if (saved && currencyCatalog.some((c) => c.code === saved)) {
+          initial = saved as CurrencyCode;
         }
       } catch {
-        // Ignore storage failures.
+        // Ignore storage failures and rely on memoryCode.
+      }
+      if (initial && initial !== "USD") {
+        setCodeState(initial);
+        void loadRates(initial);
       }
     });
   }, [loadRates]);
 
   function setCode(next: CurrencyCode) {
+    setError("");
+    memoryCode = next;
+    if (next === "USD") {
+      setCodeState("USD");
+      try {
+        localStorage.removeItem(storageKey);
+      } catch {
+        // Ignore storage failures.
+      }
+      return;
+    }
+
+    if (forex && !hasValidRate(forex, next)) {
+      void loadRates(next);
+      return;
+    }
+
     setCodeState(next);
     try {
-      if (next === "USD") {
-        localStorage.removeItem(storageKey);
-      } else {
-        localStorage.setItem(storageKey, next);
-      }
+      localStorage.setItem(storageKey, next);
     } catch {
       // Ignore storage failures.
     }
-    if (next !== "USD" && !forex) {
-      void loadRates();
+    if (!forex) {
+      void loadRates(next);
     }
   }
 
   const meta = currencyCatalog.find((item) => item.code === code) ?? currencyCatalog[0]!;
-  const rate = code === "USD" ? 1 : (forex?.rates[code] ?? 1);
-  // Wait for the live rate before switching symbols from USD so amounts never show the wrong unit.
-  const activeCurrency: CurrencyFormat =
-    code === "USD" || forex ? { code: meta.code, symbol: meta.symbol, rate } : usdFormat;
+  const rateReady = code === "USD" || hasValidRate(forex, code);
+  const activeCurrency: CurrencyFormat = rateReady
+    ? { code: meta.code, symbol: meta.symbol, rate: code === "USD" ? 1 : forex!.rates[code] }
+    : usdFormat;
+  const effectiveCode: CurrencyCode = rateReady ? code : "USD";
 
   return (
-    <CurrencyContext.Provider value={{ currency: activeCurrency, code, forex, loading, setCode }}>
+    <CurrencyContext.Provider
+      value={{ currency: activeCurrency, code: effectiveCode, forex, loading, error, setCode }}
+    >
       {children}
     </CurrencyContext.Provider>
   );
@@ -111,7 +154,7 @@ export function useCurrency() {
 
 /** Compact currency selector + live forex rate disclosure. */
 export function CurrencyPicker({ compact = false }: { compact?: boolean }) {
-  const { code, currency, forex, loading, setCode } = useCurrency();
+  const { code, currency, forex, loading, error, setCode } = useCurrency();
   const sourceLabel =
     forex?.source === "frankfurter"
       ? "ECB"
@@ -136,7 +179,12 @@ export function CurrencyPicker({ compact = false }: { compact?: boolean }) {
           </option>
         ))}
       </select>
-      {code !== "USD" && (
+      {error && (
+        <span className="forex-error" role="alert">
+          {error}
+        </span>
+      )}
+      {!error && code !== "USD" && (
         <span className="forex-note" role="status">
           {loading && !forex
             ? "Fetching FX…"

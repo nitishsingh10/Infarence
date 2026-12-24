@@ -7,18 +7,26 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import { optimize, sample, type Report } from "@infarence/engine";
 import Share from "./share";
 import Editor from "./editor";
-import { examples, restore, storageKey, validate, type Draft } from "./drafts";
+import {
+  examples,
+  readMemoryDrafts,
+  restore,
+  storageKey,
+  validate,
+  writeMemoryDrafts,
+  type Draft,
+} from "./drafts";
 import { money, precision } from "./amounts";
 import { Summary, monthlyChange } from "./summary";
 import Breakdown from "./breakdown";
 import { useCurrency } from "./currency";
 
-// Use a deterministic sample for server rendering. Restore local edits only after hydration.
+// Render deterministic sample immediately on SSR, then restore local or in-session drafts.
 export default function Estimator({ copy }: { copy?: Draft[] }) {
-  const [rows, setRows] = useState(() => copy ?? examples());
+  const [rows, setRows] = useState(() => copy ?? readMemoryDrafts() ?? examples());
   const [active, select] = useState(copy ? 0 : 1);
   const [warning, setWarning] = useState("");
-  const [ready, setReady] = useState(!!copy);
+  const [ready, setReady] = useState(true);
 
   useEffect(() => {
     // A shared-report copy is isolated from the main editor and never overwrites local work.
@@ -28,45 +36,67 @@ export default function Estimator({ copy }: { copy?: Draft[] }) {
 
     // Avoid writing the sample over stored drafts during an initial render or Strict Mode replay.
     queueMicrotask(() => {
+      const rawEdit = new URLSearchParams(location.search).get("edit");
+      const editParam = rawEdit === null ? -1 : Number(rawEdit);
+      let shouldFocus = false;
       try {
-        // Restore the last saved workloads. If the data is corrupt, show the sample and warn the user.
+        // Restore the last saved workloads. If storage fails, preserve in-session edits first.
         const raw = localStorage.getItem(storageKey);
-        const rawEdit = new URLSearchParams(location.search).get("edit");
-        const editParam = rawEdit === null ? -1 : Number(rawEdit);
-        let shouldFocus = false;
         if (raw !== null) {
           const saved = restore(raw);
+          writeMemoryDrafts(saved);
           setRows(saved);
           const validEdit =
             Number.isInteger(editParam) && editParam >= 0 && editParam < saved.length;
           select(validEdit ? editParam : 0);
           shouldFocus = validEdit;
-        } else if (Number.isInteger(editParam) && editParam >= 0 && editParam < sample.length) {
-          select(editParam);
-          shouldFocus = true;
+        } else {
+          const mem = readMemoryDrafts();
+          if (mem) {
+            setRows(mem);
+            const validEdit =
+              Number.isInteger(editParam) && editParam >= 0 && editParam < mem.length;
+            select(validEdit ? editParam : 0);
+            shouldFocus = validEdit;
+          } else if (Number.isInteger(editParam) && editParam >= 0 && editParam < sample.length) {
+            select(editParam);
+            shouldFocus = true;
+          }
         }
-        setReady(true);
-        if (shouldFocus) {
-          requestAnimationFrame(() => {
-            if (!document.activeElement || document.activeElement === document.body) {
-              document.getElementById("name")?.focus();
-            }
-          });
-        }
-        return;
       } catch {
-        setWarning("Saved inputs could not be read. Showing the sample.");
+        const mem = readMemoryDrafts();
+        if (mem) {
+          setRows(mem);
+          const validEdit = Number.isInteger(editParam) && editParam >= 0 && editParam < mem.length;
+          select(validEdit ? editParam : 0);
+          shouldFocus = validEdit;
+          setWarning("Device storage unavailable. Changes only last until reload.");
+        } else {
+          if (Number.isInteger(editParam) && editParam >= 0 && editParam < sample.length) {
+            select(editParam);
+            shouldFocus = true;
+          }
+          setWarning("Saved inputs could not be read. Showing the sample.");
+        }
       }
       setReady(true);
+      if (shouldFocus) {
+        requestAnimationFrame(() => {
+          if (!document.activeElement || document.activeElement === document.body) {
+            document.getElementById("name")?.focus();
+          }
+        });
+      }
     });
   }, [copy]);
 
-  // Storage failures leave the in-memory form usable. Reset removes the persisted user data.
+  // Storage failures leave the in-memory form and /breakdown route usable. Reset clears both.
   function saveLocalDrafts(next: Draft[]) {
     setRows(next);
     if (copy) {
       return;
     }
+    writeMemoryDrafts(next);
 
     try {
       if (next.length) {

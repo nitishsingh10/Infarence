@@ -114,3 +114,15 @@ export function validate(rows: Draft[]) {
   }
   return { valid: parsed.data, errors };
 }
+
+// Keep a backup of the active browser session in JS memory so navigating between
+// `/` and `/breakdown` still preserves edits when localStorage is unavailable.
+let memoryDrafts: Draft[] | null = null;
+
+export function readMemoryDrafts(): Draft[] | null {
+  return memoryDrafts ? memoryDrafts.map((row) => ({ ...row })) : null;
+}
+
+export function writeMemoryDrafts(next: Draft[] | null) {
+  memoryDrafts = next ? next.map((row) => ({ ...row })) : null;
+}
