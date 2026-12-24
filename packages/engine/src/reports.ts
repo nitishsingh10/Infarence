@@ -105,12 +105,17 @@ const assessment = z
 const option = z.object({
   assessment,
   model,
+  allocated: amount.nullable().optional(),
+  batched: amount.nullable().optional(),
   total: amount.nullable(),
+  requests: z.int().optional(),
   tier: z.string(),
   basis: z.string(),
   judgment: z.string(),
   source: z.url().optional(),
   batches: z.int(),
+  hits: z.int().optional(),
+  savingRange: z.object({ low: amount, mid: amount, high: amount }).nullable().optional(),
   eligible: z.boolean().optional(),
   rejectionReason: z.string().nullable().optional(),
 });
@@ -192,13 +197,18 @@ function publicOption(item: DisplayOption) {
   const { model, proof } = item;
   return {
     model,
+    allocated: item.allocated,
+    batched: item.batched,
     total: item.total,
+    requests: item.requests,
     tier: tiers[proof.level],
     assessment: proof.assessment,
     basis: proof.basis,
     judgment: proof.judgment,
     source: proof.source,
     batches: item.batches,
+    hits: item.hits,
+    savingRange: item.savingRange,
     eligible: item.eligible,
     rejectionReason: item.reason,
   };

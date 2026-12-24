@@ -138,12 +138,58 @@ function distinctAlternatives(alternatives: Plan[]) {
 export type DisplayOption = {
   model: Model;
   proof: Proof;
+  allocated: bigint | null;
+  batched: bigint | null;
   total: bigint | null;
+  requests: number;
   batches: number;
+  hits: number;
+  savingRange: { low: bigint; mid: bigint; high: bigint } | null;
   kind: Allocation;
   eligible: boolean;
   reason: string | null;
 };
+
+function toDisplayOption(
+  plan: Plan | null,
+  model: Model,
+  proof: Proof,
+  requests: number,
+  eligible: boolean,
+  reason: string | null,
+): DisplayOption {
+  if (!plan) {
+    return {
+      model,
+      proof,
+      allocated: null,
+      batched: null,
+      total: null,
+      requests,
+      batches: 0,
+      hits: 0,
+      savingRange: null,
+      kind: "switch",
+      eligible,
+      reason,
+    };
+  }
+  const hits = plan.target.groups.reduce((sum, group) => sum + group.hits, 0);
+  return {
+    model: plan.target.model,
+    proof: plan.proof,
+    allocated: plan.allocated,
+    batched: plan.batched,
+    total: plan.total,
+    requests: plan.target.requests,
+    batches: plan.target.batches,
+    hits,
+    savingRange: plan.savingRange,
+    kind: plan.kind,
+    eligible,
+    reason,
+  };
+}
 
 /** Evaluate one validated workload. Always show its real baseline, even if
  * the original model no longer meets the requested task quality floor.
@@ -205,16 +251,10 @@ function analyzeWorkload(row: Row, data: Catalog, activeModels: readonly Model[]
   const pilotSaving = pilot ? referenceTotal - pilot.total : 0n;
 
   // Always present up to 3 distinct-family options per line, while keeping all remaining
-  // eligible and rejected families in `allOptions` for expandable details and card views.
-  const eligibleOptions: DisplayOption[] = ranked.map((plan) => ({
-    model: plan.target.model,
-    proof: plan.proof,
-    total: plan.total,
-    batches: plan.target.batches,
-    kind: plan.kind,
-    eligible: true,
-    reason: null,
-  }));
+  // eligible and rejected families in `allOptions` for expandable details and modal charts.
+  const eligibleOptions: DisplayOption[] = ranked.map((plan) =>
+    toDisplayOption(plan, plan.target.model, plan.proof, row.monthlyRequests, true, null),
+  );
   const seen = new Set(eligibleOptions.map((item) => item.model.family));
   const rejectedFill: DisplayOption[] = [];
   for (const check of checks) {
@@ -228,15 +268,9 @@ function analyzeWorkload(row: Row, data: Catalog, activeModels: readonly Model[]
       : buildPlan("switch", baselineCost, check.proof, [
           destination(row, check.model, row.monthlyRequests, false),
         ]);
-    rejectedFill.push({
-      model: check.model,
-      proof: check.proof,
-      total: preview ? preview.total : null,
-      batches: preview ? preview.target.batches : 0,
-      kind: "switch",
-      eligible: false,
-      reason: check.reason,
-    });
+    rejectedFill.push(
+      toDisplayOption(preview, check.model, check.proof, row.monthlyRequests, false, check.reason),
+    );
   }
   rejectedFill.sort((a, b) => {
     if (a.total === null && b.total === null) {
