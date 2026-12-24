@@ -338,3 +338,13 @@ export function monthlyVolume(row: ExtractedRow) {
   const average = monthlyAverage(row);
   return Number.isInteger(average) ? average : null;
 }
+
+// A single-activity guide can suggest an unambiguous catalog name offline. Reuse the
+// AI validator's phrase boundaries and negation checks. Never pick a host by array order.
+export function mentionedModel(description: string) {
+  const text = description.toLowerCase();
+  const matches = models.filter((model) =>
+    [model.id, model.name].some((name) => hasAffirmedMention(text, name.toLowerCase())),
+  );
+  return matches.length === 1 ? matches[0] : undefined;
+}
