@@ -13,6 +13,8 @@ const assumptions = z.strictObject({
   task: rowFields.shape.task,
   unitsPerMonth: integerInRange(1, maximumMonthlyRequests),
   callsPerUnit: integerInRange(1, 100_000),
+  // Without a basis, existing callers supply a total per activity.
+  tokenBasis: z.enum(["unit", "call", "month"]).optional(),
   tokensPerUnit: integerInRange(1, 100_000_000),
   inputPercent: integerInRange(1, 100),
 });
@@ -26,7 +28,17 @@ export type GuidedUsage = z.infer<typeof assumptions>;
  * boundary, leaving at most three distinct request sizes regardless of volume.
  */
 function groupCalls(usage: GuidedUsage, tokens: number) {
-  const { callsPerUnit: calls, unitsPerMonth, task, provider, model } = usage;
+  const { task, provider, model } = usage;
+  // Partition the entire stated token budget once, then repeat that group.
+  // Dividing a monthly budget by sessions first would discard the remainder.
+  const monthlyCalls = usage.callsPerUnit * usage.unitsPerMonth;
+  let calls = usage.callsPerUnit;
+  if (usage.tokenBasis === "month") {
+    calls = monthlyCalls;
+  } else if (usage.tokenBasis === "call") {
+    calls = 1;
+  }
+  const repetitions = monthlyCalls / calls;
   const input = Math.round((tokens * usage.inputPercent) / 100);
   const output = tokens - input;
   const boundaries = [...new Set([0, input % calls, output % calls, calls])].sort(
@@ -42,7 +54,7 @@ function groupCalls(usage: GuidedUsage, tokens: number) {
       model,
       task,
       name: "Guided · " + task + suffix,
-      monthlyRequests: (end - start) * unitsPerMonth,
+      monthlyRequests: (end - start) * repetitions,
       inputTokens: Math.floor(input / calls) + Number(start < input % calls),
       outputTokens: Math.floor(output / calls) + Number(start < output % calls),
     };

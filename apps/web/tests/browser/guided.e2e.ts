@@ -178,3 +178,15 @@ test("asks how often each customer chats and discards that basis when switching 
   await expect(dialog.getByText("Calculate range")).toBeDisabled();
   expect(requests).toEqual([]);
 });
+
+// Count interactions first. The activity then determines how many API calls each one makes.
+test("reviews individual volume before converting chats to requests", async ({ page }) => {
+  const { dialog } = await start(page, "I have 100 users each making 12 chats per month.");
+  await dialog.getByText("Continue", { exact: true }).click();
+  await dialog.getByLabel("Which model").selectOption("example");
+  await expect(dialog.getByLabel("Chats per person per month")).toHaveValue("12");
+  await expect(dialog).toContainText("1,200 chats per month across all users");
+  await dialog.getByText("Calculate range").click();
+  await dialog.getByText("Use middle scenario").click();
+  await expect(page.locator("#monthlyRequests")).toHaveValue("3,600");
+});

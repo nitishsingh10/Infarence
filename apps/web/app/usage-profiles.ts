@@ -91,39 +91,65 @@ function activity(text: string, task?: Task | null) {
   return profiles.find((profile) => profile.task === task);
 }
 
-// Only accept a duration with an explicit hour unit. A model version, number of
-// customers or token count cannot supply session length.
+// Match durations independently of model versions and quantities. Keep enough
+// precision to recover whole minutes when calculating calls (e.g. 20 minutes).
 function sessionHours(text: string) {
-  const numbers = [
-    "one",
-    "two",
-    "three",
-    "four",
-    "five",
-    "six",
-    "seven",
-    "eight",
-    "nine",
-    "ten",
-    "eleven",
-    "twelve",
-  ];
-  const durations = Array.from(text.matchAll(/\b(\d+(?:\.\d+)?|[a-z]+)[ -]?(?:hours?|hrs?)\b/g));
-  if (durations.length !== 1) {
+  const words = "one two three four five six seven eight nine ten eleven twelve".split(" ");
+  const pattern =
+    /(?<![\d.,-])\b(\d+(?:\.\d+)?|[a-z]+(?=[ -]))[ -]?(hours?|hrs?|h|minutes?|mins?|m)\b/g;
+  const durations = Array.from(text.matchAll(pattern));
+  if (!durations.length) {
     return "";
   }
-  const value = durations[0]![1]!;
-  const spelled = numbers.indexOf(value);
-  return spelled >= 0 ? String(spelled + 1) : /^\d/.test(value) ? value : "";
+  const values = durations.map((match) => {
+    const raw = match[1]!;
+    const value = raw === "an" ? 1 : words.indexOf(raw) + 1 || Number(raw);
+    return { value, minutes: match[2]!.startsWith("m") };
+  });
+  const first = values[0]!;
+  const second = values[1];
+  if (second) {
+    const between = text.slice(durations[0]!.index + durations[0]![0].length, durations[1]!.index);
+    if (
+      values.length !== 2 ||
+      first.minutes ||
+      !second.minutes ||
+      !/^\s*(?:and)?\s*$/.test(between)
+    ) {
+      return null;
+    }
+  }
+  const hours = first.minutes ? first.value / 60 : first.value + (second?.value ?? 0) / 60;
+  return Number.isFinite(hours) ? String(Number(hours.toFixed(6))) : null;
+}
+
+// Person counts multiply only explicitly individual activity. When the relationship
+// is unclear, leave the volume empty until the visitor chooses the basis and count.
+function activityBasis(text: string, audience: string) {
+  const individual =
+    /\b(?:per|each|every) (?:user|person|customer|student)\b|\b(?:users|people|students|customers)\s*,?\s*each\b|\b(?:chats?|questions?) (?:each|apiece)\b|\b(?:month|week|day|monthly|weekly|daily) each\b/.test(
+      text,
+    );
+  const aggregate =
+    /\b(?:across|for|among|between) (?:all )?[\d,]+ (?:users|people|students|customers)\b|\b(?:in total|altogether|combined chats|total chats|total questions)\b/.test(
+      text,
+    );
+  if (individual && !aggregate) {
+    return "person";
+  }
+  if (!individual && (aggregate || !audience)) {
+    return "total";
+  }
+  return "confirm";
 }
 
 // Keep fractional monthly conversions visible for review instead of silently
 // dropping low-frequency activity. A bare number of users is never a call count.
 function frequency(text: string, unit: Profile["unit"]) {
   const count =
-    /(?<![.\d,-])\b([\d,]+)\s+(sessions?|chats?|documents?|pdfs?|items?|tickets?|questions?)\s+(?:(?:every|each|per|a)\s+)?(day|daily|week|weekly|month|monthly)\b/g;
+    /(?<![.\d,-])\b([\d,]+)\s+(?:total |combined )?(sessions?|chats?|documents?|pdfs?|items?|tickets?|questions?)(?:\s+(?:per (?:user|person|customer|student)|each|apiece|in total))?\s*(?:(?:every|each|per|a)\s+|\/\s*)?(day|daily|week|weekly|month|monthly)\b/g;
   const matches = Array.from(text.matchAll(count));
-  if (matches.length === 1) {
+  if (matches.length === 1 && !/\b(not|never|except)\b/.test(text)) {
     const [, raw, noun, period] = matches[0]!;
     const actual = noun!.replace(/s$/, "").replace("pdf", "document").replace("ticket", "item");
     const quantity = readCount(raw!);
@@ -167,35 +193,88 @@ export function suggestedApplication(text: string): Application {
   return "Direct API";
 }
 
-// A combined total is meaningful only for a single activity. Never reinterpret
-// separate input/output figures, API call counts or monthly usage as a session total.
+// Attach a token number to its own unit. A monthly session count elsewhere
+// in the sentence says nothing about the scope of the tokens.
+function tokenUsage(text: string, unit: Profile["unit"]) {
+  const matches = Array.from(
+    text.matchAll(/(?<![.\d,-])\b([\d,]+)\s+(?:(?:combined|total|monthly) )?tokens?\b/g),
+  );
+  const match = matches[0];
+  if (!match && !/\btokens?\b/.test(text)) {
+    return { total: "", basis: "unit" as const };
+  }
+  const unclear = { total: "", basis: "unit" as const, confirm: true };
+  if (!match || matches.length !== 1 || /\b(?:input|output) tokens?\b/.test(text)) {
+    return unclear;
+  }
+  const total = match[1]!;
+  const before = text
+    .slice(0, match.index)
+    .split(/[.!?;]/)
+    .at(-1)!;
+  const after = text.slice(match.index + match[0].length);
+  const scope = after.match(
+    /^\s*(?:in total |combined |total )?(?:per |each |every |a |\/\s*)(?:api )?(request|call|month|session|chat|item|document|question)\b/,
+  )?.[1];
+  if (scope === "call" || scope === "request") {
+    return { total, basis: "call" as const };
+  }
+  if (scope === unit) {
+    return { total, basis: "unit" as const };
+  }
+  if (scope === "month" || /monthly/.test(match[0]) || /^\s+monthly\b/.test(after)) {
+    return { total, basis: "month" as const };
+  }
+  if (scope) {
+    return unclear;
+  }
+
+  const context = before
+    .match(
+      /\b(?:one|each|a|per|every|1) (?:coding |api )?(session|chat|item|document|question|request|call|month)\b/g,
+    )
+    ?.at(-1);
+  if (context?.endsWith(unit)) {
+    return { total, basis: "unit" as const };
+  }
+  if (context && /(?:call|request)$/.test(context)) {
+    return { total, basis: "call" as const };
+  }
+  if (/\bmonthly(?: total)?\s*(?:of|is|:)?\s*$/.test(before)) {
+    return { total, basis: "month" as const };
+  }
+  return unclear;
+}
+
 export function suggestUsage(description: string, row?: ExtractedRow) {
   const text = description.toLowerCase();
   const suggested = activity(text, row?.task);
   const profile = suggested ?? features;
   const model = row ? resolveModel(row.provider ?? "", row.model ?? "") : mentionedModel(text);
-  const tokens = Array.from(
-    text.matchAll(/(?<![.\d,-])\b([\d,]+)\s+(?:combined |total )?tokens?\b/g),
-  );
   const audiences = Array.from(
     text.matchAll(/(?<![.\d,-])\b([\d,]+)\s+(?:customers|users|students|people)\b/g),
   );
-  const scoped = /\b(?:one|each|a|per|every|1) (?:coding )?session\b/.test(text);
-  const combined = /\b(combined|total|altogether)\b/.test(text);
-  const known =
-    profile.unit === "session" &&
-    scoped &&
-    combined &&
-    tokens.length === 1 &&
-    !/\b(monthly|per month|per call|per request)\b/.test(text);
+  const audience = audiences.length === 1 ? audiences[0]![1]! : "";
+  const frequencyHint = frequency(text, profile.unit);
+  const interactive = profile.unit === "chat" || profile.unit === "question";
+  const basis = activityBasis(text, audience);
+  const ambiguous =
+    interactive && Boolean(frequencyHint.note) && (basis === "confirm" || audiences.length > 1);
+  const tokens = tokenUsage(text, profile.unit);
   return {
     profile,
     suggested: Boolean(suggested),
     model,
     hours: sessionHours(text),
-    audience: audiences.length === 1 ? audiences[0]![1]! : "",
-    ...frequency(text, profile.unit),
-    total: known ? tokens[0]![1]! : "",
+    audience,
+    byPerson: basis === "person" || (!!audience && !frequencyHint.note),
+    units: ambiguous ? "" : frequencyHint.units,
+    note: ambiguous
+      ? "Is this count per person or for everyone? Choose the basis above and enter the monthly count."
+      : frequencyHint.note,
+    total: tokens.total,
+    tokenBasis: tokens.basis,
+    confirmTokens: "confirm" in tokens,
     application: suggestedApplication(text),
     googleCloud: /\b(google cloud|gcp|vertex ai)\b/.test(text),
   };

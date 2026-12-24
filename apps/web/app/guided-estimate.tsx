@@ -37,13 +37,16 @@ export default function GuidedEstimate(props: Props) {
   const [chosen, setChosen] = useState(initial.suggested);
   const [application, setApplication] = useState(initial.application);
   const [modelId, setModelId] = useState(initial.model?.id ?? "");
-  const [hours, setHours] = useState(initial.hours || "1");
+  const [hours, setHours] = useState(initial.hours === null ? "" : initial.hours || "1");
   const [units, setUnits] = useState(initial.units);
   const [people, setPeople] = useState(initial.audience);
-  const [byPerson, setByPerson] = useState(!!initial.audience && !initial.note);
+  const [byPerson, setByPerson] = useState(initial.byPerson);
   const [calls, setCalls] = useState<string | null>(null);
-  const [total, setTotal] = useState<string | null>(initial.total || null);
-  const [expanded, setExpanded] = useState(false);
+  const [basis, setBasis] = useState(initial.tokenBasis);
+  const [total, setTotal] = useState<string | null>(
+    initial.confirmTokens ? "" : initial.total || null,
+  );
+  const [expanded, setExpanded] = useState(initial.confirmTokens);
   const [share, setShare] = useState("80");
   const [confirmed, setConfirmed] = useState<GuidedUsage | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -61,12 +64,14 @@ export default function GuidedEstimate(props: Props) {
   const access = model && applicationSupport(application, model.id);
   const duration = session ? Number(hours) : 1;
   const validDuration =
-    !session || (/^\d+(\.\d{1,2})?$/.test(hours) && duration > 0 && duration <= 24);
-  // Work in hundredths of an hour so binary rounding never adds an extra call.
-  const hundredths = Math.round(duration * 100);
-  const suggestedCalls = validDuration ? Math.ceil((hundredths * profile.calls) / 100) : 0;
+    !session || (/^\d+(\.\d{1,6})?$/.test(hours) && duration >= 0.01 && duration <= 24);
+  // Recover exact minute boundaries before rounding calls up. For instance,
+  // a third of an hour at 15 calls/hour is five calls, even with decimal input.
+  const seconds = Math.round(duration * 3600);
+  const suggestedCalls = validDuration ? Math.ceil((seconds * profile.calls) / 3600) : 0;
   const callsPerUnit = calls === null ? suggestedCalls : readCount(calls);
   const suggestedTokens = (callsPerUnit || 0) * profile.tokens;
+  const tokenUnit = basis === "unit" ? unit : basis;
   const tokensPerUnit = total === null ? suggestedTokens : readCount(total);
   // A user count describes the audience, never the number of interactions. Ask
   // for an explicit per-person frequency before deriving a monthly workload.
@@ -82,6 +87,7 @@ export default function GuidedEstimate(props: Props) {
     task: profile.task,
     unitsPerMonth: monthly,
     callsPerUnit,
+    tokenBasis: basis,
     tokensPerUnit,
     inputPercent: readCount(share),
   });
@@ -91,9 +97,14 @@ export default function GuidedEstimate(props: Props) {
   // Keep an explicit session total across coding presets, even if the pace changes.
   function selectProfile(next: Profile) {
     if (next.unit !== unit) {
-      setByPerson(!!initial.audience && !(next.unit === initial.profile.unit && initial.note));
+      setByPerson(next.unit === initial.profile.unit ? initial.byPerson : !!initial.audience);
+      setBasis(next.unit === initial.profile.unit ? initial.tokenBasis : "unit");
       setUnits(next.unit === initial.profile.unit ? initial.units : "");
-      setTotal(next.unit === initial.profile.unit ? initial.total || null : null);
+      setTotal(
+        next.unit === initial.profile.unit && (initial.confirmTokens || initial.total)
+          ? initial.total
+          : null,
+      );
     }
     setCalls(null);
     setChosen(true);
@@ -254,7 +265,7 @@ export default function GuidedEstimate(props: Props) {
                       id="guided-hours"
                       inputMode="decimal"
                       value={hours}
-                      maxLength={5}
+                      maxLength={9}
                       aria-invalid={!validDuration}
                       onChange={(event) => {
                         setHours(event.target.value);
@@ -297,8 +308,7 @@ export default function GuidedEstimate(props: Props) {
                 {monthly === 1 ? "" : "s"} per month across all users.
               </p>
             )}
-            {!perPerson &&
-              unit === initial.profile.unit &&
+            {unit === initial.profile.unit &&
               initial.note &&
               (units === initial.units || !initial.units) && <p className="hint">{initial.note}</p>}
             <div className="guide-assumptions">
@@ -308,7 +318,8 @@ export default function GuidedEstimate(props: Props) {
                   session &&
                   profile.calls + " API calls per hour, rounded up to whole calls. "}
                 {formatCount(callsPerUnit || 0)} {callsPerUnit === 1 ? "call" : "calls"} ·{" "}
-                {formatCount(tokensPerUnit || 0)} combined tokens · {share || "0"}% input
+                {formatCount(tokensPerUnit || 0)} combined tokens per {tokenUnit} · {share || "0"}%
+                input
               </p>
               <details
                 className="mt-3"
@@ -346,9 +357,24 @@ export default function GuidedEstimate(props: Props) {
                     calls ?? formatCount(suggestedCalls),
                     setCalls,
                   )}
+                  <div>
+                    <label htmlFor="token-basis">Token count covers</label>
+                    <select
+                      id="token-basis"
+                      value={basis}
+                      onChange={(event) => {
+                        setBasis(event.target.value as typeof basis);
+                        setTotal("");
+                      }}
+                    >
+                      <option value="unit">One {unit}</option>
+                      <option value="call">One API call</option>
+                      <option value="month">One month</option>
+                    </select>
+                  </div>
                   {field(
                     "tokensPerUnit",
-                    "Combined tokens per " + unit,
+                    "Combined tokens per " + tokenUnit,
                     total ?? formatCount(suggestedTokens),
                     setTotal,
                   )}
@@ -356,6 +382,7 @@ export default function GuidedEstimate(props: Props) {
                   <button
                     onClick={() => {
                       setCalls(null);
+                      setBasis("unit");
                       setTotal(null);
                       setShare("80");
                     }}
@@ -364,9 +391,18 @@ export default function GuidedEstimate(props: Props) {
                   </button>
                 </div>
               </details>
-              {total !== null && (
+              {total === "" && (
+                <p className="error">
+                  Confirm what your token count covers and enter the combined total, or use activity
+                  defaults.
+                </p>
+              )}
+              {total && (
                 <p>
-                  Using your combined total. Changing hours or calls redistributes these tokens.
+                  Using your combined total per {tokenUnit}.{" "}
+                  {basis === "call"
+                    ? "Each additional call adds this many tokens."
+                    : "Changing calls redistributes these tokens."}
                 </p>
               )}
             </div>
@@ -412,6 +448,8 @@ function Scenarios({
 }) {
   const results = estimateGuided(usage);
   const middle = results[1]!;
+  const tokenUnit =
+    !usage.tokenBasis || usage.tokenBasis === "unit" ? profile.unit : usage.tokenBasis;
   const model = models.find((item) => item.id === usage.model)!;
   const inputTokens = Math.round((usage.tokensPerUnit * usage.inputPercent) / 100);
   const overflow = personalCount + middle.rows.length > 30;
@@ -453,7 +491,7 @@ function Scenarios({
       </table>
       <p className="mt-3">
         <b>{example || !customTotal ? "Rough estimate." : "Based on your token total."}</b> Low and
-        high test half and twice the middle token count per {profile.unit}. Actual costs can fall
+        high test half and twice the middle token count per {tokenUnit}. Actual costs can fall
         outside this range. Totals use unrounded prices.
       </p>
       <details className="mt-3">
@@ -465,7 +503,7 @@ function Scenarios({
         </p>
         <p className="mt-2">
           The middle scenario uses {formatCount(inputTokens)} input tokens and{" "}
-          {formatCount(usage.tokensPerUnit - inputTokens)} output tokens per {profile.unit}.
+          {formatCount(usage.tokensPerUnit - inputTokens)} output tokens per {tokenUnit}.
         </p>
         <p className="mt-2">
           Base prices per million tokens are ${model.online.input} input and ${model.online.output}{" "}

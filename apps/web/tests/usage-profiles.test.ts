@@ -46,3 +46,50 @@ it("carries supported quantities and asks for fractional time conversions", () =
     units: "22",
   });
 });
+
+// The same quantities can describe two very different monthly bills.
+it("distinguishes individual, aggregate and ambiguous audience counts", () => {
+  expect(suggestUsage("I have 100 users each making 12 chats per month.")).toMatchObject({
+    units: "12",
+    audience: "100",
+    byPerson: true,
+  });
+  expect(suggestUsage("200 chats per month for 100 users")).toMatchObject({
+    units: "200",
+    byPerson: false,
+  });
+  expect(suggestUsage("100 users, 12 chats per month")).toMatchObject({
+    units: "",
+    note: expect.stringContaining("per person"),
+  });
+  expect(suggestUsage("100 students ask 6 questions per person per month")).toMatchObject({
+    units: "6",
+    byPerson: true,
+  });
+});
+
+it("converts minutes and mixed durations without guessing between alternatives", () => {
+  expect(suggestUsage("I use Cursor for 30 minutes every day.")).toMatchObject({
+    hours: "0.5",
+    units: "30",
+  });
+  expect(suggestUsage("Cursor for 90 mins").hours).toBe("1.5");
+  expect(suggestUsage("Cursor 1 hour and 45 minutes").hours).toBe("1.75");
+  expect(suggestUsage("Cursor 20 min or 2 hours").hours).toBeNull();
+});
+
+it("binds each token count to its local scope instead of the activity period", () => {
+  const text = "I use Cursor for 12 sessions per month using 62,000 total tokens per ";
+  for (const [suffix, basis] of [
+    ["session", "unit"],
+    ["month", "month"],
+    ["request", "call"],
+  ]) {
+    expect(suggestUsage(text + suffix + ".")).toMatchObject({
+      total: "62,000",
+      units: "12",
+      tokenBasis: basis,
+    });
+  }
+  expect(suggestUsage("Cursor 12 sessions per month using 62000 tokens").confirmTokens).toBe(true);
+});

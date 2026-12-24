@@ -62,3 +62,24 @@ describe("guided estimates", () => {
     expect(guidedSchema.safeParse({ ...coding, ...patch }).success).toBe(false);
   });
 });
+
+// A monthly total can be indivisible by both sessions and calls per session.
+it("preserves monthly and per-request budgets through every scenario and ordinary pricing", () => {
+  for (const tokenBasis of ["month", "call"] as const) {
+    const results = estimateGuided({
+      ...coding,
+      tokenBasis,
+      tokensPerUnit: 62001,
+      unitsPerMonth: 12,
+      callsPerUnit: 10,
+    });
+    for (const scenario of results) {
+      const total = scenario.rows.reduce(
+        (sum, row) => sum + row.monthlyRequests * (row.inputTokens + row.outputTokens),
+        0,
+      );
+      expect(total).toBe(scenario.tokens * (tokenBasis === "month" ? 1 : 120));
+      expect(optimize(scenario.rows).current).toBe(scenario.monthly);
+    }
+  }
+});
