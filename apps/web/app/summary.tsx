@@ -1,20 +1,26 @@
 // Shows monthly and annual changes separately from the optional commitment offer.
 
-import { ArrowDown, ChartNoAxesColumn, TrendingDown } from "lucide-react";
+import Link from "next/link";
+import { ArrowDown, ArrowUpRight, ChartNoAxesColumn, TrendingDown } from "lucide-react";
 import dynamic from "next/dynamic";
 import { USD, type Report, type Snapshot } from "@infarence/engine";
-import { money, precision } from "./amounts";
-import { CountUpMoney, ShinyText, SpotlightCard } from "./reactbits";
+import { money, precision, type CurrencyFormat } from "./amounts";
+import { CurrencyPicker, useCurrency } from "./currency";
+import { CountUpMoney, SpotlightCard } from "./reactbits";
 
 const ContributionBars = dynamic(() => import("./contribution-bars"), { ssr: false });
 
 // The compact mobile preview and full report must agree on direction and precision.
-export function monthlyChange(summary: { saving: bigint }, digits: number) {
+export function monthlyChange(
+  summary: { saving: bigint },
+  digits: number,
+  currency?: CurrencyFormat,
+) {
   const increase = summary.saving < 0n;
   return {
     increase,
     label: increase ? "Monthly increase" : "Monthly savings",
-    amount: money(increase ? -summary.saving : summary.saving, digits),
+    amount: money(increase ? -summary.saving : summary.saving, digits, currency),
   };
 }
 
@@ -30,22 +36,28 @@ function billBarPercent(amount: bigint, max: bigint) {
 // Both the live editor and immutable report use this same signed savings summary.
 export function Summary({
   report,
+  breakdownHref,
   children,
 }: {
   report: Report | Snapshot;
+  breakdownHref?: string;
   children: React.ReactNode;
 }) {
+  const { currency } = useCurrency();
   const summary = report.summary;
-  const digits = precision(report);
-  const cash = (value: bigint) => money(value, digits);
+  const digits = precision(report, currency.rate);
+  const cash = (value: bigint) => money(value, digits, currency);
 
   // Display only the known baseline when any row is missing a qualifying plan.
   if (!summary) {
     return (
       <aside id="estimate" tabIndex={-1} className="panel editor" role="status">
-        <h2>
-          Current bill <CountUpMoney value={report.current} format={cash} />
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2>
+            Current bill <CountUpMoney value={report.current} format={cash} />
+          </h2>
+          <CurrencyPicker compact />
+        </div>
         <p className="hint">
           No complete plan meets your constraints. Review the affected workloads below.
         </p>
@@ -58,7 +70,7 @@ export function Summary({
   }
 
   // Use the same sign for the annual and monthly explanation.
-  const { increase, label, amount } = monthlyChange(summary, digits);
+  const { increase, label, amount } = monthlyChange(summary, digits, currency);
   const maxBill = report.current > summary.optimized ? report.current : summary.optimized;
   const currentWidth = billBarPercent(report.current, maxBill);
   const optimizedWidth = billBarPercent(summary.optimized, maxBill);
@@ -74,9 +86,7 @@ export function Summary({
               <TrendingDown size={19} />
               Monthly estimate
             </h2>
-            <span className="tag">
-              <ShinyText text="USD" />
-            </span>
+            <CurrencyPicker compact />
           </div>
           <div className="metrics">
             <div>
@@ -137,7 +147,11 @@ export function Summary({
         </section>
       </SpotlightCard>
       {/* Match every chart row with an accessible label and a signed dollar amount. */}
-      <ContributionChart contributions={summary.contributions} cash={cash} />
+      <ContributionChart
+        contributions={summary.contributions}
+        cash={cash}
+        breakdownHref={breakdownHref}
+      />
       {/* The fictional commitment is optional and applies once to eligible list-price charges. */}
       <SpotlightCard className="offer" spotlightColor="rgba(97, 66, 229, 0.12)">
         <section>
@@ -167,9 +181,11 @@ export function Summary({
 function ContributionChart({
   contributions,
   cash,
+  breakdownHref,
 }: {
   contributions: NonNullable<(Report | Snapshot)["summary"]>["contributions"];
   cash: (value: bigint) => string;
+  breakdownHref?: string;
 }) {
   const chart = contributions.map((contribution) => ({
     name: contribution.lever,
@@ -204,9 +220,16 @@ function ContributionChart({
             ))}
           </div>
         </div>
-        <a className="primary" href="#breakdown">
-          See workload breakdown <ArrowDown size={16} />
-        </a>
+        <div className="breakdown-links">
+          <a className="primary" href="#breakdown">
+            See workload breakdown <ArrowDown size={16} />
+          </a>
+          {breakdownHref && (
+            <Link className="full-page-link" href={breakdownHref}>
+              Open full-page breakdown <ArrowUpRight size={15} />
+            </Link>
+          )}
+        </div>
       </section>
     </SpotlightCard>
   );

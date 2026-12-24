@@ -3,10 +3,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Copy, ArrowLeft, ArrowUpRight } from "lucide-react";
 import { defaults, type Snapshot } from "@infarence/engine";
 import CapabilityNote from "../../capability-note";
 import { money, precision } from "../../amounts";
+import { CurrencyPicker, useCurrency } from "../../currency";
 import { formatCount } from "../../display";
 import { draft } from "../../drafts";
 import Estimator from "../../estimator";
@@ -26,10 +28,19 @@ const recommendationTitles = {
 };
 
 // Public pages never retrieve private labels or lead fields. Each editable copy uses new names.
-export default function ReportView({ data, id }: { data: Snapshot; id: string }) {
+export default function ReportView({
+  data,
+  id,
+  fullPage = false,
+}: {
+  data: Snapshot;
+  id: string;
+  fullPage?: boolean;
+}) {
   const [editing, setEditing] = useState(false);
-  const digits = precision(data);
-  const cash = (value: bigint) => money(value, digits);
+  const { currency } = useCurrency();
+  const digits = precision(data, currency.rate);
+  const cash = (value: bigint) => money(value, digits, currency);
 
   if (editing) {
     return (
@@ -64,29 +75,87 @@ export default function ReportView({ data, id }: { data: Snapshot; id: string })
     <>
       <div className="report-heading">
         <div>
-          <h1>Saved cost report</h1>
+          {fullPage && (
+            <Link className="back-link" href={`/r/${id}`}>
+              <ArrowLeft size={15} /> Back to report summary
+            </Link>
+          )}
+          <h1>{fullPage ? "Full workload breakdown" : "Saved cost report"}</h1>
           <p>
-            USD · Rates checked {data.checkedOn} · {data.analyses.length} workload
+            {currency.code} · Rates checked {data.checkedOn} · {data.analyses.length} workload
             {data.analyses.length === 1 ? "" : "s"}
           </p>
         </div>
-        <button onClick={() => setEditing(true)}>
-          <Copy size={16} />
-          Edit a copy
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          {fullPage && <CurrencyPicker />}
+          <button onClick={() => setEditing(true)}>
+            <Copy size={16} />
+            Edit a copy
+          </button>
+        </div>
       </div>
-      <div className="cards saved-report grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.14fr_1fr]">
-        {/* Put the headline first on phones and reuse the signed contribution chart. */}
-        <Summary report={data}>
-          <Share savedId={id} action={data.summary?.action ?? "report"} />
-        </Summary>
-        <section id="breakdown">
-          <h2>Workload breakdown</h2>
-          {data.analyses.map((analysis, index) => (
-            <SavedWorkload key={index} analysis={analysis} workloadNumber={index + 1} cash={cash} />
-          ))}
-        </section>
-      </div>
+      {fullPage ? (
+        <div className="full-breakdown">
+          {data.summary && (
+            <SpotlightCard className="panel estimate breakdown-banner">
+              <div className="breakdown-banner-grid">
+                <div>
+                  <span>Current</span>
+                  <strong>{cash(data.current)}</strong>
+                </div>
+                <div>
+                  <span>Optimized</span>
+                  <strong>{cash(data.summary.optimized)}</strong>
+                </div>
+                <div>
+                  <span>{data.summary.saving < 0n ? "Monthly increase" : "Monthly savings"}</span>
+                  <strong className={data.summary.saving < 0n ? "loss" : "saved"}>
+                    {cash(data.summary.saving < 0n ? -data.summary.saving : data.summary.saving)}
+                  </strong>
+                </div>
+                <div>
+                  <span>Meterline (optional −20%)</span>
+                  <strong>{cash(data.summary.committed)}/mo</strong>
+                </div>
+              </div>
+            </SpotlightCard>
+          )}
+          <section id="breakdown">
+            <h2>Workload breakdown</h2>
+            {data.analyses.map((analysis, index) => (
+              <SavedWorkload
+                key={index}
+                analysis={analysis}
+                workloadNumber={index + 1}
+                cash={cash}
+              />
+            ))}
+          </section>
+        </div>
+      ) : (
+        <div className="cards saved-report grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.14fr_1fr]">
+          {/* Put the headline first on phones and reuse the signed contribution chart. */}
+          <Summary report={data} breakdownHref={`/r/${id}/breakdown`}>
+            <Share savedId={id} action={data.summary?.action ?? "report"} />
+          </Summary>
+          <section id="breakdown">
+            <div className="breakdown-head">
+              <h2>Workload breakdown</h2>
+              <Link className="full-page-link" href={`/r/${id}/breakdown`}>
+                Full-page view <ArrowUpRight size={15} />
+              </Link>
+            </div>
+            {data.analyses.map((analysis, index) => (
+              <SavedWorkload
+                key={index}
+                analysis={analysis}
+                workloadNumber={index + 1}
+                cash={cash}
+              />
+            ))}
+          </section>
+        </div>
+      )}
       <footer>
         Engine {data.engineVersion} · Prices {data.pricingVersion} · Quality {data.qualityVersion}
       </footer>

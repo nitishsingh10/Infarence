@@ -1,6 +1,7 @@
 // Explains each live recommendation, eligible alternatives and the underlying token charges.
 
 import { useState } from "react";
+import Link from "next/link";
 import { ArrowUpRight, Pencil } from "lucide-react";
 import {
   tiers,
@@ -12,7 +13,8 @@ import {
 } from "@infarence/engine";
 import CapabilityNote from "./capability-note";
 import { formatCount } from "./display";
-import { money, precision } from "./amounts";
+import { money, precision, type CurrencyFormat } from "./amounts";
+import { useCurrency } from "./currency";
 import {
   OptimizationDiagram,
   RecommendationHeader,
@@ -31,7 +33,15 @@ function planLabel(plan: Plan) {
 }
 
 // Display a complete group as disjoint token categories. Each rate uses the same million-token unit.
-function Arithmetic({ group }: { group: Group }) {
+function Arithmetic({
+  group,
+  digits,
+  currency,
+}: {
+  group: Group;
+  digits: number;
+  currency: CurrencyFormat;
+}) {
   const term = (tokens: number, rate: number) =>
     formatCount(tokens) + " × $" + Number(rate.toFixed(6)) + "/M";
   return (
@@ -49,14 +59,24 @@ function Arithmetic({ group }: { group: Group }) {
           {formatCount(group.hits)} hits)
         </span>
       )}
-      {group.offPeakSaving > 0n && <span>Off-peak reduction {money(group.offPeakSaving)}</span>}
-      <span>Subtotal {money(group.total)} before negotiated discounts</span>
+      {group.offPeakSaving > 0n && (
+        <span>Off-peak reduction {money(group.offPeakSaving, digits, currency)}</span>
+      )}
+      <span>Subtotal {money(group.total, digits, currency)} before negotiated discounts</span>
     </p>
   );
 }
 
 // Show applicable limits, rates and evidence rather than a generic savings claim.
-function Destination({ bill }: { bill: Analysis["baseline"] }) {
+function Destination({
+  bill,
+  digits,
+  currency,
+}: {
+  bill: Analysis["baseline"];
+  digits: number;
+  currency: CurrencyFormat;
+}) {
   const { model } = bill;
   return (
     <div className="destination">
@@ -65,11 +85,12 @@ function Destination({ bill }: { bill: Analysis["baseline"] }) {
       </b>{" "}
       <code>{model.id}</code>
       {bill.groups.map((group) => (
-        <Arithmetic group={group} key={String(group.batch)} />
+        <Arithmetic group={group} digits={digits} currency={currency} key={String(group.batch)} />
       ))}
       {bill.discount > 0 && (
         <p>
-          Existing {bill.discount}% discount subtracts {money(bill.discountAmount)}.
+          Existing {bill.discount}% discount subtracts{" "}
+          {money(bill.discountAmount, digits, currency)}.
         </p>
       )}
       <p>{model.note}</p>
@@ -126,9 +147,17 @@ function constraintNotes(analysis: Analysis, bill: Analysis["baseline"]) {
 }
 
 // Always-visible top 3 suggested full-workload options with animated comparison bars.
-function SuggestedOptions({ analysis, digits }: { analysis: Analysis; digits: number }) {
+function SuggestedOptions({
+  analysis,
+  digits,
+  currency,
+}: {
+  analysis: Analysis;
+  digits: number;
+  currency: CurrencyFormat;
+}) {
   const top = analysis.alternatives.slice(0, 3);
-  const cash = (value: bigint) => money(value, digits);
+  const cash = (value: bigint) => money(value, digits, currency);
   return (
     <SuggestedOptionCards
       items={top.map((option) => ({
@@ -156,7 +185,15 @@ function SuggestedOptions({ analysis, digits }: { analysis: Analysis; digits: nu
 }
 
 // Rank entire workloads on equivalent terms. Cautious mode keeps replacement prices informational.
-function Options({ analysis }: { analysis: Analysis }) {
+function Options({
+  analysis,
+  digits,
+  currency,
+}: {
+  analysis: Analysis;
+  digits: number;
+  currency: CurrencyFormat;
+}) {
   // Each host has a full evidence panel. Mount these only after the visitor
   // opens the comparison, then retain nested expansion state during edits.
   const [visited, setVisited] = useState(false);
@@ -185,7 +222,7 @@ function Options({ analysis }: { analysis: Analysis }) {
                 <b>
                   {option.target.model.provider} · {option.target.model.name}
                 </b>
-                <strong>{money(option.total)}/mo</strong>
+                <strong>{money(option.total, digits, currency)}/mo</strong>
               </div>
               <p>
                 {tiers[option.proof.level]} for {analysis.row.task} ·{" "}
@@ -239,9 +276,17 @@ function Options({ analysis }: { analysis: Analysis }) {
 }
 
 // The four successive bills mirror the exact order used by the engine.
-function Audit({ analysis, digits }: { analysis: Analysis; digits: number }) {
+function Audit({
+  analysis,
+  digits,
+  currency,
+}: {
+  analysis: Analysis;
+  digits: number;
+  currency: CurrencyFormat;
+}) {
   const winner = analysis.winner;
-  const cash = (value: bigint) => money(value, digits);
+  const cash = (value: bigint) => money(value, digits, currency);
 
   return (
     <details>
@@ -282,12 +327,17 @@ function Audit({ analysis, digits }: { analysis: Analysis; digits: number }) {
       {!analysis.row.currentBatch && !analysis.row.currentCache && !analysis.row.discount && (
         <p>Standard online text pricing with no existing discounts.</p>
       )}
-      <Destination bill={analysis.baseline} />
+      <Destination bill={analysis.baseline} digits={digits} currency={currency} />
       {winner && (
         <>
           <h4>Proposed charges</h4>
           {winner.parts.map((part) => (
-            <Destination bill={part.best} key={part.best.model.id} />
+            <Destination
+              bill={part.best}
+              digits={digits}
+              currency={currency}
+              key={part.best.model.id}
+            />
           ))}
         </>
       )}
@@ -299,16 +349,26 @@ function Audit({ analysis, digits }: { analysis: Analysis; digits: number }) {
 export default function Breakdown({
   report,
   edit,
+  fullPageHref,
 }: {
   report: Report;
   edit: (index: number) => void;
+  fullPageHref?: string;
 }) {
-  const digits = precision(report);
-  const cash = (value: bigint) => money(value, digits);
+  const { currency } = useCurrency();
+  const digits = precision(report, currency.rate);
+  const cash = (value: bigint) => money(value, digits, currency);
 
   return (
     <section id="breakdown">
-      <h2>Workload breakdown</h2>
+      <div className="breakdown-head">
+        <h2>Workload breakdown</h2>
+        {fullPageHref && (
+          <Link className="full-page-link" href={fullPageHref}>
+            Open full-page breakdown <ArrowUpRight size={15} />
+          </Link>
+        )}
+      </div>
       <p className="hint">
         Compare percentages in percentage points (pp) and judge ratings in points out of 10. Small
         differences may be noise. Check quality and token use on your own tasks before migrating.
@@ -385,7 +445,7 @@ export default function Breakdown({
                 />
               )}
             </SpotlightCard>
-            <SuggestedOptions analysis={analysis} digits={digits} />
+            <SuggestedOptions analysis={analysis} digits={digits} currency={currency} />
             {/* A pilot never contributes to the headline without explicit confirmation. */}
             {analysis.pilot && (
               <div className="routing-pilot">
@@ -414,8 +474,8 @@ export default function Breakdown({
                 </button>
               </div>
             )}
-            <Options analysis={analysis} />
-            <Audit analysis={analysis} digits={digits} />
+            <Options analysis={analysis} digits={digits} currency={currency} />
+            <Audit analysis={analysis} digits={digits} currency={currency} />
           </article>
         );
       })}

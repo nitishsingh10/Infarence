@@ -1490,3 +1490,124 @@ dialog p {
     transition: none !important;
   }
 }
+
+/* Currency selector and live forex rate indicator. */
+.currency-picker {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.currency-picker select {
+  width: auto;
+  min-height: 36px;
+  padding-inline: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 10px;
+}
+.currency-picker.is-compact select {
+  min-height: 30px;
+  padding: 2px 9px;
+  font-size: 12px;
+  border-radius: 999px;
+}
+.estimate .currency-picker.is-compact select {
+  background: #ffffff1f;
+  color: #f4f2ff;
+  border-color: #ffffff3a;
+}
+.estimate .currency-picker.is-compact select option {
+  color: #19192d;
+  background: #ffffff;
+}
+.forex-note {
+  font-size: 11px;
+  font-weight: 520;
+  color: var(--muted);
+}
+.estimate .forex-note {
+  color: #d6d3f3;
+}
+
+/* Dedicated full-page breakdown navigation and top summary banner. */
+.breakdown-links {
+  display: grid;
+  gap: 8px;
+}
+.breakdown-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.full-page-link,
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #4f33cf;
+}
+.breakdown-links .full-page-link {
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: #faf9ff;
+}
+.breakdown-head .full-page-link {
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid #d4ccf8;
+  background: #f6f4ff;
+}
+.back-link {
+  margin-bottom: 10px;
+}
+.full-breakdown {
+  padding-bottom: 40px;
+}
+.full-breakdown #breakdown {
+  margin-top: 24px;
+}
+.breakdown-banner {
+  margin-bottom: 8px;
+}
+.breakdown-banner-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.breakdown-banner-grid span {
+  display: block;
+  font-size: 13px;
+  color: #d4d2ed;
+}
+.breakdown-banner-grid strong {
+  display: block;
+  margin-top: 4px;
+  font-size: clamp(20px, 2.2vw, 28px);
+  font-weight: 640;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+}
+.breakdown-banner-grid strong.saved {
+  color: #76efd6;
+}
+.breakdown-banner-grid strong.loss {
+  color: #ffbab7;
+}
+@media (max-width: 680px) {
+  .breakdown-banner-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+@media (max-width: 380px) {
+  .breakdown-banner-grid {
+    grid-template-columns: 1fr;
+  }
+}

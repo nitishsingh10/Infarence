@@ -2,7 +2,7 @@
 
 import { expect, it } from "vitest";
 import { defaults, optimize, sample, USD } from "@infarence/engine";
-import { money, precision } from "../app/amounts";
+import { convertCurrency, money, precision } from "../app/amounts";
 import { readCount } from "../app/display";
 
 // Two $0.006 rows each display as one cent in isolation, but together are worth $0.012.
@@ -49,4 +49,12 @@ it("distinguishes blank, invalid and grouped counts from zero", () => {
   for (const text of ["1,2", "2.3", "-1", "1e3", "0x10"]) {
     expect(readCount(text)).toBeNaN();
   }
+});
+
+// FX conversion stays in exact integer units so totals and savings still reconcile cleanly.
+it("converts USD amounts using forex rates without floating-point drift", () => {
+  const inr = { code: "INR", symbol: "₹", rate: 92.85 };
+  expect(convertCurrency(10n * USD, 92.85)).toBe(928_500_000_000_000_000_00n);
+  expect(money(10n * USD, 2, inr)).toBe("₹928.50");
+  expect(money(-5n * USD, 2, inr)).toBe("−₹464.25");
 });

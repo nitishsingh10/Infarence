@@ -4,13 +4,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { optimize, type Report } from "@infarence/engine";
+import { optimize, sample, type Report } from "@infarence/engine";
 import Share from "./share";
 import Editor from "./editor";
 import { examples, restore, storageKey, validate, type Draft } from "./drafts";
 import { money, precision } from "./amounts";
 import { Summary, monthlyChange } from "./summary";
 import Breakdown from "./breakdown";
+import { useCurrency } from "./currency";
 
 // Use a deterministic sample for server rendering. Restore local edits only after hydration.
 export default function Estimator({ copy }: { copy?: Draft[] }) {
@@ -30,10 +31,18 @@ export default function Estimator({ copy }: { copy?: Draft[] }) {
       try {
         // Restore the last saved workloads. If the data is corrupt, show the sample and warn the user.
         const raw = localStorage.getItem(storageKey);
+        const rawEdit = new URLSearchParams(location.search).get("edit");
+        const editParam = rawEdit === null ? -1 : Number(rawEdit);
         if (raw !== null) {
           const saved = restore(raw);
           setRows(saved);
-          select(0);
+          select(
+            Number.isInteger(editParam) && editParam >= 0 && editParam < saved.length
+              ? editParam
+              : 0,
+          );
+        } else if (Number.isInteger(editParam) && editParam >= 0 && editParam < sample.length) {
+          select(editParam);
         }
       } catch {
         setWarning("Saved inputs could not be read. Showing the sample.");
@@ -119,7 +128,7 @@ export default function Estimator({ copy }: { copy?: Draft[] }) {
           />
         </div>
         {report ? (
-          <Summary report={report}>
+          <Summary report={report} breakdownHref={copy ? undefined : "/breakdown"}>
             {/* Changing an input resets the public link. Only Share can persist a snapshot. */}
             <Share
               key={JSON.stringify(valid)}
@@ -143,7 +152,13 @@ export default function Estimator({ copy }: { copy?: Draft[] }) {
         )}
       </div>
       {/* Return directly to the selected row for keyboard and pointer users. */}
-      {report && <Breakdown report={report} edit={editFromBreakdown} />}
+      {report && (
+        <Breakdown
+          report={report}
+          edit={editFromBreakdown}
+          fullPageHref={copy ? undefined : "/breakdown"}
+        />
+      )}
     </>
   );
 }
@@ -151,10 +166,11 @@ export default function Estimator({ copy }: { copy?: Draft[] }) {
 // On narrow screens the full report follows a long editor. When the quality floor rules
 // out all plans, only the current bill is known and savings must not be implied.
 function EstimateShortcut({ report, sample }: { report: Report; sample: boolean }) {
-  const digits = precision(report);
+  const { currency } = useCurrency();
+  const digits = precision(report, currency.rate);
   const preview = report.summary
-    ? monthlyChange(report.summary, digits)
-    : { label: "Current bill", amount: money(report.current, digits), increase: false };
+    ? monthlyChange(report.summary, digits, currency)
+    : { label: "Current bill", amount: money(report.current, digits, currency), increase: false };
 
   return (
     <a className="estimate-shortcut" href="#estimate">

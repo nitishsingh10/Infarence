@@ -1,9 +1,25 @@
-// Formats exact engine amounts without introducing inconsistent totals in the visible bill.
+// Formats exact engine amounts with optional live FX conversion without floating-point drift.
 
 import { USD, type Report, type Snapshot } from "@infarence/engine";
 
+export type CurrencyFormat = {
+  code: string;
+  symbol: string;
+  rate: number;
+};
+
+export const usdFormat: CurrencyFormat = { code: "USD", symbol: "$", rate: 1 };
+
 // Round signed changes symmetrically. All inputs remain exact until this display boundary.
 const absolute = (value: bigint) => (value < 0n ? -value : value);
+
+export function convertCurrency(value: bigint, rate: number) {
+  if (rate === 1) {
+    return value;
+  }
+  const scaledRate = BigInt(Math.round(rate * 1_000_000));
+  return (value * scaledRate) / 1_000_000n;
+}
 
 function rounded(value: bigint, digits: number) {
   const unit = USD / 10n ** BigInt(digits);
@@ -11,24 +27,29 @@ function rounded(value: bigint, digits: number) {
 }
 
 // Add precision if independently rounded line items would contradict the visible bill.
-export function precision(report: Report | Snapshot) {
+export function precision(report: Report | Snapshot, rate = 1) {
   const summary = report.summary;
   if (!summary) {
     return 2;
   }
 
+  const convert = (amount: bigint) => convertCurrency(amount, rate);
+
   // Compare the headline with row totals, the four contributions and the separate offer.
   const rows = report.analyses;
   const reconciliations: [bigint, bigint[]][] = [
-    [report.current, rows.map((analysis) => analysis.baseline.total)],
-    [summary.optimized, rows.map((analysis) => analysis.winner!.total)],
-    [report.current, [summary.optimized, summary.saving]],
-    [summary.saving, summary.contributions.map((contribution) => contribution.value)],
-    [summary.saving, rows.map((analysis) => analysis.winner!.saving)],
-    [summary.optimized, [summary.committed, summary.commitment]],
+    [convert(report.current), rows.map((analysis) => convert(analysis.baseline.total))],
+    [convert(summary.optimized), rows.map((analysis) => convert(analysis.winner!.total))],
+    [convert(report.current), [convert(summary.optimized), convert(summary.saving)]],
+    [
+      convert(summary.saving),
+      summary.contributions.map((contribution) => convert(contribution.value)),
+    ],
+    [convert(summary.saving), rows.map((analysis) => convert(analysis.winner!.saving))],
+    [convert(summary.optimized), [convert(summary.committed), convert(summary.commitment)]],
     ...rows.map((analysis): [bigint, bigint[]] => [
-      analysis.baseline.total,
-      [analysis.winner!.total, analysis.winner!.saving],
+      convert(analysis.baseline.total),
+      [convert(analysis.winner!.total), convert(analysis.winner!.saving)],
     ]),
   ];
 
@@ -51,11 +72,12 @@ export function precision(report: Report | Snapshot) {
 }
 
 // Preserve at least cents for every amount and show a real minus sign on negative savings.
-export function money(value: bigint, digits = 2) {
-  while (value && digits < 17 && !rounded(value, digits)) {
+export function money(value: bigint, digits = 2, currency: CurrencyFormat = usdFormat) {
+  const converted = convertCurrency(value, currency.rate);
+  while (converted && digits < 17 && !rounded(converted, digits)) {
     digits++;
   }
-  const scaled = rounded(value, digits);
+  const scaled = rounded(converted, digits);
   const scale = 10n ** BigInt(digits);
   const fraction = (absolute(scaled) % scale)
     .toString()
@@ -64,7 +86,7 @@ export function money(value: bigint, digits = 2) {
     .padEnd(2, "0");
   return (
     (scaled < 0n ? "−" : "") +
-    "$" +
+    currency.symbol +
     (absolute(scaled) / scale).toLocaleString("en-US") +
     "." +
     fraction

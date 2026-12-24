@@ -15,6 +15,7 @@ import {
 } from "@infarence/engine";
 import { draft, type Draft } from "./drafts";
 import { money } from "./amounts";
+import { useCurrency } from "./currency";
 import { formatCount, readCount } from "./display";
 import { profiles, suggestUsage, type Profile } from "./usage-profiles";
 
@@ -449,6 +450,7 @@ function Scenarios({
   customTotal: boolean;
   application: Application;
 }) {
+  const { currency } = useCurrency();
   // Changing the selection must change the displayed price, split, row limit
   // and transferred workloads together. Keep the reviewed assumptions fixed.
   const results = useMemo(() => estimateGuided(usage), [usage]);
@@ -468,14 +470,16 @@ function Scenarios({
         {usage.unitsPerMonth === 1 ? "" : "s"} per month
       </p>
       <div className="guided-total" aria-live="polite">
-        <span>{selected.label} scenario · USD per month</span>
-        <strong>{money(selected.monthly)}</strong>
         <span>
-          {money(selected.perUnit)} per {profile.unit}
+          {selected.label} scenario · {currency.code} per month
+        </span>
+        <strong>{money(selected.monthly, 2, currency)}</strong>
+        <span>
+          {money(selected.perUnit, 2, currency)} per {profile.unit}
         </span>
       </div>
       <table className="guided-range">
-        <caption className="sr-only">API costs by scenario in USD</caption>
+        <caption className="sr-only">API costs by scenario in {currency.code}</caption>
         <thead>
           <tr>
             <th>Usage</th>
@@ -499,8 +503,8 @@ function Scenarios({
                   <small>{formatCount(item.tokens)} tokens</small>
                 </label>
               </th>
-              <td>{money(item.perUnit)}</td>
-              <td>{money(item.monthly)}</td>
+              <td>{money(item.perUnit, 2, currency)}</td>
+              <td>{money(item.monthly, 2, currency)}</td>
             </tr>
           ))}
         </tbody>
