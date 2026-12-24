@@ -8,13 +8,11 @@ import {
   ShieldCheck,
   TrendingDown,
 } from "lucide-react";
-import dynamic from "next/dynamic";
 import { tiers, USD, type Report, type Snapshot } from "@infarence/engine";
 import { money, precision, type CurrencyFormat } from "./amounts";
+import ContributionBars from "./contribution-bars";
 import { CurrencyPicker, useCurrency } from "./currency";
 import { CountUpMoney, SpotlightCard } from "./reactbits";
-
-const ContributionBars = dynamic(() => import("./contribution-bars"), { ssr: false });
 
 const tierRank: Record<string, number> = {
   Unverified: 0,
