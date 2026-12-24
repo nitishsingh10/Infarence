@@ -25,7 +25,7 @@ Use the workload name from the description when available. For each workload, qu
 Select only the model the workload currently uses. Ignore excluded alternatives and previous models. In 'uses A, not B', only A can be the current model.
 If a display name occurs under multiple providers, return null for both provider and model unless the same workload explicitly identifies the host. A creator name inside the model name is not hosting evidence.
 Use these provider, model name and exact model ID triples. Return the ID for a unique exact match only.
-[["OpenAI","GPT-6.3 Astra","gpt-6.3-astra"],["OpenAI","GPT-6.2 Sol","gpt-6.2-sol"],["OpenAI","GPT-6 Luna","gpt-6-luna"],["OpenAI","GPT-5.4 mini","gpt-5.4-mini-2026-03-17"],["Anthropic","Claude Fable 5.2","claude-fable-5-2"],["Anthropic","Claude Opus 5.5","claude-opus-5-5"],["Anthropic","Claude Sonnet 5.5","claude-sonnet-5-5"],["Anthropic","Claude Haiku 5.5","claude-haiku-5-5"],["Google","Gemini Carbon","gemini-4-carbon"],["Google","Gemini Neon","gemini-4-neon"],["Google","Gemini Hydrogen","gemini-4-hydrogen"],["Google","Gemini 3.1 Flash-Lite","gemini-3.1-flash-lite"],["Mistral","Mistral Large 4","mistral-large-4-0"],["Mistral","Mistral Small 4","mistral-small-4-0-26-03"],["Mistral","Ministral 3 · 3B","ministral-3-3b-25-12"],["DeepSeek","DeepSeek V4 Pro 0813","deepseek-v4-pro"],["DeepSeek","DeepSeek V4.1 Flash 1214","deepseek-flash"],["Together AI","Kimi K3.1 Pro","moonshotai/Kimi-K3.1-Pro"],["Together AI","DeepSeek V4.1 Flash 1214","deepseek-ai/DeepSeek-V4.1-Flash-1214"],["Together AI","Qwen3.5 9B","Qwen/Qwen3.5-9B"]]
+[["OpenAI","GPT-6.3 Astra","gpt-6.3-astra"],["OpenAI","GPT-6.2 Sol","gpt-6.2-sol"],["OpenAI","GPT-6 Luna","gpt-6-luna"],["OpenAI","GPT-5.4 mini","gpt-5.4-mini-2026-03-17"],["Anthropic","Claude Fable 5.2","claude-fable-5-2"],["Anthropic","Claude Opus 5.6","claude-opus-5-6"],["Anthropic","Claude Opus 5.5","claude-opus-5-5"],["Anthropic","Claude Sonnet 5.6","claude-sonnet-5-6"],["Anthropic","Claude Sonnet 5.5","claude-sonnet-5-5"],["Anthropic","Claude Haiku 5.5","claude-haiku-5-5"],["Google","Gemini Carbon","gemini-4-carbon"],["Google","Gemini Neon","gemini-4-neon"],["Google","Gemini Hydrogen","gemini-4-hydrogen"],["Google","Gemini 3.1 Flash-Lite","gemini-3.1-flash-lite"],["Mistral","Mistral Large 4","mistral-large-4-0"],["Mistral","Mistral Small 4","mistral-small-4-0-26-03"],["Mistral","Ministral 3 · 3B","ministral-3-3b-25-12"],["DeepSeek","DeepSeek V4 Pro 0813","deepseek-v4-pro"],["DeepSeek","DeepSeek V4.1 Flash 1214","deepseek-flash"],["Together AI","Kimi K3.1 Pro","moonshotai/Kimi-K3.1-Pro"],["Together AI","DeepSeek V4.1 Flash 1214","deepseek-ai/DeepSeek-V4.1-Flash-1214"],["Together AI","Qwen3.5 9B","Qwen/Qwen3.5-9B"]]
 Accepted DeepSeek Flash IDs also include deepseek-v4-flash, deepseek-v4-flash-vision-exp.
 ```
 
@@ -94,7 +94,9 @@ The remaining request fields below accompany `messages` in a single POST to the 
                         "gpt-6-luna",
                         "gpt-5.4-mini-2026-03-17",
                         "claude-fable-5-2",
+                        "claude-opus-5-6",
                         "claude-opus-5-5",
+                        "claude-sonnet-5-6",
                         "claude-sonnet-5-5",
                         "claude-haiku-5-5",
                         "gemini-4-carbon",

@@ -2,7 +2,7 @@
 
 ## Reproduce the run
 
-The 2026-12-24 local run used Node 24.11.1 and isolated PostgreSQL. **169 Vitest cases in 17 files** passed. **43 browser scenarios in seven files** each passed on desktop and phone, for **86 browser executions**. That is 212 distinct expanded cases and 255 executions, with zero skips. The inventory below comes from the Vitest JSON reporter and Playwright's test list. It counts parameter values separately and lists each browser scenario once.
+The 2026-12-24 local run used Node 24.11.1 and isolated PostgreSQL. **173 Vitest cases in 17 files** pass when run with `TEST_DATABASE_URL` (locally without `TEST_DATABASE_URL`, **167 passed | 6 skipped**). **43 browser scenarios in seven files** run across desktop and phone for **86 browser executions** (82 passed | 4 DB-dependent skipped locally without `TEST_DATABASE_URL`, and 0 failed). That is **216 distinct expanded cases** and **259 total executions**. The inventory below comes from the Vitest JSON reporter and Playwright's test list. It counts parameter values separately and lists each browser scenario once.
 
 1. From the root, run `npm ci` using Node 24 and npm. Use a new local PostgreSQL database with a user allowed to create and drop schemas. Set `TEST_DATABASE_URL` in the test shell to that database on `localhost` or `127.0.0.1`. Never use a production database. Keep provider credentials unset.
 2. Run `npm run check`. This runs Prettier in check mode, ESLint, TypeScript for all workspaces, Vitest and production builds. To run Vitest alone use `npm test`. For one file use `npx vitest run packages/engine/tests/plans.test.ts`. Add `-t "no double counting"` to narrow by title.
@@ -34,7 +34,7 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 | 4 | `identifies the invalid field` | Negative input length. Error identifies inputTokens |
 | 5 | `keeps malformed request contents out of errors` | Broken JSON with private text. 400 without reflecting content |
 | 6 | `caps JSON body size` | Body over 4 KiB. 413 |
-| 7 | `returns exact aggregate amounts and separates commitment` | $1,270 baseline, $195 default tagging bill and $25 under Maximum. Check no-store headers. |
+| 7 | `returns exact aggregate amounts and separates commitment` | $1,270 baseline, $25 default tagging bill ($735.08 total) and $534.92 monthly savings. Check no-store headers. |
 | 8 | `rejects invented discounts outside the bounds and extra result fields` | Invalid discount or injected result. 400 with row/field details |
 | 9 | `enforces editor restrictions and rejects forged benchmark assessments` | Antigravity excludes unsupported hosts. A client-supplied score is rejected. |
 | 10 | `returns the correct benchmark and score for each workload in a single preview` | A single POST returns all five task-specific comparisons with matching sources and units. |
@@ -174,28 +174,30 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 
 ### Capability and application checks
 
-[packages/engine/tests/capability.test.ts](packages/engine/tests/capability.test.ts) · 7 cases
+[packages/engine/tests/capability.test.ts](packages/engine/tests/capability.test.ts) · 8 cases
 
 | ID | Test | What it checks |
 | ---: | --- | --- |
-| 81 | `distinguishes a score decrease from missing host evidence` | A lower published score and an untested hosted variant receive different reasons. |
-| 82 | `compares only like tasks and permits bounded losses only by explicit choice` | Compare the same evaluation and enforce the chosen tolerance. |
+| 81 | `distinguishes tested score drops from untested switches without blocking missing scores` | A lower published score and an untested hosted variant receive distinct reasons and confidence levels (`Tested` vs `Untested`). |
+| 82 | `compares like tasks when tested, permits untested tier matches and enforces app restrictions` | Compare shared evaluations where present, permit uncompared tier matches as `Untested`, and enforce tolerance. |
 | 83 | `keeps app constraints independent of savings and treats unknowns conservatively` | Even Maximum cannot bypass an editor restriction. |
-| 84 | `keeps Hydrogen by default and never borrows another endpoint's score` | The $23.328 baseline stays intact under Preserve. The direct score cannot transfer to Together. |
+| 84 | `allows untested tier-matched switches by default while enforcing tested drops and app lists` | Direct API permits tier-matched `Together AI · Flash` (`Untested`), Antigravity retains `Hydrogen`, and `Direct DeepSeek` `-8.58 pp` drop remains blocked under Preserve/Balanced. |
 | 85 | `keeps same-model savings and counts only real confirmed partial routes when switching is off` | Keep eligible cache and batch savings and exclude a 100% route when switching is disabled. |
-| 86 | `allows a verified gain and permits a 0.50 point drop only in balanced or maximum mode` | Check tier floors and the approved editor list before ranking alternatives. |
-| 87 | `defaults legacy inputs safely and freezes the report's original basis` | New inputs receive defaults. Historical snapshots without an assessment remain readable. |
+| 86 | `allows a verified gain and permits a 0.50 point drop only in balanced or maximum mode` | Check tier floors, `Untested` / `Tested` candidates, and approved editor lists before ranking alternatives. |
+| 87 | `always returns three options including rejected models and computes savings ranges` | Fill remaining comparison slots with rejected options + reasons and compute ±15% savings ranges. |
+| 88 | `defaults legacy inputs safely and freezes the report's original basis` | New inputs receive defaults. Historical snapshots without an assessment remain readable. |
 
 ### Catalog and evidence
 
-[packages/engine/tests/catalog.test.ts](packages/engine/tests/catalog.test.ts) · 4 cases
+[packages/engine/tests/catalog.test.ts](packages/engine/tests/catalog.test.ts) · 5 cases
 
 | ID | Test | What it checks |
 | ---: | --- | --- |
-| 88 | `keeps versions, primary sources and explicit task assessments together` | Inspect all catalog IDs and task profiles. Unique IDs, six hosts and HTTPS evidence links |
-| 89 | `maps only verified DeepSeek aliases to one billable model` | Try legacy direct and hosted names. Only approved aliases resolve directly, two direct entries |
-| 90 | `treats extraction and tool orchestration differently` | Luna extraction versus agents. Levels 2 and 0, unknown models score 0 |
-| 91 | `distinguishes direct evidence from inferred fit and missing support` | Inspect evidence and copied profiles. Separate guidance, benchmark, indirect and unverified |
+| 89 | `keeps versions, primary sources and explicit task assessments together` | Inspect all catalog IDs and task profiles. Unique IDs, six hosts and HTTPS evidence links |
+| 90 | `maps only verified DeepSeek aliases to one billable model` | Try legacy direct and hosted names. Only approved aliases resolve directly, two direct entries |
+| 91 | `treats extraction and tool orchestration differently` | Luna extraction versus agents. Levels 2 and 0, unknown models score 0 |
+| 92 | `distinguishes direct evidence from inferred fit and missing support` | Inspect evidence and copied profiles. Separate guidance, benchmark, indirect and unverified |
+| 93 | `includes Claude 5.6 releases, applies effective-dated rates and flags stale catalogs` | Verify Claude Opus/Sonnet 5.6, scheduled 2027-01-12 Gemini write rate switch, and 30-day freshness check. |
 
 ### Guided calculation and integer allocation
 
@@ -283,7 +285,7 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 
 ### Plan selection and double counting
 
-[packages/engine/tests/plans.test.ts](packages/engine/tests/plans.test.ts) · 12 cases
+[packages/engine/tests/plans.test.ts](packages/engine/tests/plans.test.ts) · 14 cases
 
 | ID | Test | What it checks |
 | ---: | --- | --- |
@@ -292,13 +294,15 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 | 157 | `does not resell existing discounts or stack the commercial offer` | Original negotiated rates or existing batch. No repeated discount, no invented saving |
 | 158 | `preserves negative changes and blocks incomplete totals` | Force a higher floor with and without switch permission. Show $40 increase or withhold aggregate |
 | 159 | `filters context, output, and incompatible batch cache rates` | Narrow replacement or incompatible reuse. Exclude oversize options and suppress batch reads |
-| 160 | `sums before rounding and changes only tagging when delay tolerance changes` | Maximum pricing yields a $25 difference when delay changes. Verify exact reconciliation. |
+| 160 | `sums before rounding and changes only tagging when delay tolerance changes` | Delay tolerance change alters tagging by $25 while keeping support unchanged. Verify exact reconciliation. |
 | 161 | `uses strict thresholds without rounding` | One unit around $50 and $1,000. Alerts below, ordinary at both boundaries, call above |
 | 162 | `applies commitment to only the new destination of a mixed-rate route` | Mixed route with negotiated original rate. Apply 20% only to new eligible spend |
 | 163 | `shows negative switching value when losing a negotiated rate` | Switch sacrifices negotiated discount. −$5 switch plus $10 batch equals $5 saved |
 | 164 | `deduplicates hosts in the comparison while pricing both endpoints` | Same Flash family at two hosts. Evaluate both, show one full-model alternative |
 | 165 | `explains the $49.50 to $34.00 reversal using the actual batch counts` | Warm cache beats 50,000 batches. Recommend moving them online and explain $15.50 saving |
 | 166 | `distinguishes a batch increase from unchanged batch volume` | Increased batch versus equal batch volume. Describe 30,000 moving to batch or prefix reuse respectively |
+| 167 | `estimates cache hit rates from traffic volume, pattern and provider TTL` | Steady vs burst request frequencies against 5-min and 30-min caches produce differentiated suggested hit rates. |
+| 168 | `switches Gemini 4 cache write rates on 2027-01-12` | Effective-dated pricing switches Gemini 4 write cost from 1× before 2027-01-12 to 1.25× input on/after 2027-01-12. |
 
 ### Public snapshot contracts
 
@@ -318,7 +322,7 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 
 | ID | Test | What it checks |
 | ---: | --- | --- |
-| 170 | `compares like benchmarks, enforces app access and restores both choices` | The comparison explains rejected models and persists the selected app and strategy. |
+| 170 | `compares like benchmarks, enforces app access and restores both choices` | Verifies Untested tier-matched Direct API switches, rejected benchmark drop (`-8.58 pp`), 3 comparison options, step order, and persisted app/strategy choices. |
 | 171 | `keeps unconfirmed routing out of savings and lets a visitor review it without a full switch` | A pilot contributes $0 until confirmation. An editor restriction removes an incompatible route. |
 | 172 | `shows native scores and benchmark sources for each additional workload` | Changing tasks replaces the rating and evidence link together. |
 
@@ -333,7 +337,7 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 | 175 | `separates the pilot and resolves legacy versions` | Confirm pilot, choose legacy Flash, require frontier. Route 30,000, resolve alias and suppress blocked totals |
 | 176 | `survives disabled local storage` | Simulate unavailable local storage. Warn and keep in-memory estimation working |
 | 177 | `explains why 50,000 batched requests should move online` | Online hit rate exceeds batch hit rate. Explain moving 50,000 online and $49.50 to $34.00 change |
-| 178 | `shows task-specific evidence and labels inferred tiers` | Expand comparisons and hosted evidence. Show direct guidance and label indirect evidence |
+| 178 | `shows task-specific evidence and labels inferred tiers` | Expands comparisons and hosted evidence, tests traffic-pattern (`burst`) cache hit suggestions, and verifies catalog freshness footer notes. |
 
 ### Guided scenario review
 

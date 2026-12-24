@@ -6,7 +6,7 @@ Start with the **Head of Engineering at a seed or Series A customer-support soft
 
 The trigger is an invoice that grew faster than resolved tickets. Finance wants a savings estimate before the next budget review. Engineering needs to protect live response time. Likely searches include “LLM cost per support ticket”, “Claude cache writes more expensive than reads” and “OpenAI batch vs prompt caching”. I would lead with one question. How much of last month's bill paid for an immediate answer that nobody needed until morning?
 
-The first useful action is to put chat and tagging on separate lines, then change the tagging delay from 100% to zero. With the default strategy, turning off batch eligibility raises the tagger's bill from $195 to $390 while support stays at $710.08. The separate $25 tagging plan requires Maximum savings and a model change. Ask which ticket labels must survive a trial before counting that saving.
+The first useful action is to put chat and tagging on separate lines, then turn full switching off to inspect batching ($195 vs $390 when changing tagging delay from 100% to zero) while support stays at $710.08. Allowing the task-tier switch to GPT-6 Luna produces the $25 tagging plan (marked `Untested` on missing benchmarks). Ask which ticket labels must survive a trial before counting that saving.
 
 I would look for engineers comparing costs in Hacker News discussions and among readers of the [Latent Space newsletter](https://www.latent.space/about). The [OpenRouter community Discord](https://openrouter.ai/support/) is a place to learn how developers describe routing problems. I would use the latter two to refine language, without pitching in support threads or counting either as a source of signups.
 

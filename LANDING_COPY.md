@@ -18,7 +18,7 @@ Want to keep the current model? Turn off full switching and leave the routing pi
 
 **Example support team · sample data only**
 
-A live assistant and an overnight tagger start at $1,270 a month. Preserve current capability keeps both models, reuses the assistant's prompt and batches the tags. The new bill is $905.08, saving $364.92. Choose Maximum savings on tagging and the estimate falls to $735.08, saving $534.92. That extra $170 needs a model change with no matched tagging score.
+A live assistant and an overnight tagger start at $1,270 a month. Under Preserve current capability, the assistant keeps its model and reuses its repeated prefix, while overnight tagging switches on task tier to GPT-6 Luna (clearly badged `Untested` because the two models share no tagging benchmark) and batches for $25/mo. The new bill is $735.08, saving $534.92/mo ($6,419.04/yr, likely range $517.42–$552.42). Turn full switching off on tagging to keep GPT-5.4 mini and see $905.08 ($364.92 saved) alongside the unconfirmed Potential routing saving.
 
 These numbers come from the built-in example. Your result depends on your inputs.
 
@@ -38,7 +38,7 @@ No. Use monthly totals and averages. If you choose AI intake, your description g
 
 ### Will a cheaper model handle my workload?
 
-Preserve checks tier and matching scores. Balanced permits a limited drop. Maximum accepts missing or lower scores. Each respects the task floor and application restrictions. Test the suggested model on real examples before moving traffic. Infarence never switches your production model.
+Task quality tiers determine which models qualify for your task and quality floor. When both models share a published benchmark, Preserve blocks drops and Balanced allows up to 5% (0.50/10) while labeling the pair `Tested`; uncompared pairs remain eligible on tier and display an explicit `Untested` badge alongside a ±15% savings range. Always inspect rejected alternatives and validate on your own requests before switching production traffic.
 
 ### What happens after I see my estimate?
 

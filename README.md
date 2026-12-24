@@ -22,13 +22,13 @@ Set the task, quality floor, application, repeated input and delay tolerance for
 
 | Strategy | What a new destination must demonstrate |
 | --- | --- |
-| **Preserve current capability** (default) | At least the current task tier and an equal or higher score on the same test. |
-| **Balanced savings** | A comparable score within 5 percentage points or 0.50 rating points out of 10 of the current score, or higher. |
-| **Maximum savings** | A lower or unknown score is permitted. Inspect the warning and test before switching. |
+| **Preserve current capability** (default) | At least the current task tier; shared benchmark scores must not drop (**Tested**), while uncompared pairs pass on tier and show **Untested**. |
+| **Balanced savings** | At least the current task tier and any shared score within 5 percentage points or 0.50 rating points out of 10 (**Tested**), or **Untested** when no shared test exists. |
+| **Maximum savings** | A lower benchmark score is also permitted. The quality floor and application restrictions still apply. |
 
-All three respect the chosen floor, context limits and app restrictions. Check plan access separately. The [benchmark guide](MODEL_TIERS.md) explains why a cheaper model can be ineligible. Turning off full switching still permits same-model savings and confirmed partial routes. A displayed pilot alone contributes nothing.
+All three respect the chosen floor, context limits and app restrictions. Check plan access separately. The [benchmark guide](MODEL_TIERS.md) explains how task tiers, `Tested`/`Untested` confidence labels and shared benchmark comparisons work. Every workload always shows three model comparison cards—filling remaining slots with rejected models, their price (or limit failure), quality tier and rejection reason. Turning off full switching still permits same-model savings and confirmed partial routes. Unconfirmed routing appears separately as **Potential routing saving** without inflating headline savings. Each recommendation displays a **±15% savings range** for model-switch tokenization/length variance, suggests a **cache hit rate** from monthly request volume, traffic pattern (`steady` vs `burst`) and provider cache TTL, and explains the **step order** (`1. Model switch/routing → 2. Batching → 3. Caching`), including why an individual step can be negative.
 
-Inspect the four contributions and compare up to three eligible families. A higher required tier can increase spend. The optional 20% capacity offer stays separate. Saving creates a public link to an immutable snapshot of usage, assumptions and costs. Names and contact details stay out of that link. Email, call requests and price-drop signup are optional.
+Inspect the four contributions, compare models, switch display currencies using live forex rates (`/api/forex`) or open the dedicated full-page breakdown (`/breakdown`). A higher required tier can increase spend. The optional 20% capacity offer stays separate. Saving creates a public link to an immutable snapshot of usage, assumptions and costs. Names and contact details stay out of that link. Email, call requests and price-drop signup are optional.
 
 ## Screenshots
 
@@ -48,26 +48,26 @@ Captured in Chromium against a local production build with the built-in sample a
 
 Choose **Load sample** if you have already edited the form. Both rows use **Good enough is fine**. Leave the illustrative 30% route unconfirmed.
 
-| Monthly workload | Input / output per call | Current | Preserve both | Maximum on tagging only |
+| Monthly workload | Input / output per call | Current | Preserve both (default) | Tagging on Preserve, delay 0% |
 | --- | --- | ---: | ---: | ---: |
 | 100,000 live chats on Claude Sonnet 5.5 | 2,400 / 400 | $880.00 | $710.08 | $710.08 |
-| 500,000 tags on GPT-5.4 mini | 800 / 40 | $390.00 | $195.00 | $25.00 |
-| Monthly bill | | **$1,270.00** | **$905.08** | **$735.08** |
-| Monthly savings | | | **$364.92** | **$534.92** |
-| Annual savings | | | **$4,379.04** | **$6,419.04** |
+| 500,000 tags on GPT-5.4 mini | 800 / 40 | $390.00 | $25.00 | $50.00 |
+| Monthly bill | | **$1,270.00** | **$735.08** | **$760.08** |
+| Monthly savings | | | **$534.92** | **$509.92** |
+| Annual savings | | | **$6,419.04** | **$6,119.04** |
 
-Support keeps its model and reuses a 60% prefix at a 70% hit rate. GPT-5.4 mini has no matched tagging evaluation against Luna. Preserve keeps mini and batches every tag. Set **Optimization strategy** on **Overnight ticket tagging** to **Maximum savings** to allow a move to GPT-6 Luna and batch there instead. The extra $170 monthly saving depends on accepting that evidence gap.
+Support keeps its model and reuses a 60% prefix at a 70% hit rate. Under **Preserve current capability**, GPT-5.4 mini qualifies on task tier (`General` = tier 2) to move to GPT-6 Luna (`Untested` because the two models share no published tagging benchmark) and batches every overnight tag for **$25.00/mo** (**$534.92/mo** total savings, with a **±15% likely range of $517.42 to $552.42/mo** because of Luna's switched volume). Switching to **Maximum savings** produces the same **$735.08** bill on this sample, whereas turning **Allow a full model switch** off on tagging keeps GPT-5.4 mini at **$195.00** batch (**$364.92/mo** total savings, **$905.08** bill).
 
-While still on Maximum, set tagging's **Can wait 24 hours** to 0%. Its proposed cost becomes $50 and total savings fall to $509.92. See the [worked calculation](ARCHITECTURE.md#worked-example) and [published rates](PRICING_SOURCES.md).
+While keeping the switch enabled, set tagging's **Can wait 24 hours** to 0%. Its proposed cost becomes $50.00 and total savings fall to $509.92. See the [worked calculation](ARCHITECTURE.md#worked-example) and [published rates](PRICING_SOURCES.md).
 
 ## Coverage
 
-The [catalog](packages/engine/src/catalog.ts) contains 20 provider/model entries across six hosts. The two Flash hosts have separate prices and share one comparison family.
+The [catalog](packages/engine/src/catalog.ts) contains 22 provider/model entries across six hosts, tracks effective-dated scheduled price changes (such as the Gemini 4 January 12, 2027 cache write update) and flags catalogs older than 30 days. The two Flash hosts have separate prices and share one comparison family.
 
 | Host | Entries |
 | --- | --- |
 | OpenAI | GPT-6.3 Astra, GPT-6.2 Sol, GPT-6 Luna, GPT-5.4 mini |
-| Anthropic | Claude Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5 |
+| Anthropic | Claude Fable 5.2, Opus 5.6, Opus 5.5, Sonnet 5.6, Sonnet 5.5, Haiku 5.5 |
 | Google | Gemini 4 Carbon, Neon, Hydrogen, Gemini 3.1 Flash-Lite |
 | Mistral | Large 4, Small 4, Ministral 3 3B |
 | DeepSeek | V4 Pro 0813, V4.1 Flash 1214 |

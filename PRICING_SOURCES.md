@@ -1,8 +1,8 @@
 # Price audit
 
-This audit compared the [engine catalog](packages/engine/src/catalog.ts) version `2026-12-19.3`, the [original single-model rate](packages/engine/src/pricing.ts) and [intake limits](apps/api/src/intake/rates.ts) with the linked provider pages on **2026-12-24**. The date on a report is the catalog's own check date, 2026-12-19. This review leaves the rate snapshot and its historical metadata unchanged. The tables cover all 20 catalog IDs. Cache combinations and long-context prices derived from a published multiplier use that multiplier once. All figures use USD per million billed text tokens unless a time unit is shown. Batch pairs are input then output. The model ID on each first line is the exact lookup key.
+This audit compared the [engine catalog](packages/engine/src/catalog.ts) version `2026-12-24.1`, the [original single-model rate](packages/engine/src/pricing.ts) and [intake limits](apps/api/src/intake/rates.ts) with the linked provider pages on **2026-12-24**. Both the check date and saved-report date are **2026-12-24**, with scheduled future price changes stored via effective-dated `schedule` rules (`effectiveCatalog`). The tables cover all 22 catalog IDs. Cache combinations and long-context prices derived from a published multiplier use that multiplier once. All figures use USD per million billed text tokens unless a time unit is shown. Batch pairs are input then output. The model ID on each first line is the exact lookup key.
 
-**Audit result.** The published base input and output rates matched all 20 entries. There are material limits on coverage, caching eligibility and the lifespan of these numbers. Where a miss costs regular input, “write” below is the engine's effective miss rate. There is no second input charge for that prefix. A missing batch or cache policy gives no saving. It never implies free processing.
+**Audit result.** The published base input and output rates matched all 22 entries. There are material limits on coverage, caching eligibility and the lifespan of these numbers. Where a miss costs regular input, “write” below is the engine's effective miss rate. There is no second input charge for that prefix. A missing batch or cache policy gives no saving. It never implies free processing.
 
 ## OpenAI
 
@@ -46,10 +46,20 @@ The [cache minimum](https://platform.claude.com/docs/en/build-with-claude/prompt
 - Claude Fable 5.2 batch: input $4 / output $20 per 1M tokens — <https://platform.claude.com/docs/en/about-claude/pricing> — checked 2026-12-24
 - Batch prompt caching: write $5 / read $0.1 per 1M tokens — <https://platform.claude.com/docs/en/about-claude/pricing> — checked 2026-12-24
 
+- Claude Opus 5.6 (`claude-opus-5-6`): input $4 / output $20 per 1M tokens — <https://platform.claude.com/docs/en/about-claude/pricing> — checked 2026-12-24
+- Prompt caching: write $5 / read $0.2 per 1M tokens — <https://platform.claude.com/docs/en/about-claude/pricing> — checked 2026-12-24
+- Claude Opus 5.6 batch: input $2 / output $10 per 1M tokens — <https://platform.claude.com/docs/en/about-claude/pricing> — checked 2026-12-24
+- Batch prompt caching: write $2.5 / read $0.1 per 1M tokens — <https://platform.claude.com/docs/en/about-claude/pricing> — checked 2026-12-24
+
 - Claude Opus 5.5 (`claude-opus-5-5`): input $4 / output $20 per 1M tokens — <https://platform.claude.com/docs/en/about-claude/pricing> — checked 2026-12-24
 - Prompt caching: write $5 / read $0.2 per 1M tokens — <https://platform.claude.com/docs/en/about-claude/pricing> — checked 2026-12-24
 - Claude Opus 5.5 batch: input $2 / output $10 per 1M tokens — <https://platform.claude.com/docs/en/about-claude/pricing> — checked 2026-12-24
 - Batch prompt caching: write $2.5 / read $0.1 per 1M tokens — <https://platform.claude.com/docs/en/about-claude/pricing> — checked 2026-12-24
+
+- Claude Sonnet 5.6 (`claude-sonnet-5-6`): input $2 / output $10 per 1M tokens — <https://platform.claude.com/docs/en/about-claude/pricing> — checked 2026-12-24
+- Prompt caching: write $2.5 / read $0.1 per 1M tokens — <https://platform.claude.com/docs/en/about-claude/pricing> — checked 2026-12-24
+- Claude Sonnet 5.6 batch: input $1 / output $5 per 1M tokens — <https://platform.claude.com/docs/en/about-claude/pricing> — checked 2026-12-24
+- Batch prompt caching: write $1.25 / read $0.05 per 1M tokens — <https://platform.claude.com/docs/en/about-claude/pricing> — checked 2026-12-24
 
 - Claude Sonnet 5.5 (`claude-sonnet-5-5`): input $2 / output $10 per 1M tokens — <https://platform.claude.com/docs/en/about-claude/pricing> — checked 2026-12-24
 - Prompt caching: write $2.5 / read $0.1 per 1M tokens — <https://platform.claude.com/docs/en/about-claude/pricing> — checked 2026-12-24
@@ -63,7 +73,7 @@ The [cache minimum](https://platform.claude.com/docs/en/build-with-claude/prompt
 - Claude Haiku 5.5 long: input $0.5 / output $2.5 / write $0.625 / read $0.05 per 1M tokens — <https://platform.claude.com/docs/en/about-claude/pricing> — checked 2026-12-24
 - Claude Haiku 5.5 long batch: input $0.25 / output $1.25 / write $0.3125 / read $0.025 per 1M tokens — <https://platform.claude.com/docs/en/about-claude/pricing> — checked 2026-12-24
 
-Coverage caveat. The [current overview](https://platform.claude.com/docs/en/models/overview) highlights Opus and Sonnet 5.6. The pricing table still lists both 5.5 versions above. Their retained prices should not be taken to mean that 5.6 was evaluated.
+Both current 5.6 releases and the retained 5.5 versions are included above. All six Anthropic entries use published five-minute prompt caching and half-price batch multipliers.
 
 ## Google
 
@@ -92,7 +102,7 @@ The [Gemini pricing schedule](https://ai.google.dev/gemini-api/docs/pricing) inc
 
 The engine records these Flash-Lite values but omits them from recommendations because it lacks a verified minimum for this model. Do not transfer the Gemini 4 rule.
 
-**Scheduled change.** Google announces a Gemini 4 write rate of 1.25 times the tier's input rate starting 2027-01-12 in its [pricing notice](https://ai.google.dev/gemini-api/docs/pricing). The current engine uses 1 times input for misses. Recheck before relying on estimates from that date.
+**Scheduled change (automated by date).** Google announces a Gemini 4 cache write rate of 1.25× input starting **2027-01-12** in its [pricing notice](https://ai.google.dev/gemini-api/docs/pricing) ($5.00/M for Carbon, $3.75/M for Neon, $1.875/M for Hydrogen; batch writes half those rates). [Catalog resolution](packages/engine/src/catalog.ts) stores that effective-dated `schedule` entry on each Gemini 4 model so `optimize()` automatically switches from 1× input before `2027-01-12` UTC to 1.25× input on and after `2027-01-12` UTC. A catalog freshness helper (`catalogFreshness`) flags entries more than 30 days after `checkedOn`.
 
 ## Mistral
 

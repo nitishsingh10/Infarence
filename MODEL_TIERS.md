@@ -1,6 +1,6 @@
 # Which models may compete?
 
-A support team may accept a tiny classifier for “billing or technical” but refuse to let it pick tools and issue refunds. [The quality catalog](packages/engine/src/quality.ts) assigns a separate level to each model and task before [the optimizer](packages/engine/src/plans.ts) compares costs. Version `2026-12-24.2` is an editorial rubric. A separate check compares published results only when the current and proposed releases share a test.
+A support team may accept a tiny classifier for “billing or technical” but refuse to let it pick tools and issue refunds. [The quality catalog](packages/engine/src/quality.ts) assigns a separate level to each model and task before [the optimizer](packages/engine/src/plans.ts) compares costs. Version `2026-12-24.3` is an editorial rubric. Task tiers govern eligibility; shared published benchmarks confirm or bound score drops and label uncompared pairs transparently as **Untested** instead of blocking migration.
 
 ## Reading the matrix
 
@@ -13,7 +13,7 @@ A support team may accept a tiny classifier for “billing or technical” but r
 
 A higher level passes a lower floor. Unknown IDs have no recommendation evidence. A user's current model can still be priced even when its quality is below the new requirement. A full switch must be allowed. A confirmed route requires both models to qualify and the alternate to be marked small and belong to a different family. Batching, caching and commitment never raise a tier. Token limits can still exclude a qualifying model.
 
-**Every cell links to the evidence the application uses.** The number is the assigned level. The letter tells you how strong the connection is. Across 20 hosted entries and six tasks, **G** means guidance for that use (8), **B** means a cited provider benchmark (1), **I** means an indirect engineering judgment (107) and **U** means evidence withheld (4). For U, the link identifies the model reviewed. No benchmark failure is implied. The source links, levels and evidence types were checked against the catalog on 2026-12-24.
+**Every cell links to the evidence the application uses.** The number is the assigned level. The letter tells you how strong the connection is. Across 22 hosted entries and six tasks (132 cells), **G** means guidance for that use (9), **B** means a cited provider benchmark (1), **I** means an indirect engineering judgment (118) and **U** means evidence withheld (4). For U, the link identifies the model reviewed. No benchmark failure is implied. The source links, levels and evidence types were checked against the catalog on 2026-12-24.
 
 | Model and host | Chat | Classification / extraction | Summarisation | Code generation | RAG / Q&A | Agentic / multi-step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -22,7 +22,9 @@ A higher level passes a lower floor. Unknown IDs have no recommendation evidence
 | OpenAI · GPT-6 Luna | [1I][e4] | [2G][e2] | [1I][e4] | [1I][e4] | [1I][e4] | [0U][e4] |
 | OpenAI · GPT-5.4 mini | [2I][e5] | [2I][e5] | [2I][e5] | [2I][e5] | [2I][e5] | [2I][e5] |
 | Anthropic · Claude Fable 5.2 | [3I][e6] | [3I][e6] | [3I][e6] | [3I][e6] | [3I][e6] | [3G][e6] |
+| Anthropic · Claude Opus 5.6 | [3I][e6] | [3I][e6] | [3I][e6] | [3I][e6] | [3I][e6] | [3G][e6] |
 | Anthropic · Claude Opus 5.5 | [3I][e6] | [3I][e6] | [3I][e6] | [3I][e6] | [3I][e6] | [3G][e6] |
+| Anthropic · Claude Sonnet 5.6 | [2I][e6] | [2I][e6] | [2I][e6] | [2I][e6] | [2I][e6] | [2I][e6] |
 | Anthropic · Claude Sonnet 5.5 | [2I][e6] | [2I][e6] | [2I][e6] | [2I][e6] | [2I][e6] | [2I][e6] |
 | Anthropic · Claude Haiku 5.5 | [1I][e6] | [2G][e6] | [1I][e6] | [1I][e6] | [1I][e6] | [1I][e6] |
 | Google · Gemini Carbon | [3I][e7] | [3I][e7] | [3I][e7] | [3I][e7] | [3I][e7] | [3I][e7] |
@@ -69,8 +71,8 @@ Each rationale below applies to the linked cells in its row. Task evidence is in
 ### Anthropic
 
 - **Fable 5.2.** [Anthropic's overview][e6] places it on hard reasoning and sustained agents. Frontier coding and synthesis are plausible transfers. The chat, extraction, summarisation and retrieval cells still require comparison with simpler models on actual customer cases.
-- **Opus 5.5.** The [version-specific release](https://www.anthropic.com/claude-opus-5-5) is useful because the catalog's overview now foregrounds 5.6. Sustained work on code and knowledge tasks supports the agent and code placements. Dialogue, constrained extraction, summarisation and grounded answers inherit a broad reasoning judgment. The application classifies the agent cell as guidance.
-- **Sonnet 5.5.** The [5.5 release](https://www.anthropic.com/claude-sonnet-5-5) provides context for general technical and tool-assisted work. The same intermediate floor extends to dialogue, extraction, summaries and Q&A through instruction following. Check domain factuality separately.
+- **Opus 5.6 & 5.5.** [Anthropic's current overview][e6] highlights Opus 5.6 with 1M context and adaptive thinking for sustained coding, research and tool workflows, alongside the [Opus 5.5 release](https://www.anthropic.com/claude-opus-5-5). Dialogue, constrained extraction, summarisation and grounded answers inherit a broad reasoning judgment. The application classifies both agent cells as guidance.
+- **Sonnet 5.6 & 5.5.** Both [Sonnet 5.6][e6] and the [5.5 release](https://www.anthropic.com/claude-sonnet-5-5) sit at General across all six tasks for balanced speed, coding and tool workloads. Check domain factuality and benchmarks separately because 5.6 does not yet appear in the third-party benchmark snapshots below.
 - **Haiku 5.5.** The [overview][e6] specifically recommends high-volume classification and extraction. The lighter profile motivates Supported for short conversations, summaries, small code changes, Q&A and limited tool work. Routing a request is a weaker claim than completing its entire workflow.
 
 ### Google
@@ -100,15 +102,15 @@ Each rationale below applies to the linked cells in its row. Task evidence is in
 
 The [policy](packages/engine/src/capability.ts) checks each destination for full switches and partial routes. The task floor and model limits always apply. A model with a published score can still be ineligible.
 
-- **Preserve current capability** requires the same or a higher editorial level and a score at least as high on one shared evaluation. Keeping the existing host needs no new evidence.
-- **Balanced savings** keeps the chosen floor and tolerates a drop of five percentage points or 0.50 points out of ten. This is a product choice based on 5% of each scale's full range. Neither this allowance nor a small positive difference establishes statistical equivalence.
-- **Maximum savings** permits lower or missing results after the other checks pass. A missing score means unknown. The optimizer never treats it as zero.
+- **Preserve current capability** requires the same or a higher editorial level. If the current and candidate models share a published evaluation, the candidate's score must be at least as high (**Tested**). If they share no evaluation, eligibility still passes on task tier and the candidate receives an **Untested** confidence label. Keeping the existing host needs no new evidence (**Same model**).
+- **Balanced savings** keeps the chosen task tier and tolerates a tested drop of five percentage points or 0.50 points out of ten (**Tested**). This is a product choice based on 5% of each scale's full range. Uncompared pairs remain eligible on task tier and are labeled **Untested**. Neither allowance establishes statistical equivalence.
+- **Maximum savings** also permits tested score drops beyond the Balanced bound after tier and app checks pass. A missing score means **Untested**. The optimizer never treats it as zero.
 
-For example, the agent test gives Hydrogen 53.53% and direct Flash 1214 44.95%. The 8.58 percentage point drop rules out both conservative modes. Hosted Flash has no matching result under this policy. For tagging, GPT-5.4 mini lacks a common evaluation with Luna. Only Maximum can recommend that switch, even though both have level 2 for the task.
+For example, the agent test gives Hydrogen 53.53% and direct Flash 1214 44.95%. The 8.58 percentage point drop still rules out both Preserve and Balanced (`Benchmark drop exceeds`). Hosted Flash has no matching result on Terminal-Bench 4.1, so under task-tier eligibility it remains eligible with an explicit **Untested** confidence badge rather than blocking Direct API recommendations. For tagging, GPT-5.4 mini lacks a common evaluation with Luna; both share level 2 (`General`) for Classification / extraction, so Preserve already unlocks the move to Luna (`Untested`) while highlighting the ±15% tokenization/length range.
 
 ### Application checks
 
-[Antigravity](https://antigravity.google/docs/models/) lists Gemini Hydrogen, Neon and Carbon among our priced choices. [Cursor](https://cursor.com/docs/models) also lists Claude Haiku, Sonnet and Opus 5.5, Fable 5.2, GPT-6 Luna, GPT-6.2 Sol and GPT-6.3 Astra. These are conservative intersections checked on 2026-12-24. Check plan limits, retention permissions, reasoning settings and actual charges separately. A model listing does not certify access through an account. Direct API permits migration. Other app blocks new destinations until compatibility can be established. None of these restrictions prevents pricing the current workload.
+[Antigravity](https://antigravity.google/docs/models/) lists Gemini Hydrogen, Neon and Carbon among our priced choices. [Cursor](https://cursor.com/docs/models) lists those three Gemini 4 models plus Claude Haiku 5.5, Sonnet 5.5 & 5.6, Opus 5.5 & 5.6, Fable 5.2, GPT-6 Luna, GPT-6.2 Sol and GPT-6.3 Astra. These are conservative intersections checked on 2026-12-24. Check plan limits, retention permissions, reasoning settings and actual charges separately. A model listing does not certify access through an account. Direct API permits migration. Other app blocks new destinations until compatibility can be established. None of these restrictions prevents pricing the current workload.
 
 ## Published comparisons
 
@@ -209,6 +211,6 @@ These scores use the same agent harness for terminal tasks. A different tool bud
 
 ## Review priorities
 
-**Withheld** means GPT-6 Luna on agents, Flash-Lite on code, and Ministral 3 3B on code and agents. **Indirect** means the link supplies a capability or model description. The exact tier remains unproven. All 107 indirect placements remain judgments. The weakest claims to verify first are the frontier blanket ratings on routine extraction and summaries, Neon's RAG level, cross-host quality parity and model-size-based downgrades. None of the exact numerical tiers is a provider guarantee.
+**Withheld** means GPT-6 Luna on agents, Flash-Lite on code, and Ministral 3 3B on code and agents. **Indirect** means the link supplies a capability or model description. The exact tier remains unproven. All 118 indirect placements remain judgments. The weakest claims to verify first are the frontier blanket ratings on routine extraction and summaries, Neon's RAG level, cross-host quality parity and model-size-based downgrades. None of the exact numerical tiers is a provider guarantee.
 
 Before switching, compare the current and proposed model on the same held-out requests with identical tools, retrieval inputs and grading. Check missed categories and invalid fields for tagging, factual omissions for summaries, cited support for RAG, passing tests for code and completed tasks with safe tool use for agents. Different tokenizers, reasoning budgets, harnesses, quantization and benchmark subsets prevent a fair ranking by unrelated public scores. No such customer evaluation has been run here.
