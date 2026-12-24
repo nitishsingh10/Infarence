@@ -1,10 +1,10 @@
 // Separates public snapshots, private contacts and server-side report creation.
 
 import { z } from "zod";
-import { levers, optimize, type Analysis, type Plan } from "./plans.ts";
+import { levers, optimize, type Analysis, type DisplayOption } from "./plans.ts";
 import { reportSchema, rowFields, type Row } from "./workloads.ts";
 import { tiers } from "./quality.ts";
-import { checkedOn } from "./catalog.ts";
+import { checkedOn, utcDateString } from "./catalog.ts";
 
 // Only these confirmed fields may leave the editor. Never store free-form workload names.
 const inputs = z.object(
@@ -15,6 +15,7 @@ const inputs = z.object(
     preference: true,
     strategy: true,
     application: true,
+    trafficPattern: true,
     monthlyRequests: true,
     inputTokens: true,
     outputTokens: true,
@@ -91,6 +92,7 @@ const bill = z.object({
 // must never acquire current evidence on a later read.
 const assessment = z
   .object({
+    confidence: z.enum(["Same model", "Tested", "Untested"]).optional(),
     comparison: z.string(),
     benchmarkSource: z.url().optional(),
     support: z.string(),
@@ -102,12 +104,14 @@ const assessment = z
 const option = z.object({
   assessment,
   model,
-  total: amount,
+  total: amount.nullable(),
   tier: z.string(),
   basis: z.string(),
   judgment: z.string(),
   source: z.url().optional(),
   batches: z.int(),
+  eligible: z.boolean().optional(),
+  rejectionReason: z.string().nullable().optional(),
 });
 const analysis = z.object({
   // Apply defaults only when editing a copy. Historical API responses must not
@@ -115,6 +119,7 @@ const analysis = z.object({
   inputs: inputs.extend({
     strategy: rowFields.shape.strategy.removeDefault().optional(),
     application: rowFields.shape.application.removeDefault().optional(),
+    trafficPattern: rowFields.shape.trafficPattern.removeDefault().optional(),
   }),
   baseline: bill,
   reason: z.string(),
@@ -126,10 +131,13 @@ const analysis = z.object({
       batched: amount,
       total: amount,
       saving: amount,
+      savingRange: z.object({ low: amount, mid: amount, high: amount }).optional(),
       parts: z.array(bill),
     })
     .nullable(),
   alternatives: z.array(option).max(3),
+  options: z.array(option).max(3).optional(),
+  pilotSaving: amount.optional(),
   eligible: z.int(),
   excluded: z.array(z.object({ model, reason: z.string(), assessment })),
 });
@@ -142,6 +150,7 @@ export const snapshotSchema = z.object({
   pricingVersion: z.string(),
   qualityVersion: z.string(),
   checkedOn: z.string(),
+  effectiveDate: z.string().optional(),
   currency: z.literal("USD"),
   unitsPerDollar: amount,
   current: amount,
@@ -150,6 +159,8 @@ export const snapshotSchema = z.object({
     .object({
       optimized: amount,
       saving: amount,
+      savingRange: z.object({ low: amount, mid: amount, high: amount }).optional(),
+      potentialRoutingSaving: amount.optional(),
       annual: amount,
       commitment: amount,
       committed: amount,
@@ -174,22 +185,25 @@ function publicBill(bill: Analysis["baseline"]) {
 }
 
 // Keep the evidence used at save time so later quality judgments do not rewrite history.
-function publicAlternative(plan: Plan) {
-  const { target, proof } = plan;
+function publicOption(item: DisplayOption) {
+  const { model, proof } = item;
   return {
-    model: target.model,
-    total: plan.total,
+    model,
+    total: item.total,
     tier: tiers[proof.level],
     assessment: proof.assessment,
     basis: proof.basis,
     judgment: proof.judgment,
     source: proof.source,
-    batches: target.batches,
+    batches: item.batches,
+    eligible: item.eligible,
+    rejectionReason: item.reason,
   };
 }
 
 function publicAnalysis(analysis: Analysis) {
-  const { winner, alternatives, checks } = analysis;
+  const { winner, alternatives, options, checks, pilotSaving } = analysis;
+  const top = options.slice(0, 3).map(publicOption);
   return {
     inputs: analysis.row,
     baseline: publicBill(analysis.baseline),
@@ -201,10 +215,13 @@ function publicAnalysis(analysis: Analysis) {
       batched: winner.batched,
       total: winner.total,
       saving: winner.saving,
+      savingRange: winner.savingRange,
       parts: winner.parts.map((part) => publicBill(part.best)),
     },
     eligible: alternatives.length,
-    alternatives: alternatives.slice(0, 3).map(publicAlternative),
+    alternatives: top.filter((item) => item.eligible !== false),
+    options: top,
+    pilotSaving,
     excluded: checks
       .filter((check) => check.reason)
       .map(({ model, reason, proof }) => ({ model, reason, assessment: proof.assessment })),
@@ -215,13 +232,14 @@ function publicAnalysis(analysis: Analysis) {
  * Rebuild a permanent report from confirmed rows. The server never accepts a client's
  * price or winner. Apply the public allowlist last to strip nested internal fields.
  */
-export function snapshot(rows: readonly Row[]): Snapshot {
+export function snapshot(rows: readonly Row[], asOfDate = utcDateString()): Snapshot {
   const confirmed = reportSchema.parse(rows);
-  const report = optimize(publicRows(confirmed));
+  const report = optimize(publicRows(confirmed), undefined, asOfDate);
 
   return snapshotSchema.parse({
     format: 1,
     checkedOn,
+    effectiveDate: report.effectiveDate,
     engineVersion: report.engineVersion,
     pricingVersion: report.pricingVersion,
     qualityVersion: report.qualityVersion,

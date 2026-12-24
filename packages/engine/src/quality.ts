@@ -19,7 +19,7 @@ export const preferences = [
 ] as const;
 
 export const tiers = ["Unverified", "Supported", "General", "Frontier"];
-export const qualityVersion = "2026-12-24.2";
+export const qualityVersion = "2026-12-24.3";
 
 type Level = 0 | 1 | 2 | 3;
 
@@ -86,11 +86,23 @@ const modelProfiles: Readonly<Record<string, Assessment>> = {
     "Provider recommends Fable for its hardest reasoning and sustained tool use. Use " +
       "as an upper tier for complex text tasks.",
   ),
+  "claude-opus-5-6": assess(
+    [3, 3, 3, 3, 3, 3],
+    claude,
+    "Current flagship Opus release with 1M context and adaptive thinking. Strongest fit for " +
+      "sustained coding, knowledge work and tool use.",
+  ),
   "claude-opus-5-5": assess(
     [3, 3, 3, 3, 3, 3],
     claude,
     "Strong knowledge work and long-running coding agent positioning support a high " +
       "floor for text and tool tasks.",
+  ),
+  "claude-sonnet-5-6": assess(
+    [2, 2, 2, 2, 2, 2],
+    claude,
+    "Current Sonnet release with 1M context and adaptive thinking. Balanced fit across " +
+      "general text, coding and tool workloads.",
   ),
   "claude-sonnet-5-5": assess(
     [2, 2, 2, 2, 2, 2],
@@ -243,6 +255,15 @@ const taskEvidence: Readonly<Record<string, Partial<Record<Task, TaskEvidence>>>
       rationale:
         "Anthropic recommends Fable for demanding reasoning over long sequences of " +
         "actions. We use Frontier for that task.",
+    },
+  },
+  "claude-opus-5-6": {
+    "Agentic / multi-step": {
+      basis: "Provider guidance",
+      source: claude,
+      rationale:
+        "Anthropic positions Opus 5.6 for sustained coding, research and tool workflows " +
+        "with adaptive thinking. This supports our Frontier rating for multi-step work.",
     },
   },
   "claude-opus-5-5": {

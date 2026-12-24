@@ -9,6 +9,9 @@ import { integerInRange, maximumMonthlyRequests } from "./validation.ts";
 // Percentages are whole points. The batch optimizer relies on this discrete range.
 const percent = integerInRange(0, 100);
 
+export const trafficPatterns = ["steady", "burst"] as const;
+export type TrafficPattern = (typeof trafficPatterns)[number];
+
 export const rowFields = z.strictObject({
   name: z.string().trim().min(1, "Name this workload.").max(60),
   provider: z.string(),
@@ -18,6 +21,7 @@ export const rowFields = z.strictObject({
   // Legacy clients did not declare an editor or authorize a capability drop.
   strategy: z.enum(strategies).default(strategies[0]),
   application: z.enum(applications).default(applications[0]),
+  trafficPattern: z.enum(trafficPatterns).default("steady"),
   monthlyRequests: integerInRange(0, maximumMonthlyRequests),
   inputTokens: integerInRange(1, 1_050_000),
   outputTokens: integerInRange(0, 384_000),
@@ -48,6 +52,33 @@ export function capacity(row: Row, model: Model) {
     return "Combined limit " + model.context.toLocaleString("en-US") + " tokens.";
   }
   return null;
+}
+
+/**
+ * Estimate a realistic prompt-cache hit rate (0-90%) from monthly volume, traffic
+ * pattern and the provider's retention window (TTL). Users can override it freely.
+ */
+export function suggestCacheHitRate(
+  monthlyRequests: number,
+  model: Model,
+  batch = false,
+  pattern: TrafficPattern = "steady",
+) {
+  const cache = model.cache;
+  if (!cache || (batch && !cache.batchCompatible) || monthlyRequests <= 1) {
+    return 0;
+  }
+  // 30 days = 43,200 minutes. Steady arrival spaces requests evenly across windows;
+  // occasional bursts lose short TTLs between sessions.
+  const windowsPerMonth = 43_200 / Math.max(1, cache.ttlMinutes);
+  const requestsPerWindow = monthlyRequests / windowsPerMonth;
+  if (requestsPerWindow <= 1.05) {
+    return 0;
+  }
+  const reuseFactor = pattern === "burst" ? 0.3 : 0.85;
+  const maxRate = pattern === "burst" ? (cache.ttlMinutes >= 60 ? 75 : 55) : 90;
+  const hitShare = 1 - Math.exp(-(requestsPerWindow - 1) * reuseFactor);
+  return Math.max(0, Math.min(maxRate, Math.round(hitShare * maxRate)));
 }
 
 // Reduce reusable input to complete cache blocks. Output never increases eligibility.
@@ -110,6 +141,7 @@ export const defaults: Row = {
   preference: "Good enough is fine",
   strategy: strategies[0],
   application: applications[0],
+  trafficPattern: "steady",
   monthlyRequests: 100000,
   inputTokens: 1200,
   outputTokens: 300,

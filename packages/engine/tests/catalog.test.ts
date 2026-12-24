@@ -1,7 +1,13 @@
 // Checks provider coverage, aliases and the quality evidence behind model selection.
 
 import { expect, it } from "vitest";
-import { flashAliases, models, resolveModel } from "../src/catalog.ts";
+import {
+  catalogFreshness,
+  effectiveModel,
+  flashAliases,
+  models,
+  resolveModel,
+} from "../src/catalog.ts";
 import { evidence, quality, tasks } from "../src/quality.ts";
 
 // Verify host identity and complete evidence for every selectable model.
@@ -52,4 +58,26 @@ it("distinguishes direct evidence from inferred fit and missing support", () => 
   expect(evidence("deepseek-ai/DeepSeek-V4.1-Flash-1214", "Agentic / multi-step").basis).toBe(
     "Indirect evidence",
   );
+});
+
+// Verify Claude 5.6 additions, scheduled Gemini 2027-01-12 pricing and catalog freshness checks.
+it("includes Claude 5.6 releases, applies effective-dated rates and flags stale catalogs", () => {
+  const opus56 = resolveModel("Anthropic", "claude-opus-5-6");
+  const sonnet56 = resolveModel("Anthropic", "claude-sonnet-5-6");
+  expect(opus56?.online).toEqual({ input: 4, output: 20 });
+  expect(sonnet56?.online).toEqual({ input: 2, output: 10 });
+  expect(evidence("claude-opus-5-6", "Agentic / multi-step").level).toBe(3);
+  expect(evidence("claude-sonnet-5-6", "Chat").level).toBe(2);
+
+  const carbon = resolveModel("Google", "gemini-4-carbon")!;
+  expect(effectiveModel(carbon, "2027-01-11").cache?.write).toBe(4);
+  expect(effectiveModel(carbon, "2027-01-12").cache?.write).toBe(5);
+
+  const fresh = catalogFreshness("2026-12-24");
+  expect(fresh.outdated).toBe(false);
+  expect(fresh.upcomingChanges.some((c) => c.effectiveFrom === "2027-01-12")).toBe(true);
+
+  const stale = catalogFreshness("2027-02-01");
+  expect(stale.outdated).toBe(true);
+  expect(stale.activeChanges.some((c) => c.effectiveFrom === "2027-01-12")).toBe(true);
 });

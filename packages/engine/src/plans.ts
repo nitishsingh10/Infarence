@@ -2,7 +2,14 @@
 
 import { destination, portion, USD } from "./billing.ts";
 import { capabilityCheck } from "./capability.ts";
-import { models, catalogVersion, resolveModel, type Model } from "./catalog.ts";
+import {
+  effectiveCatalog,
+  models,
+  catalogVersion,
+  resolveModel,
+  utcDateString,
+  type Model,
+} from "./catalog.ts";
 import { evidence, preferences, quality, qualityVersion, tiers } from "./quality.ts";
 import { capacity, type Row } from "./workloads.ts";
 
@@ -44,6 +51,21 @@ function buildPlan(kind: Allocation, baselineCost: bigint, proof: Proof, parts: 
     changes += Number(best.beforeCache !== best.total);
   }
 
+  // Model-switch variance (±15% tokens/verbosity) gives an honest range on migrations.
+  const saving = baselineCost - total;
+  let savingRange = { low: saving, mid: saving, high: saving };
+  if (kind === "switch") {
+    const lowTotal = (total * 85n) / 100n;
+    const highTotal = (total * 115n) / 100n;
+    savingRange = { low: baselineCost - highTotal, mid: saving, high: baselineCost - lowTotal };
+  } else if (kind === "route" && parts.length === 2) {
+    const retained = parts[0]!.best.total;
+    const routed = parts[1]!.best.total;
+    const lowTotal = retained + (routed * 85n) / 100n;
+    const highTotal = retained + (routed * 115n) / 100n;
+    savingRange = { low: baselineCost - highTotal, mid: saving, high: baselineCost - lowTotal };
+  }
+
   // Routes list the original destination first and the smaller model last.
   const target = parts[parts.length - 1]!.best;
   return {
@@ -57,7 +79,8 @@ function buildPlan(kind: Allocation, baselineCost: bigint, proof: Proof, parts: 
     contributions,
     changes,
     target,
-    saving: baselineCost - total,
+    saving,
+    savingRange,
   };
 }
 
@@ -112,11 +135,21 @@ function distinctAlternatives(alternatives: Plan[]) {
   });
 }
 
+export type DisplayOption = {
+  model: Model;
+  proof: Proof;
+  total: bigint | null;
+  batches: number;
+  kind: Allocation;
+  eligible: boolean;
+  reason: string | null;
+};
+
 /** Evaluate one validated workload. Always show its real baseline, even if
  * the original model no longer meets the requested task quality floor.
  */
-function analyzeWorkload(row: Row, data: Catalog) {
-  const current = resolveModel(row.provider, row.model, data.models);
+function analyzeWorkload(row: Row, data: Catalog, activeModels: readonly Model[]) {
+  const current = resolveModel(row.provider, row.model, activeModels);
 
   if (!current) {
     throw new Error("Cannot price the selected model.");
@@ -124,7 +157,7 @@ function analyzeWorkload(row: Row, data: Catalog) {
 
   const baseline = destination(row, current, row.monthlyRequests, true);
   const baselineCost = baseline.start.total;
-  const checks = data.models.map((model) => checkEligibility(row, current, model, data));
+  const checks = activeModels.map((model) => checkEligibility(row, current, model, data));
   const original = checks.find((check) => check.model.id === current.id)!;
 
   const plans: Plan[] = [];
@@ -165,9 +198,65 @@ function analyzeWorkload(row: Row, data: Catalog) {
   // An unconfirmed routing pilot cannot win or inflate the advertised saving.
   const ranked = distinctAlternatives(alternatives);
   const winner = plans.sort(comparePlans)[0] ?? null;
-  // A pilot should only invite review when it improves on the best same-model bill.
+  // A pilot shows what routing could save beyond the best same-model / current winning bill.
   const candidate = pilots.sort(comparePlans)[0];
-  const pilot = candidate && candidate.total < baseline.best.total ? candidate : null;
+  const referenceTotal = winner ? winner.total : baseline.best.total;
+  const pilot = candidate && candidate.total < referenceTotal ? candidate : null;
+  const pilotSaving = pilot ? referenceTotal - pilot.total : 0n;
+
+  // Always present up to 3 distinct-family options per line, filling with rejected models when needed.
+  const options: DisplayOption[] = ranked.slice(0, 3).map((plan) => ({
+    model: plan.target.model,
+    proof: plan.proof,
+    total: plan.total,
+    batches: plan.target.batches,
+    kind: plan.kind,
+    eligible: true,
+    reason: null,
+  }));
+  if (options.length < 3) {
+    const seen = new Set(options.map((item) => item.model.family));
+    const rejectedFill: DisplayOption[] = [];
+    for (const check of checks) {
+      if (!check.reason || seen.has(check.model.family)) {
+        continue;
+      }
+      seen.add(check.model.family);
+      const overLimit = capacity(row, check.model) !== null;
+      const preview = overLimit
+        ? null
+        : buildPlan("switch", baselineCost, check.proof, [
+            destination(row, check.model, row.monthlyRequests, false),
+          ]);
+      rejectedFill.push({
+        model: check.model,
+        proof: check.proof,
+        total: preview ? preview.total : null,
+        batches: preview ? preview.target.batches : 0,
+        kind: "switch",
+        eligible: false,
+        reason: check.reason,
+      });
+    }
+    rejectedFill.sort((a, b) => {
+      if (a.total === null && b.total === null) {
+        return 0;
+      }
+      if (a.total === null) {
+        return 1;
+      }
+      if (b.total === null) {
+        return -1;
+      }
+      return a.total < b.total ? -1 : a.total > b.total ? 1 : 0;
+    });
+    for (const item of rejectedFill) {
+      if (options.length >= 3) {
+        break;
+      }
+      options.push(item);
+    }
+  }
 
   return {
     row,
@@ -176,7 +265,9 @@ function analyzeWorkload(row: Row, data: Catalog) {
     winner,
     plans,
     pilot,
+    pilotSaving,
     alternatives: ranked,
+    options,
     checks,
     reason: explainRecommendation(winner, original.reason, row, baseline.start.batches, pilot),
   };
@@ -269,13 +360,19 @@ export function nextAction(saving: bigint): "increase" | "call" | "alerts" | "re
  * Inputs have already passed reportSchema. An incomplete set of winners returns
  * a null summary so an unpriceable workload never disappears from the total.
  */
-export function optimize(rows: readonly Row[], data: Catalog = catalog) {
-  const analyses = rows.map((row) => analyzeWorkload(row, data));
+export function optimize(
+  rows: readonly Row[],
+  data: Catalog = catalog,
+  asOfDate = utcDateString(),
+) {
+  const activeModels = effectiveCatalog(data.models, asOfDate);
+  const analyses = rows.map((row) => analyzeWorkload(row, data, activeModels));
   const current = analyses.reduce((sum, analysis) => sum + analysis.baseline.total, 0n);
   const meta = {
-    engineVersion: "2.2.0",
+    engineVersion: "2.3.0",
     pricingVersion: data.catalogVersion,
     qualityVersion: data.qualityVersion,
+    effectiveDate: asOfDate,
     currency: "USD",
     unitsPerDollar: USD,
     analyses,
@@ -289,6 +386,12 @@ export function optimize(rows: readonly Row[], data: Catalog = catalog) {
 
   const optimized = winners.reduce((sum, winner) => sum + winner.total, 0n);
   const saving = current - optimized;
+  const savingRange = {
+    low: winners.reduce((sum, winner) => sum + winner.savingRange.low, 0n),
+    mid: saving,
+    high: winners.reduce((sum, winner) => sum + winner.savingRange.high, 0n),
+  };
+  const potentialRoutingSaving = analyses.reduce((sum, a) => sum + a.pilotSaving, 0n);
 
   // Apply 20% once to the pooled eligible spend. It never enters the four technical
   // contributions, the annual saving or the threshold for contacting Meterline.
@@ -305,6 +408,8 @@ export function optimize(rows: readonly Row[], data: Catalog = catalog) {
     summary: {
       optimized,
       saving,
+      savingRange,
+      potentialRoutingSaving,
       annual: saving * 12n,
       contributions,
       commitment,

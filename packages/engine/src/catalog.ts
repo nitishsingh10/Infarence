@@ -1,10 +1,10 @@
-// Stores billable model versions, rate schedules and provider-specific cache constraints.
+// Stores billable model versions, rate schedules, effective dates and cache constraints.
 
 import { price } from "./pricing.ts";
 
 // Every monetary rate is USD per million text tokens. Null means no verified saving.
-export const catalogVersion = "2026-12-19.3";
-export const checkedOn = "2026-12-19";
+export const catalogVersion = "2026-12-24.1";
+export const checkedOn = "2026-12-24";
 
 export type Rates = Readonly<{ input: number; output: number }>;
 
@@ -15,8 +15,18 @@ export type Cache = Readonly<{
   write: number;
   storagePerMillionHour: number;
   lifetime: string;
+  ttlMinutes: number;
   batchCompatible: boolean;
   coldRequests: number;
+}>;
+
+export type PriceSchedule = Readonly<{
+  effectiveFrom: string; // YYYY-MM-DD (UTC)
+  online?: Rates;
+  batch?: Rates | null;
+  cacheWrite?: number;
+  cacheRead?: number;
+  note?: string;
 }>;
 
 // Model IDs are unique across these hosts. A shared family prevents duplicate comparisons.
@@ -32,6 +42,7 @@ export type Model = Readonly<{
   online: Rates;
   batch: Rates | null;
   cache: Cache | null;
+  schedule?: readonly PriceSchedule[];
   // Known read rates are retained as evidence even when eligibility cannot be priced.
   unverifiedCache?: {
     read: number;
@@ -62,6 +73,7 @@ function cachePolicy(
   read: number,
   write: number,
   lifetime: string,
+  ttlMinutes: number,
   batchCompatible = true,
 ): Cache {
   return {
@@ -69,6 +81,7 @@ function cachePolicy(
     read,
     write,
     lifetime,
+    ttlMinutes,
     batchCompatible,
     step: 1,
     storagePerMillionHour: 0,
@@ -89,7 +102,7 @@ function gpt(id: string, name: string, input: number, read: number, small = fals
     maxOutput: 128000,
     ...halfPriceBatch(input, input * 5),
     long: { above: 272000, inputFactor: 2, outputFactor: 1.5 },
-    cache: cachePolicy(1024, read, input * 1.25, "30 min"),
+    cache: cachePolicy(1024, read, input * 1.25, "30 min", 30),
     note: "Explicit prefix breakpoint, standard processing. Long rates apply to the entire request.",
     sources: [
       open + "models/" + id,
@@ -111,7 +124,7 @@ function anthropic(id: string, name: string, input: number, read: number, small 
     maxInput: 1000000,
     maxOutput: 128000,
     ...halfPriceBatch(input, input * 5),
-    cache: cachePolicy(512, read, input * 1.25, "5 min"),
+    cache: cachePolicy(512, read, input * 1.25, "5 min", 5),
     long: small ? { above: 100000, inputFactor: 5, outputFactor: 5 } : undefined,
     note: "Five-minute cache. Verify token counts after switching tokenizers.",
     sources: [
@@ -122,7 +135,8 @@ function anthropic(id: string, name: string, input: number, read: number, small 
   };
 }
 
-// Standard synchronous output cap, implicit caching only. Future pricing changes are excluded.
+// Standard synchronous output cap, implicit caching only. Scheduled 2027-01-12 write rate
+// activates automatically when pricing on or after that UTC date.
 function gemini(name: string, input: number, small = false): Model {
   const id = "gemini-4-" + name.toLowerCase();
   return {
@@ -135,8 +149,15 @@ function gemini(name: string, input: number, small = false): Model {
     maxInput: 1048576,
     maxOutput: 65536,
     ...halfPriceBatch(input, input * 5),
-    cache: cachePolicy(4096, input / 20, input, "Implicit, up to 24 h in RAM, best effort"),
-    note: "Default output limit. Implicit caching only. Recheck before the January 12, 2027 pricing change.",
+    cache: cachePolicy(4096, input / 20, input, "Implicit, up to 24 h in RAM, best effort", 1440),
+    schedule: [
+      {
+        effectiveFrom: "2027-01-12",
+        cacheWrite: input * 1.25,
+        note: "Includes the January 12, 2027 Gemini 4 cache write surcharge (1.25× input).",
+      },
+    ],
+    note: "Default output limit. Implicit caching only. Write rate moves to 1.25× input on 2027-01-12.",
     sources: [google + "pricing", google + "models/" + id, google + "caching"],
   };
 }
@@ -161,7 +182,9 @@ function mistralModel(
     maxInput: context,
     maxOutput: context,
     ...halfPriceBatch(input, output),
-    cache: large ? { ...cachePolicy(64, 0.07, input, "Provider-managed", false), step: 64 } : null,
+    cache: large
+      ? { ...cachePolicy(64, 0.07, input, "Provider-managed", 60, false), step: 64 }
+      : null,
     note:
       "Shared context limit. Batch and cache stacking unverified." +
       (large ? "" : " No listed cache rate."),
@@ -196,7 +219,10 @@ function deepseek(
     online: { input, output },
     offPeak: 0.5,
     batch: null,
-    cache: { ...cachePolicy(1, read, input, "Best effort, hours to days", false), coldRequests: 2 },
+    cache: {
+      ...cachePolicy(1, read, input, "Best effort, hours to days", 360, false),
+      coldRequests: 2,
+    },
     note: "Peak rates assumed unless adjusted. Cache requires an exact persisted prefix. No verified batch rate.",
     sources: [deep + "quick_start/pricing/", deep + "guides/kv_cache"],
   };
@@ -259,7 +285,9 @@ export const models: readonly Model[] = [
     sources: [price.source, open + "guides/batch", open + "guides/prompt-caching"],
   },
   anthropic("claude-fable-5-2", "Claude Fable 5.2", 8, 0.2),
+  anthropic("claude-opus-5-6", "Claude Opus 5.6", 4, 0.2),
   anthropic("claude-opus-5-5", "Claude Opus 5.5", 4, 0.2),
+  anthropic("claude-sonnet-5-6", "Claude Sonnet 5.6", 2, 0.1),
   anthropic("claude-sonnet-5-5", "Claude Sonnet 5.5", 2, 0.1),
   anthropic("claude-haiku-5-5", "Claude Haiku 5.5", 0.1, 0.01, true),
   gemini("Carbon", 4),
@@ -305,6 +333,78 @@ export const models: readonly Model[] = [
 
 // Only aliases explicitly accepted by the direct API are resolved.
 export const flashAliases = ["deepseek-v4-flash", "deepseek-v4-flash-vision-exp"];
+
+/** Format a Date as YYYY-MM-DD in UTC for deterministic date comparisons. */
+export function utcDateString(date = new Date()) {
+  return date.toISOString().slice(0, 10);
+}
+
+/** Apply the most recent scheduled rate transition effective on or before asOfDate. */
+export function effectiveModel(model: Model, asOfDate = utcDateString()): Model {
+  if (!model.schedule?.length) {
+    return model;
+  }
+  const active = model.schedule
+    .filter((entry) => entry.effectiveFrom <= asOfDate)
+    .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+  if (!active.length) {
+    return model;
+  }
+  const latest = active[active.length - 1]!;
+  return {
+    ...model,
+    online: latest.online ?? model.online,
+    batch: latest.batch !== undefined ? latest.batch : model.batch,
+    cache: model.cache
+      ? {
+          ...model.cache,
+          write: latest.cacheWrite ?? model.cache.write,
+          read: latest.cacheRead ?? model.cache.read,
+        }
+      : null,
+    note: latest.note ?? model.note,
+  };
+}
+
+/** Resolve all catalog models with rates active on asOfDate. */
+export function effectiveCatalog(catalog = models, asOfDate = utcDateString()): readonly Model[] {
+  return catalog.map((model) => effectiveModel(model, asOfDate));
+}
+
+/** Report whether the catalog is stale (>30 days since checkedOn) or has upcoming/active changes. */
+export function catalogFreshness(asOfDate = utcDateString(), catalog = models) {
+  const msPerDay = 86_400_000;
+  const ageDays = Math.max(
+    0,
+    Math.floor(
+      (Date.parse(asOfDate + "T00:00:00Z") - Date.parse(checkedOn + "T00:00:00Z")) / msPerDay,
+    ),
+  );
+  const upcomingChanges: Array<{ model: string; effectiveFrom: string; note: string }> = [];
+  const activeChanges: Array<{ model: string; effectiveFrom: string; note: string }> = [];
+  for (const model of catalog) {
+    for (const entry of model.schedule ?? []) {
+      const item = {
+        model: model.name,
+        effectiveFrom: entry.effectiveFrom,
+        note: entry.note ?? "",
+      };
+      if (entry.effectiveFrom > asOfDate) {
+        upcomingChanges.push(item);
+      } else {
+        activeChanges.push(item);
+      }
+    }
+  }
+  return {
+    checkedOn,
+    asOfDate,
+    ageDays,
+    outdated: ageDays > 30,
+    upcomingChanges,
+    activeChanges,
+  };
+}
 
 /** Resolve an exact hosted ID or a documented direct Flash alias. Names can span hosts. */
 export function resolveModel(provider: string, id: string, catalog = models) {

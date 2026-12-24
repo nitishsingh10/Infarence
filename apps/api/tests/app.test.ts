@@ -67,12 +67,9 @@ it("returns exact aggregate amounts and separates commitment", async () => {
   const response = await request(app).post("/optimize").send(sample).expect(200);
   expect(response.headers["cache-control"]).toBe("no-store");
   expect(response.body.current).toBe((1270n * USD).toString());
-  expect(response.body.analyses[1].winner.total).toBe((195n * USD).toString());
-  const maximum = await request(app)
-    .post("/optimize")
-    .send(sample.map((row) => ({ ...row, strategy: "Maximum savings" })))
-    .expect(200);
-  expect(maximum.body.analyses[1].winner.total).toBe((25n * USD).toString());
+  // Untested tier-matched switches (GPT-5.4 mini -> GPT-6 Luna) are eligible by default.
+  expect(response.body.analyses[1].winner.total).toBe((25n * USD).toString());
+  expect(response.body.analyses[1].winner.proof.assessment.confidence).toBe("Untested");
 });
 
 // Row indices and field names must reach the client for targeted corrections.

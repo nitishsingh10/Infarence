@@ -1,5 +1,6 @@
 // Match exact catalog releases against comparable, dated evaluations and documented
-// application model lists. No network requests or visitor-supplied scores enter pricing.
+// application model lists. Missing benchmark comparisons lower confidence ("Untested")
+// rather than blocking eligible task-tier migrations.
 
 import { benchmarkFor } from "./benchmarks.ts";
 import type { Model } from "./catalog.ts";
@@ -13,6 +14,7 @@ export const strategies = [
 export const applications = ["Direct API", "Antigravity", "Cursor", "Other app"] as const;
 export type Application = (typeof applications)[number];
 export type Strategy = (typeof strategies)[number];
+export type Confidence = "Same model" | "Tested" | "Untested";
 export const evidenceDate = "2026-12-24";
 
 // These are intersections with our priced catalog. A listing is not a guarantee
@@ -30,7 +32,9 @@ const editors = {
       ...gemini,
       "claude-haiku-5-5",
       "claude-sonnet-5-5",
+      "claude-sonnet-5-6",
       "claude-opus-5-5",
+      "claude-opus-5-6",
       "claude-fable-5-2",
       "gpt-6-luna",
       "gpt-6.2-sol",
@@ -72,7 +76,8 @@ function formatScore(score: number | undefined, scale: 10 | 100) {
 }
 
 /** Evaluate both full replacements and partial routes against the original model.
- * Never infer equivalence from a shared editorial tier or a missing benchmark. */
+ * Task tiers govern eligibility; shared benchmarks confirm or bound score drops
+ * and label uncompared pairs transparently as "Untested". */
 export function capabilityCheck(
   task: Task,
   strategy: Strategy,
@@ -86,41 +91,57 @@ export function capabilityCheck(
   const delta = before === undefined || after === undefined ? null : after - before;
   const support = applicationSupport(application, candidate.id);
   const same = current.id === candidate.id;
+  const confidence: Confidence = same ? "Same model" : delta !== null ? "Tested" : "Untested";
   // Five percent of the full scale is 500 hundredths of a percentage point
   // or 50 hundredths of a judge rating. Never round a delta before filtering.
   const allowedDrop = strategy === "Balanced savings" && test ? balancedDrop * test.scale : 0;
   let reason: string | null = null;
   if (!same && !support.listed) {
     reason = support.note;
-  } else if (!same && strategy !== "Maximum savings") {
-    if (delta === null) {
-      reason = "No comparable benchmark for both models on this task.";
-    } else if (delta < -allowedDrop) {
-      const unit = test?.scale === 10 ? " points out of 10." : " percentage points.";
-      reason = "Benchmark drop exceeds the allowed " + allowedDrop / 100 + unit;
-    }
+  } else if (!same && strategy !== "Maximum savings" && delta !== null && delta < -allowedDrop) {
+    const unit = test?.scale === 10 ? " points out of 10." : " percentage points.";
+    reason = "Benchmark drop exceeds the allowed " + allowedDrop / 100 + unit;
   }
 
-  let comparison = "No verified score for the selected model on this task.";
+  let comparison = "Untested · No shared benchmark for this task.";
   if (test) {
-    comparison = test.name + " · " + formatScore(before, test.scale);
-    if (!same) {
-      comparison += " → " + formatScore(after, test.scale);
-      if (delta !== null) {
-        const unit = test.scale === 10 ? "points" : "pp";
-        const sign = delta > 0 ? "+" : "";
-        comparison += " (" + sign + (delta / 100).toFixed(2) + " " + unit + ")";
+    if (same) {
+      comparison = "Tested · " + test.name + " · " + formatScore(before, test.scale);
+    } else if (delta !== null) {
+      const unit = test.scale === 10 ? "points" : "pp";
+      const sign = delta > 0 ? "+" : "";
+      comparison =
+        "Tested · " +
+        test.name +
+        " · " +
+        formatScore(before, test.scale) +
+        " → " +
+        formatScore(after, test.scale) +
+        " (" +
+        sign +
+        (delta / 100).toFixed(2) +
+        " " +
+        unit +
+        ")";
+      if (delta < 0) {
+        comparison += " · Lower benchmark score.";
       }
+    } else {
+      comparison =
+        "Untested · " +
+        test.name +
+        " (" +
+        formatScore(before, test.scale) +
+        " → unverified) · Capability difference unknown.";
     }
+  } else if (!same) {
+    comparison = "Untested · No shared benchmark for both models on this task.";
   }
-  if (!same && delta === null) {
-    comparison += " · Capability difference unknown.";
-  } else if (!same && delta !== null && delta < 0) {
-    comparison += " · Lower benchmark score.";
-  }
+
   return {
     reason,
     assessment: {
+      confidence,
       comparison,
       benchmarkSource: test?.source,
       support: support.note,

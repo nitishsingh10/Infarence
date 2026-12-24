@@ -3,6 +3,7 @@ import {
   defaults,
   optimize,
   rowSchema,
+  sample,
   snapshot,
   serializeSnapshot,
   snapshotSchema,
@@ -25,25 +26,31 @@ function compare(model: string, strategy: Strategy = strategies[0]) {
   return capabilityCheck("Agentic / multi-step", strategy, "Direct API", hydrogen, find(model));
 }
 
-it("distinguishes a score decrease from missing host evidence", () => {
+it("distinguishes tested score drops from untested switches without blocking missing scores", () => {
   const flash = compare("deepseek-flash");
+  expect(flash.assessment.confidence).toBe("Tested");
   expect(flash.assessment.comparison).toContain("53.53% → 44.95% (-8.58 pp)");
   expect(flash.reason).toBeTruthy();
   expect(compare("mistral-large-4-0").assessment.comparison).toContain("-27.27 pp");
-  expect(compare("deepseek-ai/DeepSeek-V4.1-Flash-1214").assessment.comparison).toContain(
-    "→ unverified",
-  );
-  expect(compare("gpt-5.4-mini-2026-03-17", "Balanced savings").reason).toBeTruthy();
+  const hostedFlash = compare("deepseek-ai/DeepSeek-V4.1-Flash-1214");
+  expect(hostedFlash.assessment.confidence).toBe("Untested");
+  expect(hostedFlash.assessment.comparison).toContain("→ unverified");
+  expect(hostedFlash.reason).toBeNull();
+  const mini = compare("gpt-5.4-mini-2026-03-17", "Balanced savings");
+  expect(mini.assessment.confidence).toBe("Untested");
+  expect(mini.reason).toBeNull();
   expect(compare("deepseek-flash", "Maximum savings").reason).toBeNull();
 });
 
-it("compares only like tasks and permits bounded losses only by explicit choice", () => {
+it("compares like tasks when tested, permits untested tier matches and enforces app restrictions", () => {
   const neon = find("gemini-4-neon");
   const carbon = find("gemini-4-carbon");
   expect(compare(neon.id).reason).toBeNull();
-  expect(
-    capabilityCheck("Code generation", strategies[0], "Direct API", hydrogen, neon).reason,
-  ).toBeTruthy();
+  expect(compare(neon.id).assessment.confidence).toBe("Tested");
+  // Missing benchmark on Code generation does not block; it is labeled Untested.
+  const code = capabilityCheck("Code generation", strategies[0], "Direct API", hydrogen, neon);
+  expect(code.reason).toBeNull();
+  expect(code.assessment.confidence).toBe("Untested");
   expect(
     capabilityCheck("Agentic / multi-step", strategies[0], "Antigravity", carbon, neon).reason,
   ).toBeTruthy();
@@ -79,12 +86,20 @@ function analyze(changes: Partial<Row> = {}) {
   return optimize([{ ...session, ...changes }]).analyses[0]!;
 }
 
-it("keeps Hydrogen by default and never borrows another endpoint's score", () => {
+it("allows untested tier-matched switches by default while enforcing tested drops and app lists", () => {
   const original = analyze();
   expect(original.baseline.total).toBe((23328n * USD) / 1000n);
-  expect(original.winner?.kind).toBe("keep");
-  expect(original.pilot).toBeNull();
-  expect(analyze({ confirmed: true, allowSwitch: false }).winner?.saving).toBe(0n);
+  // Under Direct API + Preserve, Untested tier-2 switches (e.g. Together AI) are allowed,
+  // while tested direct DeepSeek Flash (-8.58 pp) remains blocked.
+  expect(original.checks.find((c) => c.model.id === "deepseek-flash")?.reason).toBeTruthy();
+  expect(original.winner?.proof.assessment.confidence).toBe("Untested");
+  // Antigravity restricts destinations to Gemini models, keeping Hydrogen on Preserve.
+  const antigravity = analyze({ application: "Antigravity" });
+  expect(antigravity.winner?.kind).toBe("keep");
+  expect(antigravity.pilot).toBeNull();
+  expect(
+    analyze({ confirmed: true, allowSwitch: false, application: "Antigravity" }).winner?.saving,
+  ).toBe(0n);
   const maximum = analyze({ strategy: "Maximum savings" });
   expect(maximum.winner?.saving).toBe((2001024n * USD) / 100000n);
   expect(maximum.winner?.proof.assessment.comparison).toContain("Capability difference unknown");
@@ -125,10 +140,24 @@ it("allows a verified gain and permits a 0.50 point drop only in balanced or max
     task: "Code generation",
     provider: "Anthropic",
     model: "claude-fable-5-2",
+    application: "Cursor",
     preference: "Good enough is fine",
     strategy: "Balanced savings",
   });
-  expect(coding.winner?.target.model.id).toBe("claude-sonnet-5-5");
+  expect(coding.winner?.target.model.id).toBe("gemini-4-hydrogen");
+  expect(coding.winner?.proof.assessment.confidence).toBe("Untested");
+  expect(
+    coding.alternatives.some(
+      (a) =>
+        a.target.model.id === "claude-sonnet-5-6" && a.proof.assessment.confidence === "Untested",
+    ),
+  ).toBe(true);
+  expect(
+    coding.alternatives.some(
+      (a) =>
+        a.target.model.id === "claude-sonnet-5-5" && a.proof.assessment.confidence === "Tested",
+    ),
+  ).toBe(true);
   const opus = analyze({ provider: "Anthropic", model: "claude-opus-5-5" });
   expect(opus.plans.every((p) => p.proof.level >= opus.original.proof.level)).toBe(true);
   expect(
@@ -136,6 +165,21 @@ it("allows a verified gain and permits a 0.50 point drop only in balanced or max
       (p) => p.target.model.id === "claude-sonnet-5-5",
     ),
   ).toBe(true);
+});
+
+it("always returns three options including rejected models and computes savings ranges", () => {
+  // Antigravity + Must stay frontier only has Gemini Carbon eligible -> fills 2 rejected options.
+  const narrow = analyze({
+    application: "Antigravity",
+    preference: "Must stay frontier",
+    model: "gemini-4-carbon",
+  });
+  expect(narrow.options).toHaveLength(3);
+  expect(narrow.options.some((opt) => !opt.eligible && opt.reason)).toBe(true);
+  // Switching produces a ±15% savings range while keeping produces an exact point estimate.
+  const switched = optimize(sample);
+  expect(switched.summary?.savingRange.low).toBeLessThan(switched.summary!.saving);
+  expect(switched.summary?.savingRange.high).toBeGreaterThan(switched.summary!.saving);
 });
 
 it("defaults legacy inputs safely and freezes the report's original basis", () => {

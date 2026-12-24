@@ -32,7 +32,7 @@ it("covers every task and restricts scores to the verified catalog releases", ()
   );
   expect(counts).toEqual([6, 7, 8, 7, 5, 11]);
 
-  // An unversioned Flash result cannot establish the score of the 1214 release.
+  // An unversioned Flash result cannot establish the score of the 1214 release; label Untested.
   for (const task of ["Chat", "Summarisation"] as const) {
     const check = capabilityCheck(
       task,
@@ -41,7 +41,8 @@ it("covers every task and restricts scores to the verified catalog releases", ()
       hydrogen,
       model("deepseek-flash"),
     );
-    expect(check.reason).toContain("No comparable benchmark");
+    expect(check.reason).toBeNull();
+    expect(check.assessment.confidence).toBe("Untested");
     expect(check.assessment.comparison).toContain("→ unverified");
   }
 });
@@ -84,7 +85,8 @@ it("never subtracts two ratings from different evaluations of the combined task"
     const check = capabilityCheck(task, strategy, "Direct API", opus, hydrogen);
     expect(check.assessment.comparison).toContain("6.61/10 → unverified");
     expect(check.assessment.comparison).not.toContain("8.42");
-    expect(check.reason === null).toBe(strategy === "Maximum savings");
+    expect(check.assessment.confidence).toBe("Untested");
+    expect(check.reason).toBeNull();
   }
 });
 

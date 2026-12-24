@@ -1,9 +1,9 @@
 // Checks allocation decisions, savings reconciliation and strict contact thresholds.
 
 import { it, expect } from "vitest";
-import { catalog, optimize, nextAction } from "../src/plans.ts";
-import { defaults, sample, type Row } from "../src/workloads.ts";
-import { models, type Model } from "../src/catalog.ts";
+import { catalog, nextAction, optimize } from "../src/plans.ts";
+import { defaults, sample, suggestCacheHitRate, type Row } from "../src/workloads.ts";
+import { models, resolveModel, type Model } from "../src/catalog.ts";
 import { USD } from "../src/billing.ts";
 
 // Controlled, non-production rates make 100 million input tokens cost exactly $100 or $60.
@@ -191,4 +191,32 @@ it("distinguishes a batch increase from unchanged batch volume", () => {
   const same = optimize([sample[0]!]).analyses[0]!;
   expect(same.reason).toContain("prefix reuse");
   expect(same.reason).not.toContain("batch");
+});
+
+// Suggest realistic cache hit rates from traffic frequency, burstiness and provider TTL.
+it("estimates cache hit rates from traffic volume, pattern and provider TTL", () => {
+  const anthropic = resolveModel("Anthropic", "claude-sonnet-5-6")!;
+  const openai = resolveModel("OpenAI", "gpt-6.2-sol")!;
+  expect(suggestCacheHitRate(1000, anthropic, false, "steady")).toBe(0);
+  expect(suggestCacheHitRate(100_000, anthropic, false, "steady")).toBeGreaterThan(70);
+  const steadyOpenAi = suggestCacheHitRate(10_000, openai, false, "steady");
+  const burstOpenAi = suggestCacheHitRate(10_000, openai, false, "burst");
+  expect(steadyOpenAi).toBeGreaterThan(burstOpenAi);
+});
+
+// Scheduled price changes apply based on the effective date passed to optimize.
+it("switches Gemini 4 cache write rates on 2027-01-12", () => {
+  const row: Row = {
+    ...defaults,
+    provider: "Google",
+    model: "gemini-4-carbon",
+    allowSwitch: false,
+    inputTokens: 10_000,
+    outputTokens: 100,
+    prefix: 100,
+    onlineHit: 50,
+  };
+  const before = optimize([row], undefined, "2027-01-11").analyses[0]!.winner!;
+  const onDate = optimize([row], undefined, "2027-01-12").analyses[0]!.winner!;
+  expect(onDate.total).toBeGreaterThan(before.total);
 });
