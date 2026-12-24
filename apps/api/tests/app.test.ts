@@ -122,3 +122,42 @@ it("enforces editor restrictions and rejects forged benchmark assessments", asyn
     .send([{ ...row, assessment: { comparison: "100%" } }])
     .expect(400);
 });
+
+// Exercise a mixed request through Express. The two rows with the same combined
+// task must keep their own evaluation, source and units in the JSON response.
+it("returns the correct benchmark and score for each workload in a single preview", async () => {
+  const hydrogen = {
+    ...sample[0]!,
+    provider: "Google",
+    model: "gemini-4-hydrogen",
+    application: "Antigravity",
+    strategy: "Preserve current capability",
+  };
+  const rows = [
+    { ...hydrogen, task: "Chat" },
+    { ...hydrogen, task: "Classification / extraction" },
+    { ...hydrogen, task: "Summarisation" },
+    { ...hydrogen, task: "RAG / Q&A" },
+    {
+      ...sample[0]!,
+      provider: "OpenAI",
+      model: "gpt-6-luna",
+      task: "Classification / extraction",
+      strategy: "Preserve current capability",
+    },
+  ];
+  const response = await request(app).post("/optimize").send(rows).expect(200);
+  const expected = [
+    ["80.60%", "/multichallenge"],
+    ["8.42/10", "/topic-section-assignment/"],
+    ["7.72/10", "/structured-content-summarization/"],
+    ["78.70%", "/facts-leaderboard"],
+    ["7.68/10", "/atomic-fact-claim-extraction/"],
+  ] as const;
+  expect(response.body.analyses).toHaveLength(expected.length);
+  expected.forEach(([score, path], index) => {
+    const assessment = response.body.analyses[index].winner.proof.assessment;
+    expect(assessment.comparison).toContain(score);
+    expect(assessment.benchmarkSource).toContain(path);
+  });
+});
