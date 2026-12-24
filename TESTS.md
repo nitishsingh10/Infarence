@@ -2,7 +2,7 @@
 
 ## Reproduce the run
 
-The 2026-12-24 local run against disposable PostgreSQL and Chromium verified **173 Vitest cases in 17 files** (0 skipped) and **43 browser scenarios in seven files** across desktop and phone (**86 browser executions**, 0 skipped). That is **216 distinct expanded cases** and **259 total executions**. The inventory below comes from the Vitest JSON reporter and Playwright's test list. It counts parameter values separately and lists each browser scenario once.
+The 2026-12-24 local run against disposable PostgreSQL and Chromium verified **173 Vitest cases in 17 files** (0 skipped) and **44 browser scenarios in seven files** across desktop and phone (**88 browser executions**, 0 skipped). That is **217 distinct expanded cases** and **261 total executions**. The inventory below comes from the Vitest JSON reporter and Playwright's test list. It counts parameter values separately and lists each browser scenario once.
 
 1. From the root, run `npm ci` using Node 24 and npm. Use a new local PostgreSQL database with a user allowed to create and drop schemas. Set `TEST_DATABASE_URL` in the test shell to that database on `localhost` or `127.0.0.1`. Never use a production database. Keep provider credentials unset.
 2. Run `npm run check`. This runs Prettier in check mode, ESLint, TypeScript for all workspaces, Vitest and production builds. To run Vitest alone use `npm test`. For one file use `npx vitest run packages/engine/tests/plans.test.ts`. Add `-t "no double counting"` to narrow by title.
@@ -332,10 +332,10 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 
 | ID | Test | What it checks |
 | ---: | --- | --- |
-| 173 | `only tagging changes when the delay share changes` | With Maximum, changing delay doubles tagging from $25 to $50. Support stays unchanged. |
+| 173 | `only tagging changes when the delay share changes` | Verifies no inline breakdown on `/`, Quality of work card on `#estimate`, clickable modal charts, Cards/Details views, and expanded options on `/breakdown`. |
 | 174 | `preserves incomplete rows across reload, handles invalid values and resets` | Duplicate and reload a blank row, then reset. Retain blanks, show bounds and restore sample |
 | 175 | `separates the pilot and resolves legacy versions` | Confirm pilot, choose legacy Flash, require frontier. Route 30,000, resolve alias and suppress blocked totals |
-| 176 | `survives disabled local storage` | Simulate unavailable local storage. Warn and keep in-memory estimation working |
+| 176 | `survives disabled local storage` | Simulate unavailable local storage. Warn, keep in-session calculations working, and preserve edits when navigating to `/breakdown`. |
 | 177 | `explains why 50,000 batched requests should move online` | Online hit rate exceeds batch hit rate. Explain moving 50,000 online and $49.50 to $34.00 change |
 | 178 | `shows task-specific evidence and labels inferred tiers` | Expands comparisons and hosted evidence, tests traffic-pattern (`burst`) cache hit suggestions, and verifies catalog freshness footer notes. |
 
@@ -402,8 +402,9 @@ Run `npx vitest run --reporter=json --outputFile=/tmp/infarence-vitest.json` wit
 
 ### Currency conversion and full-page breakdown
 
-[apps/web/tests/browser/currency-and-breakdown.e2e.ts](apps/web/tests/browser/currency-and-breakdown.e2e.ts) · 1 case
+[apps/web/tests/browser/currency-and-breakdown.e2e.ts](apps/web/tests/browser/currency-and-breakdown.e2e.ts) · 2 cases
 
 | ID | Test | What it checks |
 | ---: | --- | --- |
 | 212 | `converts estimates with forex rates and navigates to full-page breakdown` | Switch currency to INR, persist across reload, inspect full-width `/breakdown` and edit workload back on `/` |
+| 213 | `reverts to USD and surfaces an alert when exchange-rate retrieval fails` | Simulate `/api/forex` 500 failure. Reverts selected code to `USD`, preserves USD totals, and alerts cleanly. |

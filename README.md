@@ -34,11 +34,11 @@ Inspect the four contributions, compare models, switch display currencies using 
 
 Captured in Chromium against a local production build with the built-in sample and a disposable PostgreSQL database.
 
-![Manual workload editor beside the monthly estimate and contribution chart](docs/screenshots/estimator.png)
+![Manual workload editor beside the monthly estimate, contribution chart, and switch quality panel](docs/screenshots/estimator.png)
 
 ![Selecting High for a guided coding session with an explicit token count](docs/screenshots/guided.png)
 
-![Three replacement options for overnight tagging with different costs and quality evidence](docs/screenshots/comparison.png)
+![Workload breakdown page with an open option modal showing stage-by-stage cost flow and charts](docs/screenshots/comparison.png)
 
 ![Saved public report with generic workload labels and an option to edit a copy](docs/screenshots/report.png)
 
