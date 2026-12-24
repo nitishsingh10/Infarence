@@ -40,7 +40,7 @@ test("converts estimates with forex rates and navigates to full-page breakdown",
   await expect(page.locator(".savings")).toContainText("₹49,667.32");
 
   // Navigate to the dedicated full-page breakdown and verify full-width rendering.
-  await page.getByRole("link", { name: "Open full-page breakdown" }).first().click();
+  await page.getByRole("link", { name: "See workload breakdown" }).click();
   await expect(page).toHaveURL(/\/breakdown$/);
   await expect(page.locator("h1")).toHaveText("Full workload breakdown");
   await expect(page.locator(".breakdown-banner")).toContainText("₹49,667.32");

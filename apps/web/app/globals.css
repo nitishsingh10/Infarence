@@ -15,7 +15,7 @@ body {
   min-height: 100vh;
 }
 .wrap {
-  width: min(1130px, 90%);
+  width: min(1220px, 92%);
   margin-inline: auto;
 }
 /* Shared navigation, brand and estimator introduction. */
@@ -24,7 +24,7 @@ header {
   border-bottom: 1px solid var(--border);
 }
 header .wrap {
-  height: 76px;
+  height: 68px;
 }
 .brand {
   font-weight: 720;
@@ -59,25 +59,25 @@ a:hover {
   outline-offset: 4px;
 }
 .intro {
-  padding: 36px 0 31px;
-  background: url(/layers.svg) no-repeat 103% center / auto 100%;
+  padding: 20px 0 18px;
+  background: url(/layers.svg) no-repeat 103% center / auto 92%;
 }
 h1 {
-  font-size: clamp(36px, 4vw, 50px);
+  font-size: clamp(32px, 3.4vw, 44px);
   font-weight: 675;
-  line-height: 1.15;
+  line-height: 1.12;
   letter-spacing: -0.055em;
 }
 .intro p {
-  font-size: 17px;
+  font-size: 16px;
   color: var(--muted);
-  margin-top: 11px;
+  margin-top: 8px;
   letter-spacing: -0.014em;
 }
 /* Use the same panel shape and numeric alignment throughout the report. */
 .panel {
-  padding: 24px 26px;
-  border-radius: 22px;
+  padding: 20px 22px;
+  border-radius: 20px;
   box-shadow:
     0 5px 12px #29234405,
     0 2px 4px #29234404;
@@ -226,15 +226,15 @@ dialog a:hover {
 }
 .fields {
   display: grid;
-  gap: 14px;
-  margin-top: 18px;
+  gap: 11px;
+  margin-top: 14px;
 }
 .pair,
 .volume,
 .stages {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 11px;
 }
 .volume {
   grid-template-columns: 1.1fr 1fr 1fr;
@@ -325,8 +325,14 @@ summary::marker {
 /* The technical headline and four signed amounts remain separate from the fictional offer. */
 #estimate {
   display: grid;
-  gap: 16px;
+  gap: 14px;
   min-width: 0;
+}
+@media (min-width: 1024px) {
+  #estimate {
+    position: sticky;
+    top: 18px;
+  }
 }
 .estimate {
   background: radial-gradient(ellipse at 100% 0%, #453894, transparent 60%), #191932;
@@ -1712,4 +1718,169 @@ dialog p {
 .freshness-alert {
   color: #8f1930;
   font-weight: 600;
+}
+
+/* Quality impact section inside Monthly estimate (#estimate). */
+.quality-impact-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.quality-impact-item {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f8f7fc;
+  border: 1px solid #e6e3f5;
+}
+.quality-impact-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+}
+.quality-path {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 560;
+  color: #2f2c4e;
+}
+.tier-shift {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 620;
+}
+.tier-shift.same {
+  background: #eceaf7;
+  color: #43455e;
+}
+.tier-shift.up {
+  background: #dff7ef;
+  color: #0f5242;
+}
+.tier-shift.down {
+  background: #fbe1e6;
+  color: #8f1930;
+}
+.tier-shift.unknown {
+  background: #f0edff;
+  color: #4930be;
+}
+
+/* View mode switch (Cards vs Details) + expandable option details and Show All control. */
+.suggested-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.view-switch {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #f6f6fc;
+  gap: 2px;
+}
+.view-switch button {
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: 7px;
+  font-size: 12px !important;
+  font-weight: 600;
+  color: #4b4f69 !important;
+  gap: 5px;
+}
+.view-switch button.active {
+  background: #ffffff;
+  color: var(--purple) !important;
+  box-shadow: 0 1px 3px #19192d14;
+}
+.card-details-btn {
+  justify-self: start;
+  min-height: 28px !important;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: #f3f1ff;
+  color: #4f33cf !important;
+  font-size: 12px !important;
+  gap: 4px;
+}
+.suggested-card-details {
+  padding-top: 8px;
+  margin-top: 4px;
+  border-top: 1px dashed #dfdcf2;
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  color: #535871;
+  line-height: 1.45;
+}
+.suggested-card-details p {
+  font-size: 12px !important;
+  margin-top: 0 !important;
+  line-height: 1.45 !important;
+}
+.suggested-detail-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.suggested-detail-links a {
+  font-size: 12px !important;
+  margin-top: 0 !important;
+}
+.suggested-details-list {
+  display: grid;
+  gap: 10px;
+}
+.suggested-detail-row {
+  padding: 14px 16px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  display: grid;
+  gap: 8px;
+}
+.suggested-detail-row.is-winner {
+  border-color: #7b61ee;
+  background: linear-gradient(180deg, #ffffff 0%, #f6f4ff 100%);
+}
+.suggested-detail-row.is-rejected {
+  background: #fffafb;
+  border-color: #ecd6db;
+}
+.suggested-detail-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+.suggested-detail-top strong {
+  color: #4930be;
+  font-weight: 680;
+}
+.suggested-more-btn {
+  margin-top: 10px;
+  width: 100%;
+  justify-content: center;
+  min-height: 36px;
+  border-radius: 10px;
+  border: 1px dashed #b9acee;
+  background: #faf9ff;
+  color: #4f33cf !important;
+  font-size: 13px !important;
+  font-weight: 600;
+}
+.suggested-more-btn:hover {
+  background: #f1efff;
 }

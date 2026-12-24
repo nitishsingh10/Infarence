@@ -9,24 +9,45 @@ test.beforeEach(async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-// Walk through the actual sample, including visible arithmetic and quality evidence.
+// Walk through the actual sample across /, Quality impact on #estimate, and /breakdown.
 test("only tagging changes when the delay share changes", async ({ page }) => {
+  // Breakdown no longer clutters the main estimator page, while quality impact appears on #estimate.
+  await expect(page.locator("#breakdown")).toHaveCount(0);
+  await expect(page.locator(".quality-impact")).toContainText("Same tier (General)");
+  await expect(page.locator(".quality-impact")).toContainText(
+    "OpenAI · GPT-5.4 mini → OpenAI · GPT-6 Luna",
+  );
+
   await page.getByLabel("Optimization strategy").selectOption("Maximum savings");
   await expect(page.locator(".savings")).toContainText("$534.92");
+  await page.getByLabel("Can wait 24 hours").fill("0");
+  await expect(page.locator(".savings")).toContainText("$509.92");
+
+  await page.getByRole("link", { name: "See workload breakdown" }).click();
+  await expect(page).toHaveURL(/\/breakdown$/);
   const support = page.locator("article").first();
   const tagging = page.locator("article").last();
   await expect(support).toContainText("$710.08");
-  await expect(tagging).toContainText("$25.00 / month");
-  await page.getByLabel("Can wait 24 hours").fill("0");
-  await expect(page.locator(".savings")).toContainText("$509.92");
-  await expect(support).toContainText("$710.08");
   await expect(tagging).toContainText("$50.00 / month");
-  await page.getByRole("link", { name: "See workload breakdown" }).click();
   await tagging.getByText("Inspect bill and assumptions").click();
   await expect(tagging.locator(".stages")).toContainText("After batch $50.00");
+
+  // Exercise Cards/Details view toggle, inline card details and expanding other suggested options.
+  await tagging.getByRole("button", { name: "View details" }).first().click();
+  await expect(tagging.locator(".suggested-card-details")).toHaveCount(1);
+  await tagging.getByRole("button", { name: "Details", exact: true }).click();
+  await expect(tagging.locator(".suggested-details-list .suggested-detail-row")).toHaveCount(3);
+  await tagging.getByRole("button", { name: /View other suggested options/ }).click();
+  expect(
+    await tagging.locator(".suggested-details-list .suggested-detail-row").count(),
+  ).toBeGreaterThan(3);
+  await tagging.getByRole("button", { name: "Cards", exact: true }).click();
+  expect(await tagging.locator(".suggested-grid .suggested-card").count()).toBeGreaterThan(3);
+
   await tagging.getByText("Compare models", { exact: false }).click();
-  await expect(tagging.getByText("Quality evidence")).toHaveCount(3);
+  await expect(tagging.locator(".option").getByText("Quality evidence")).toHaveCount(3);
   await tagging.getByRole("button", { name: "Edit workload" }).click();
+  await expect(page).toHaveURL(/\/\?edit=1$/);
   await expect(page.locator("#name")).toBeFocused();
 });
 
@@ -72,9 +93,13 @@ test("separates the pilot and resolves legacy versions", async ({ page }) => {
   await page.getByLabel("Optimization strategy").selectOption("Maximum savings");
   await page.getByText("Advanced assumptions").click();
   await page.getByLabel("Include this easy share", { exact: false }).check();
+  await expect(page.locator(".quality-impact")).toContainText("Route 30% of traffic");
+  await page.getByRole("link", { name: "See workload breakdown" }).click();
   await expect(page.locator("article").first().locator(".recommendation")).toContainText(
     "Route 30,000",
   );
+  await page.locator("article").first().getByRole("button", { name: "Edit workload" }).click();
+  await expect(page).toHaveURL(/\/\?edit=0$/);
   await page.getByLabel("Provider", { exact: true }).selectOption("DeepSeek");
   await page.getByLabel("Model", { exact: true }).selectOption("deepseek-v4-flash");
   await expect(
@@ -115,7 +140,15 @@ test("explains why 50,000 batched requests should move online", async ({ page })
   await page.getByLabel("Online hit rate").fill("90");
   await page.getByLabel("Batch hit rate").fill("50");
 
-  // Check both the figures and the direction a user would act on.
+  // Check both the figures and the direction a user would act on, plus traffic cache suggestion & freshness.
+  await page.getByLabel("Traffic pattern").selectOption("burst");
+  await expect(page.locator(".cache-suggestion")).toContainText("occasional bursts");
+  await page.getByRole("button", { name: "Apply suggested" }).click();
+  await expect(page.locator("footer")).toContainText("Scheduled Gemini update 2027-01-12");
+  await page.getByLabel("Online hit rate").fill("90");
+  await page.getByLabel("Batch hit rate").fill("50");
+
+  await page.getByRole("link", { name: "See workload breakdown" }).click();
   const recommendation = page.locator(".recommendation");
   await expect(recommendation).toContainText("$49.50 → $34.00 / month · $15.50 saved");
   await expect(recommendation).toContainText("0 batched · 90,000 cache hits");
@@ -125,6 +158,7 @@ test("explains why 50,000 batched requests should move online", async ({ page })
 // A visitor can inspect the basis for a recommendation and also audit a model outside the top three.
 test("shows task-specific evidence and labels inferred tiers", async ({ page }) => {
   await page.getByLabel("Optimization strategy").selectOption("Maximum savings");
+  await page.getByRole("link", { name: "See workload breakdown" }).click();
   const tagging = page.locator("article").last();
   await tagging.getByText("Compare models", { exact: false }).click();
   const luna = tagging.locator(".option").filter({ hasText: "GPT-6 Luna" });
@@ -140,11 +174,4 @@ test("shows task-specific evidence and labels inferred tiers", async ({ page }) 
     .last();
   await host.locator("summary").click();
   await expect(host.getByText(/Indirect evidence/)).toBeVisible();
-  // Verify traffic-based cache hit suggestion and catalog freshness note.
-  await page.locator(".row-title").first().click();
-  await page.getByText("Advanced assumptions").click();
-  await page.getByLabel("Traffic pattern").selectOption("burst");
-  await expect(page.locator(".cache-suggestion")).toContainText("occasional bursts");
-  await page.getByRole("button", { name: "Apply suggested" }).click();
-  await expect(page.locator("footer")).toContainText("Scheduled Gemini update 2027-01-12");
 });

@@ -146,7 +146,7 @@ function constraintNotes(analysis: Analysis, bill: Analysis["baseline"]) {
   return notes.join(" ");
 }
 
-// Always-visible top 3 suggested full-workload options (eligible + rejected fill) with comparison bars.
+// Top suggested options with expandable full list and Cards/Details views.
 function SuggestedOptions({
   analysis,
   digits,
@@ -156,17 +156,20 @@ function SuggestedOptions({
   digits: number;
   currency: CurrencyFormat;
 }) {
+  const all = analysis.allOptions;
   const top = analysis.options;
+  const originalTier = tiers[analysis.original.proof.level]!;
   const cash = (value: bigint) => money(value, digits, currency);
   const eligibleShown = top.filter((o) => o.eligible).length;
   return (
     <SuggestedOptionCards
-      items={top.map((option) => ({
+      items={all.map((option) => ({
         id: option.model.id,
         provider: option.model.provider,
         name: option.model.name,
         total: option.total,
         tier: tiers[option.proof.level]!,
+        originalTier,
         batchesText: option.batches ? `${formatCount(option.batches)} batched` : "Online only",
         detailBadge: option.kind === "keep" ? "No migration" : "Migration",
         confidence: option.proof.assessment.confidence,
@@ -176,9 +179,18 @@ function SuggestedOptions({
           option.eligible &&
           analysis.winner?.kind !== "route" &&
           analysis.winner?.target.model.id === option.model.id,
+        comparison: option.proof.assessment.comparison,
+        support: option.proof.assessment.support,
+        basis: option.proof.basis,
+        judgment: option.proof.judgment,
+        benchmarkSource: option.proof.assessment.benchmarkSource,
+        applicationSource: option.proof.assessment.applicationSource,
+        qualitySource: option.proof.source,
+        ratesSource: option.model.sources[0],
+        checkedOn: option.proof.assessment.checkedOn,
       }))}
       baselineTotal={analysis.baseline.total}
-      subtitle={`Top ${top.length} (${eligibleShown} of ${analysis.alternatives.length} eligible${
+      subtitle={`Showing top ${top.length} (${eligibleShown} of ${analysis.alternatives.length} eligible${
         !analysis.row.allowSwitch ? ", switching off" : ""
       })`}
       cash={cash}

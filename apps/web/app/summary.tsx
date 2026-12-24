@@ -1,14 +1,115 @@
 // Shows monthly and annual changes separately from the optional commitment offer.
 
 import Link from "next/link";
-import { ArrowDown, ArrowUpRight, ChartNoAxesColumn, TrendingDown } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUpRight,
+  ChartNoAxesColumn,
+  ShieldCheck,
+  TrendingDown,
+} from "lucide-react";
 import dynamic from "next/dynamic";
-import { USD, type Report, type Snapshot } from "@infarence/engine";
+import { tiers, USD, type Report, type Snapshot } from "@infarence/engine";
 import { money, precision, type CurrencyFormat } from "./amounts";
 import { CurrencyPicker, useCurrency } from "./currency";
 import { CountUpMoney, SpotlightCard } from "./reactbits";
 
 const ContributionBars = dynamic(() => import("./contribution-bars"), { ssr: false });
+
+const tierRank: Record<string, number> = {
+  Unverified: 0,
+  Supported: 1,
+  General: 2,
+  Frontier: 3,
+};
+
+type QualityImpactItem = {
+  key: string;
+  workload: string;
+  task: string;
+  routeShare?: number;
+  fromModel: string;
+  toModel: string;
+  fromTier?: string;
+  toTier?: string;
+  tierChangeLabel: string;
+  tierDirection: "same" | "up" | "down" | "unknown";
+  confidence?: "Same model" | "Tested" | "Untested";
+  detail: string;
+};
+
+function describeTierShift(fromTier?: string, toTier?: string) {
+  if (!fromTier || !toTier) {
+    return { label: "Tier verified", direction: "unknown" as const };
+  }
+  const fromIdx = tierRank[fromTier];
+  const toIdx = tierRank[toTier];
+  if (fromIdx === undefined || toIdx === undefined || fromIdx === toIdx) {
+    return { label: `Same tier (${toTier})`, direction: "same" as const };
+  }
+  if (toIdx > fromIdx) {
+    return { label: `Upgrade (${fromTier} → ${toTier})`, direction: "up" as const };
+  }
+  return { label: `Lower tier (${fromTier} → ${toTier})`, direction: "down" as const };
+}
+
+function qualityImpacts(report: Report | Snapshot): QualityImpactItem[] {
+  const items: QualityImpactItem[] = [];
+  report.analyses.forEach((analysis, index) => {
+    if ("row" in analysis) {
+      const winner = analysis.winner;
+      if (!winner || winner.kind === "keep") {
+        return;
+      }
+      const fromTier = tiers[analysis.original.proof.level];
+      const toTier = tiers[winner.proof.level];
+      const shift = describeTierShift(fromTier, toTier);
+      items.push({
+        key: `${analysis.row.name}-${index}`,
+        workload: analysis.row.name || `Workload ${index + 1}`,
+        task: analysis.row.task,
+        routeShare: winner.kind === "route" ? analysis.row.easy : undefined,
+        fromModel: `${analysis.original.model.provider} · ${analysis.original.model.name}`,
+        toModel: `${winner.target.model.provider} · ${winner.target.model.name}`,
+        fromTier,
+        toTier,
+        tierChangeLabel: shift.label,
+        tierDirection: shift.direction,
+        confidence: winner.proof.assessment.confidence,
+        detail: winner.proof.assessment.comparison,
+      });
+      return;
+    }
+
+    const winner = analysis.winner;
+    if (!winner || winner.kind === "keep") {
+      return;
+    }
+    const fromTier = analysis.baseline.tier;
+    const toTier = winner.tier;
+    const shift = describeTierShift(fromTier, toTier);
+    const targetPart = winner.parts[winner.parts.length - 1] ?? winner.parts[0];
+    items.push({
+      key: `saved-${index}`,
+      workload: `Workload ${index + 1}`,
+      task: analysis.inputs.task,
+      routeShare: winner.kind === "route" ? analysis.inputs.easy : undefined,
+      fromModel: `${analysis.baseline.model.provider} · ${analysis.baseline.model.name}`,
+      toModel: targetPart
+        ? `${targetPart.model.provider} · ${targetPart.model.name}`
+        : `${analysis.baseline.model.provider} · ${analysis.baseline.model.name}`,
+      fromTier,
+      toTier,
+      tierChangeLabel: shift.label,
+      tierDirection: shift.direction,
+      confidence: winner.assessment?.confidence,
+      detail:
+        winner.assessment?.comparison ??
+        "Saved quality tier evaluation preserved from snapshot creation.",
+    });
+  });
+  return items;
+}
 
 // The compact mobile preview and full report must agree on direction and precision.
 export function monthlyChange(
@@ -59,11 +160,18 @@ export function Summary({
           <CurrencyPicker compact />
         </div>
         <p className="hint">
-          No complete plan meets your constraints. Review the affected workloads below.
+          No complete plan meets your constraints. Review the affected workloads on the breakdown
+          page.
         </p>
-        <a href="#breakdown">
-          Check eligibility <ArrowDown size={16} />
-        </a>
+        {breakdownHref ? (
+          <Link href={breakdownHref}>
+            Check eligibility <ArrowUpRight size={16} />
+          </Link>
+        ) : (
+          <a href="#breakdown">
+            Check eligibility <ArrowDown size={16} />
+          </a>
+        )}
         {children}
       </aside>
     );
@@ -77,6 +185,7 @@ export function Summary({
   const committedWidth = billBarPercent(summary.committed, maxBill);
   const hasRange = summary.savingRange && summary.savingRange.low !== summary.savingRange.high;
   const potentialRouting = summary.potentialRoutingSaving ?? 0n;
+  const switches = qualityImpacts(report);
 
   return (
     <aside id="estimate" tabIndex={-1}>
@@ -161,6 +270,65 @@ export function Summary({
           {children}
         </section>
       </SpotlightCard>
+      {/* Explain what changes in workload quality whenever any row switches or routes models. */}
+      <SpotlightCard
+        className="panel editor quality-impact"
+        spotlightColor="rgba(97, 66, 229, 0.10)"
+      >
+        <section aria-label="Quality of work impact">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2>
+              <ShieldCheck size={19} />
+              Quality of work if switched
+            </h2>
+            <span className="count">
+              {switches.length ? `${switches.length} switched` : "Unchanged"}
+            </span>
+          </div>
+          {switches.length ? (
+            <ul className="quality-impact-list">
+              {switches.map((item) => (
+                <li key={item.key} className="quality-impact-item">
+                  <div className="quality-impact-head">
+                    <b>
+                      {item.workload} · {item.task}
+                    </b>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className={`tier-shift ${item.tierDirection}`}>
+                        {item.tierChangeLabel}
+                      </span>
+                      {item.confidence && (
+                        <span
+                          className={`confidence-pill ${
+                            item.confidence === "Tested"
+                              ? "tested"
+                              : item.confidence === "Untested"
+                                ? "untested"
+                                : "same"
+                          }`}
+                        >
+                          {item.confidence}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <p className="quality-path">
+                    {item.routeShare !== undefined
+                      ? `Route ${item.routeShare}% of traffic from ${item.fromModel} to ${item.toModel}`
+                      : `${item.fromModel} → ${item.toModel}`}
+                  </p>
+                  <p className="caption mt-1">{item.detail}</p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="hint mt-2">
+              All workloads stay on their current models — quality tier and benchmark capability are
+              unchanged; savings come from batching and caching only.
+            </p>
+          )}
+        </section>
+      </SpotlightCard>
       {/* Match every chart row with an accessible label and a signed dollar amount. */}
       <ContributionChart
         contributions={summary.contributions}
@@ -243,13 +411,14 @@ function ContributionChart({
           </div>
         </div>
         <div className="breakdown-links">
-          <a className="primary" href="#breakdown">
-            See workload breakdown <ArrowDown size={16} />
-          </a>
-          {breakdownHref && (
-            <Link className="full-page-link" href={breakdownHref}>
-              Open full-page breakdown <ArrowUpRight size={15} />
+          {breakdownHref ? (
+            <Link className="primary" href={breakdownHref}>
+              See workload breakdown <ArrowUpRight size={16} />
             </Link>
+          ) : (
+            <a className="primary" href="#breakdown">
+              See workload breakdown <ArrowDown size={16} />
+            </a>
           )}
         </div>
       </section>

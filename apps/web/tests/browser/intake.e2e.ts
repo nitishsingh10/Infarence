@@ -97,7 +97,7 @@ test("requires review of every row and appends only after explicit confirmation"
   await dialog.getByLabel("Monthly requests").fill("800");
   await dialog.getByLabel("Output tokens").fill("90");
   await expect(confirm).toBeEnabled();
-  await expect(page.locator("article")).toHaveCount(2);
+  await expect(page.locator(".work")).toHaveCount(2);
   await expect(page.locator(".savings")).toContainText("$534.92");
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
 
@@ -107,7 +107,7 @@ test("requires review of every row and appends only after explicit confirmation"
   await replace.uncheck();
   await confirm.click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.locator("article")).toHaveCount(4);
+  await expect(page.locator(".work")).toHaveCount(4);
   await expect(page.locator("#name")).toHaveValue("Reviewed chat");
   const before = await page.locator(".metrics").innerText();
   await page.getByLabel("Monthly requests").fill("100000");
@@ -136,7 +136,7 @@ test("cancel preserves manual edits, exact resubmission reuses the draft and res
   expect(calls).toEqual({ versions: 2, descriptions: [text] });
   await dialog.getByLabel("Replace 2 existing workloads").check();
   await dialog.getByText("Confirm and calculate").click();
-  await expect(page.locator("article")).toHaveCount(1);
+  await expect(page.locator(".work")).toHaveCount(1);
   await expect(page.locator("#name")).toHaveValue(chat.name);
 
   // A confirmed reset must remove both the workload and the private extraction.
@@ -237,7 +237,7 @@ test("shows the original annual volume and the effect of the user's monthly choi
   await monthly.fill("1");
   await expect(dialog).toContainText("This choice projects 12 requests per year.");
   await expect(confirm).toBeEnabled();
-  await expect(page.locator("article")).toHaveCount(2);
+  await expect(page.locator(".work")).toHaveCount(2);
   await confirm.click();
   await expect(page.locator("#monthlyRequests")).toHaveValue("1");
   expect(calls.descriptions).toHaveLength(1);

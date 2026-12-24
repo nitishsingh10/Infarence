@@ -182,18 +182,22 @@ function SavedWorkload({
     reason,
     alternatives,
     options,
+    allOptions,
     pilotSaving,
     excluded,
     eligible,
   } = analysis;
   const shownOptions =
-    options && options.length > 0
-      ? options
-      : alternatives.map((item) => ({
-          ...item,
-          eligible: true,
-          rejectionReason: null as string | null,
-        }));
+    allOptions && allOptions.length > 0
+      ? allOptions
+      : options && options.length > 0
+        ? options
+        : alternatives.map((item) => ({
+            ...item,
+            eligible: true,
+            rejectionReason: null as string | null,
+          }));
+  const topOptions = options && options.length > 0 ? options : shownOptions.slice(0, 3);
 
   return (
     <article className="panel editor">
@@ -280,6 +284,7 @@ function SavedWorkload({
             name: option.model.name,
             total: option.total,
             tier: option.tier,
+            originalTier: baseline.tier,
             batchesText: option.batches ? `${formatCount(option.batches)} batched` : "Online only",
             detailBadge: option.basis,
             confidence: option.assessment?.confidence,
@@ -289,9 +294,17 @@ function SavedWorkload({
               option.eligible !== false &&
               winner?.kind !== "route" &&
               winner?.parts[0]?.model.id === option.model.id,
+            comparison: option.assessment?.comparison,
+            support: option.assessment?.support,
+            basis: option.basis,
+            judgment: option.judgment,
+            benchmarkSource: option.assessment?.benchmarkSource,
+            applicationSource: option.assessment?.applicationSource,
+            qualitySource: option.source,
+            checkedOn: option.assessment?.checkedOn,
           }))}
           baselineTotal={baseline.total}
-          subtitle={`Top ${shownOptions.length} (${eligible} eligible)`}
+          subtitle={`Top ${topOptions.length} (${eligible} eligible)`}
           cash={cash}
         />
       )}

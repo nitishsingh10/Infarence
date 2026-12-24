@@ -33,17 +33,27 @@ export default function Estimator({ copy }: { copy?: Draft[] }) {
         const raw = localStorage.getItem(storageKey);
         const rawEdit = new URLSearchParams(location.search).get("edit");
         const editParam = rawEdit === null ? -1 : Number(rawEdit);
+        let shouldFocus = false;
         if (raw !== null) {
           const saved = restore(raw);
           setRows(saved);
-          select(
-            Number.isInteger(editParam) && editParam >= 0 && editParam < saved.length
-              ? editParam
-              : 0,
-          );
+          const validEdit =
+            Number.isInteger(editParam) && editParam >= 0 && editParam < saved.length;
+          select(validEdit ? editParam : 0);
+          shouldFocus = validEdit;
         } else if (Number.isInteger(editParam) && editParam >= 0 && editParam < sample.length) {
           select(editParam);
+          shouldFocus = true;
         }
+        setReady(true);
+        if (shouldFocus) {
+          requestAnimationFrame(() => {
+            if (!document.activeElement || document.activeElement === document.body) {
+              document.getElementById("name")?.focus();
+            }
+          });
+        }
+        return;
       } catch {
         setWarning("Saved inputs could not be read. Showing the sample.");
       }
@@ -107,7 +117,7 @@ export default function Estimator({ copy }: { copy?: Draft[] }) {
   return (
     <>
       {warning && <p role="alert">{warning}</p>}
-      <div className="cards grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.14fr_1fr]">
+      <div className="cards grid grid-cols-1 items-start gap-5 lg:grid-cols-[1.15fr_1fr]">
         <div className="min-w-0">
           {/* Keep the shortcut within the editor so it scrolls away at the full estimate. */}
           {report && <EstimateShortcut report={report} sample={rows.every((row) => row.example)} />}
@@ -151,14 +161,8 @@ export default function Estimator({ copy }: { copy?: Draft[] }) {
           </div>
         )}
       </div>
-      {/* Return directly to the selected row for keyboard and pointer users. */}
-      {report && (
-        <Breakdown
-          report={report}
-          edit={editFromBreakdown}
-          fullPageHref={copy ? undefined : "/breakdown"}
-        />
-      )}
+      {/* Keep the full workload breakdown on /breakdown (inline only when editing a report copy). */}
+      {copy && report && <Breakdown report={report} edit={editFromBreakdown} />}
     </>
   );
 }
