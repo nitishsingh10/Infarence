@@ -229,10 +229,13 @@ export default function WorkloadFields({
       <p className="caption">
         {row.strategy === strategies[0] &&
           "Switching and routing require the same or higher task tier and a matching or better benchmark score. Missing scores block both."}
-        {row.strategy === strategies[1] &&
-          "Allow a drop of up to " +
-            balancedDrop +
-            " percentage points on the same benchmark. Missing scores block switching and routing."}
+        {row.strategy === strategies[1] && (
+          <>
+            Allow a drop of up to {balancedDrop} percentage points or{" "}
+            {(balancedDrop / 10).toFixed(2)} points out of 10 on the same test. Missing scores block
+            switching and routing.
+          </>
+        )}
         {row.strategy === strategies[2] &&
           "Lower or unknown benchmark performance is allowed. The quality floor and application restrictions still apply."}{" "}
         {access?.note}

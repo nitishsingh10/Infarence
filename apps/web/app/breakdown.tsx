@@ -260,8 +260,8 @@ export default function Breakdown({
     <section id="breakdown">
       <h2>Workload breakdown</h2>
       <p className="hint">
-        Benchmark differences are in percentage points (pp). Scores describe a test, not your
-        success rate. Verify quality and token use on your own tasks before migrating.
+        Compare percentages in percentage points (pp) and judge ratings in points out of 10. Small
+        differences may be noise. Check quality and token use on your own tasks before migrating.
       </p>
       {report.analyses.map((analysis, index) => {
         const winner = analysis.winner;

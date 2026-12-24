@@ -54,11 +54,21 @@ export default function Guide() {
           related capabilities. Check your own examples before switching.
         </p>
         <p>
-          Preserve current capability checks task tiers and scores from the same evaluation.
-          Terminal-Bench 4.1 covers agent tasks and Code Migration v1.1 covers a subset of coding.
-          Other tasks currently lack matched scores. Balanced savings allows a five-point drop.
-          Maximum savings allows unknown or lower scores. All modes respect the task floor and
-          restrict editor replacements to verified listings. Check account access before switching.
+          Preserve current capability checks task tiers and scores from the same evaluation. Scale
+          MultiChallenge tests multi-turn chat. FACTS Grounding checks answers against supplied
+          documents and leaves retrieval untested. Terminal-Bench 4.1 covers agent tasks and Code
+          Migration v1.1 covers a subset of coding.
+        </p>
+        <p>
+          Fronset uses AI judges to rate structured summaries, topic classification and fact
+          extraction out of 10. Classification and extraction share a menu option, but we compare
+          models only on the same test. Check that the named test fits your workload.
+        </p>
+        <p>
+          Small score differences can fall within measurement uncertainty. Balanced savings allows a
+          drop of up to 5 percentage points or 0.50 points on a ten-point rating. Maximum savings
+          allows unknown or lower scores. All modes respect the task floor and restrict editor
+          replacements to verified listings. Check account access before switching.
         </p>
         <h3>3. Compare the bills</h3>
         <p>

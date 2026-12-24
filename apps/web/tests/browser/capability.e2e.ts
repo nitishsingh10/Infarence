@@ -22,7 +22,7 @@ test("compares like benchmarks, enforces app access and restores both choices", 
   await expect(page.locator("#strategy")).toHaveValue("Preserve current capability");
   await expect(recommendation).toContainText("Keep Google · Gemini Hydrogen");
   await expect(recommendation).toContainText("53.53%");
-  await page.getByText("Compare models", { exact: false }).click();
+  await page.locator("summary", { hasText: /^Compare models/ }).click();
   await page.getByText("Eligibility by host").click();
   const direct = page
     .locator("details")
@@ -77,4 +77,37 @@ test("keeps unconfirmed routing out of savings and lets a visitor review it with
   await page.locator("#application").selectOption("Antigravity");
   await expect(page.locator(".savings strong")).toHaveText("$0.00");
   await expect(page.locator(".routing-pilot")).toHaveCount(0);
+});
+
+// Changing the task must update both the score and the link to the test that produced it.
+test("shows native scores and benchmark sources for each additional workload", async ({ page }) => {
+  const recommendation = await hydrogen(page);
+  for (const [task, score, source] of [
+    ["Chat", "80.60%", "labs.scale.com/leaderboard/multichallenge"],
+    ["RAG / Q&A", "78.70%", "www.kaggle.com/facts-leaderboard"],
+    ["Summarisation", "7.72/10", "fronset.ai/benchmark/task/structured-content-summarization/"],
+    [
+      "Classification / extraction",
+      "8.42/10",
+      "fronset.ai/benchmark/task/topic-section-assignment/",
+    ],
+  ] as const) {
+    await page.locator("#task").selectOption(task);
+    await expect(recommendation).toContainText(score);
+    await expect(recommendation.getByRole("link", { name: /Benchmark/ })).toHaveAttribute(
+      "href",
+      "https://" + source,
+    );
+  }
+  await page.locator("#strategy").selectOption("Balanced savings");
+  await expect(page.getByText(/Allow a drop of up to/)).toContainText("0.50 points out of 10");
+  await page.locator("#provider").selectOption("OpenAI");
+  await page.locator("#model").selectOption("gpt-6-luna");
+  await expect(recommendation).toContainText("atomic fact extraction");
+  await expect(recommendation).toContainText("7.68/10");
+  await expect(recommendation.getByRole("link", { name: /Benchmark/ })).toHaveAttribute(
+    "href",
+    "https://fronset.ai/benchmark/task/atomic-fact-claim-extraction/",
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

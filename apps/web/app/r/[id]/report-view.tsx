@@ -115,7 +115,8 @@ function SavedWorkload({
       </p>
       {inputs.strategy && inputs.application && (
         <p>
-          {inputs.strategy} · {inputs.application} · Benchmark differences in percentage points (pp)
+          {inputs.strategy} · {inputs.application} · Benchmark changes use percentage points (pp)
+          for percentages and points for ratings out of 10.
         </p>
       )}
       {/* Render the saved allocation, including both destinations of a routing plan. */}
