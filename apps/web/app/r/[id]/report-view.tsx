@@ -12,6 +12,12 @@ import { draft } from "../../drafts";
 import Estimator from "../../estimator";
 import Share from "../../share";
 import { Summary } from "../../summary";
+import {
+  OptimizationDiagram,
+  RecommendationHeader,
+  SuggestedOptionCards,
+} from "../../optimization-cards";
+import { SpotlightCard } from "../../reactbits";
 
 const recommendationTitles = {
   keep: "Keep the current model",
@@ -120,11 +126,20 @@ function SavedWorkload({
         </p>
       )}
       {/* Render the saved allocation, including both destinations of a routing plan. */}
-      <div className="recommendation">
+      <SpotlightCard
+        className={`recommendation ${winner ? (winner.saving < 0n ? "is-loss" : "is-ready") : "is-blocked"}`}
+        spotlightColor="rgba(97, 66, 229, 0.11)"
+      >
+        <RecommendationHeader
+          badgeText={winner ? recommendationTitles[winner.kind] : "No eligible plan"}
+          saving={winner?.saving}
+          blocked={!winner}
+          cash={cash}
+        />
         <h4>{winner ? recommendationTitles[winner.kind] : "No eligible plan"}</h4>
-        <strong>
+        <strong className="rec-price">
           {cash(baseline.total)}
-          {winner && " → " + cash(winner.total)} / month
+          {winner && " → " + cash(winner.total) + " / month"}
         </strong>
         {winner && (
           <p>
@@ -144,7 +159,35 @@ function SavedWorkload({
             {formatCount(part.hits)} cache hits · {cash(part.total)}
           </p>
         ))}
-      </div>
+        {winner && (
+          <OptimizationDiagram
+            nodes={[
+              { label: "Current", amount: baseline.total },
+              { label: "Model", amount: winner.allocated },
+              { label: "Batch", amount: winner.batched },
+              { label: "Cache", amount: winner.total },
+            ]}
+            cash={cash}
+          />
+        )}
+      </SpotlightCard>
+      {alternatives.length > 0 && (
+        <SuggestedOptionCards
+          items={alternatives.map((option) => ({
+            id: option.model.id,
+            provider: option.model.provider,
+            name: option.model.name,
+            total: option.total,
+            tier: option.tier,
+            batchesText: option.batches ? `${formatCount(option.batches)} batched` : "Online only",
+            detailBadge: option.basis,
+            isWinner: winner?.kind !== "route" && winner?.parts[0]?.model.id === option.model.id,
+          }))}
+          baselineTotal={baseline.total}
+          subtitle={`Top ${alternatives.length} of ${eligible} eligible`}
+          cash={cash}
+        />
+      )}
       {/* Historical decisions and sources stay tied to this report's catalog versions. */}
       <details>
         <summary>Compare models · {eligible} eligible</summary>

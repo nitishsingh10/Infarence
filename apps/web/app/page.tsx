@@ -5,6 +5,7 @@ import { ShieldCheck } from "lucide-react";
 import { checkedOn } from "@infarence/engine";
 import Guide from "./guide";
 import Estimator from "./estimator";
+import { ShinyText } from "./reactbits";
 
 // Keep the surrounding shell static. The estimator owns draft state and calculations.
 export default function Home() {
@@ -23,6 +24,9 @@ export default function Home() {
       </header>
       <main className="wrap">
         <div className="intro">
+          <span className="hero-badge">
+            <ShinyText text="Deterministic cost engine · 6 providers · 20 hosted models" />
+          </span>
           <h1>LLM cost optimizer</h1>
           <p>Estimate your monthly bill and see which changes could cut costs.</p>
         </div>

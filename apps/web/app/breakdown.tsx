@@ -13,6 +13,12 @@ import {
 import CapabilityNote from "./capability-note";
 import { formatCount } from "./display";
 import { money, precision } from "./amounts";
+import {
+  OptimizationDiagram,
+  RecommendationHeader,
+  SuggestedOptionCards,
+} from "./optimization-cards";
+import { SpotlightCard } from "./reactbits";
 
 // A destination's name always includes its actual host. Route percentages are rounded down to requests.
 function planLabel(plan: Plan) {
@@ -117,6 +123,36 @@ function constraintNotes(analysis: Analysis, bill: Analysis["baseline"]) {
   }
 
   return notes.join(" ");
+}
+
+// Always-visible top 3 suggested full-workload options with animated comparison bars.
+function SuggestedOptions({ analysis, digits }: { analysis: Analysis; digits: number }) {
+  const top = analysis.alternatives.slice(0, 3);
+  const cash = (value: bigint) => money(value, digits);
+  return (
+    <SuggestedOptionCards
+      items={top.map((option) => ({
+        id: option.target.model.id,
+        provider: option.target.model.provider,
+        name: option.target.model.name,
+        total: option.total,
+        tier: tiers[option.proof.level]!,
+        batchesText: option.target.batches
+          ? `${formatCount(option.target.batches)} batched`
+          : "Online only",
+        detailBadge: option.kind === "keep" ? "No migration" : "Migration",
+        isWinner:
+          analysis.winner?.kind !== "route" &&
+          analysis.winner?.target.model.id === option.target.model.id,
+      }))}
+      baselineTotal={analysis.baseline.total}
+      subtitle={`Showing top ${top.length} of ${analysis.alternatives.length} eligible${
+        !analysis.row.allowSwitch ? " (switching disabled — preview only)" : ""
+      }`}
+      emptyMessage="No eligible full-workload models match the current task floor and app restrictions."
+      cash={cash}
+    />
+  );
 }
 
 // Rank entire workloads on equivalent terms. Cautious mode keeps replacement prices informational.
@@ -298,9 +334,26 @@ export default function Breakdown({
             {analysis.original.reason && (
               <p className="error">Current model — {analysis.original.reason}</p>
             )}
-            <div className="recommendation">
+            <SpotlightCard
+              className={`recommendation ${winner ? (winner.saving < 0n ? "is-loss" : "is-ready") : "is-blocked"}`}
+              spotlightColor="rgba(97, 66, 229, 0.11)"
+            >
+              <RecommendationHeader
+                badgeText={
+                  winner
+                    ? winner.kind === "switch"
+                      ? "Recommended switch"
+                      : winner.kind === "route"
+                        ? "Recommended route"
+                        : "Current model best"
+                    : "Action needed"
+                }
+                saving={winner?.saving}
+                blocked={!winner}
+                cash={cash}
+              />
               <h4>{winner ? planLabel(winner) : "No eligible plan"}</h4>
-              <strong>
+              <strong className="rec-price">
                 {cash(analysis.baseline.total)}{" "}
                 {winner && (
                   <>
@@ -320,7 +373,19 @@ export default function Breakdown({
                   {constraintNotes(analysis, best)}
                 </p>
               ))}
-            </div>
+              {winner && (
+                <OptimizationDiagram
+                  nodes={[
+                    { label: "Current", amount: analysis.baseline.total },
+                    { label: "Model", amount: winner.allocated },
+                    { label: "Batch", amount: winner.batched },
+                    { label: "Cache", amount: winner.total },
+                  ]}
+                  cash={cash}
+                />
+              )}
+            </SpotlightCard>
+            <SuggestedOptions analysis={analysis} digits={digits} />
             {/* A pilot never contributes to the headline without explicit confirmation. */}
             {analysis.pilot && (
               <div className="routing-pilot">
