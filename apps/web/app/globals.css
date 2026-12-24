@@ -1727,7 +1727,9 @@ dialog p {
   margin-top: 12px;
 }
 .quality-impact-item {
-  padding: 10px 12px;
+  display: grid;
+  gap: 7px;
+  padding: 13px 15px;
   border-radius: 12px;
   background: #f8f7fc;
   border: 1px solid #e6e3f5;
@@ -1737,14 +1739,20 @@ dialog p {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  font-size: 13px;
+  gap: 6px 10px;
+  font-size: 13.5px;
+  line-height: 1.4;
 }
 .quality-path {
-  margin-top: 4px;
   font-size: 13px;
-  font-weight: 560;
+  font-weight: 600;
   color: #2f2c4e;
+  line-height: 1.45;
+}
+.quality-detail {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #535871;
 }
 .tier-shift {
   display: inline-flex;

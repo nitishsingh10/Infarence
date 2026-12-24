@@ -36,7 +36,22 @@ type QualityImpactItem = {
   tierDirection: "same" | "up" | "down" | "unknown";
   confidence?: "Same model" | "Tested" | "Untested";
   detail: string;
+  judgment?: string;
 };
+
+function cleanDetail(detail: string, confidence?: string) {
+  const cleaned = confidence
+    ? detail.replace(new RegExp(`^${confidence}\\s*·\\s*`, "i"), "")
+    : detail;
+  return cleaned.trim();
+}
+
+function formatWorkloadTitle(name: string, task: string) {
+  if (name.toLowerCase().includes(task.toLowerCase())) {
+    return name;
+  }
+  return `${name} · ${task}`;
+}
 
 function describeTierShift(fromTier?: string, toTier?: string) {
   if (!fromTier || !toTier) {
@@ -76,7 +91,8 @@ function qualityImpacts(report: Report | Snapshot): QualityImpactItem[] {
         tierChangeLabel: shift.label,
         tierDirection: shift.direction,
         confidence: winner.proof.assessment.confidence,
-        detail: winner.proof.assessment.comparison,
+        detail: cleanDetail(winner.proof.assessment.comparison, winner.proof.assessment.confidence),
+        judgment: winner.proof.judgment,
       });
       return;
     }
@@ -103,9 +119,11 @@ function qualityImpacts(report: Report | Snapshot): QualityImpactItem[] {
       tierChangeLabel: shift.label,
       tierDirection: shift.direction,
       confidence: winner.assessment?.confidence,
-      detail:
+      detail: cleanDetail(
         winner.assessment?.comparison ??
-        "Saved quality tier evaluation preserved from snapshot creation.",
+          "Saved quality tier evaluation preserved from snapshot creation.",
+        winner.assessment?.confidence,
+      ),
     });
   });
   return items;
@@ -290,9 +308,7 @@ export function Summary({
               {switches.map((item) => (
                 <li key={item.key} className="quality-impact-item">
                   <div className="quality-impact-head">
-                    <b>
-                      {item.workload} · {item.task}
-                    </b>
+                    <b>{formatWorkloadTitle(item.workload, item.task)}</b>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className={`tier-shift ${item.tierDirection}`}>
                         {item.tierChangeLabel}
@@ -317,7 +333,10 @@ export function Summary({
                       ? `Route ${item.routeShare}% of traffic from ${item.fromModel} to ${item.toModel}`
                       : `${item.fromModel} → ${item.toModel}`}
                   </p>
-                  <p className="caption mt-1">{item.detail}</p>
+                  <p className="quality-detail">
+                    {item.detail}
+                    {item.judgment ? ` ${item.judgment}` : ""}
+                  </p>
                 </li>
               ))}
             </ul>
