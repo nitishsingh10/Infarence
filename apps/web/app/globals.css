@@ -940,3 +940,92 @@ dialog p {
     z-index: 1;
   }
 }
+
+/* Keep guided entry and precise AI extraction equally accessible beside the editor. */
+.intake-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 14px 0 4px;
+}
+.intake-options .describe {
+  margin: 0;
+  text-align: left;
+  line-height: 1.35;
+}
+.intake-options svg {
+  flex-shrink: 0;
+}
+.intake-options small,
+.guided-range small {
+  display: block;
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.routine-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.routine-presets button {
+  padding-inline: 10px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+}
+.routine-presets [aria-pressed="true"] {
+  background: #f3f0ff;
+  border-color: var(--purple);
+}
+.guide-assumptions,
+.guided-total {
+  background: #f7f7fc;
+  border-radius: 14px;
+  padding: 16px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.guided-total {
+  margin-top: 14px;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  background: radial-gradient(ellipse at 100% 0%, #453894, transparent 65%), #191932;
+  color: #eeeaff;
+}
+.guided-total strong {
+  font-size: 32px;
+  letter-spacing: -0.04em;
+  color: white;
+}
+.guided-range {
+  width: 100%;
+  table-layout: fixed;
+  margin-top: 12px;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.guided-range :is(th, td) {
+  padding: 10px 5px;
+  text-align: right;
+  border-bottom: 1px solid var(--border);
+}
+.guided-range th:first-child {
+  text-align: left;
+  width: 38%;
+}
+.guided-range tbody tr:nth-child(2) {
+  background: #f3f0ff;
+  color: #4930be;
+  font-weight: 600;
+}
+@media (max-width: 560px) {
+  .intake-options {
+    grid-template-columns: 1fr;
+  }
+  .guided-range {
+    font-size: 13px;
+  }
+}

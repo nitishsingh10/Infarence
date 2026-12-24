@@ -1,9 +1,10 @@
 // Keeps AI suggestions in a temporary dialog until every row is reviewed and confirmed.
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Sparkles, X } from "lucide-react";
+import { ArrowRight, Compass, Sparkles, X } from "lucide-react";
 import { monthlyAverage, type ExtractedRow } from "@infarence/engine";
 import { validate, type Draft } from "./drafts";
+import GuidedEstimate from "./guided-estimate";
 import WorkloadFields from "./workload-fields";
 import { formatCount, readCount } from "./display";
 import { explainFailure, refreshIntakeExpiry, requestDraft, reviewDraft } from "./intake-client";
@@ -19,7 +20,7 @@ type Result = Awaited<ReturnType<typeof requestDraft>>;
 
 // Keep the opener mounted so native dialog focus restoration works after a cancel or confirmation.
 export default function Intake(props: Props) {
-  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<"guided" | "precise" | null>(null);
 
   useEffect(() => {
     // Prune expired drafts even if this visit stays entirely in the manual form.
@@ -30,22 +31,35 @@ export default function Intake(props: Props) {
 
   return (
     <>
-      <button className="describe" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <Sparkles size={17} /> Describe workloads with AI{" "}
-        <ArrowRight size={16} className="ml-auto" />
-      </button>
-      {open && <IntakeDialog {...props} dismiss={() => setOpen(false)} />}
+      <div className="intake-options">
+        <button className="describe" aria-haspopup="dialog" onClick={() => setMode("guided")}>
+          <Compass size={18} />
+          <span>
+            Guided estimate<small>No token counts needed</small>
+          </span>
+        </button>
+        <button className="describe" aria-haspopup="dialog" onClick={() => setMode("precise")}>
+          <Sparkles size={17} /> Describe workloads with AI{" "}
+        </button>
+      </div>
+      {mode && <IntakeDialog {...props} guided={mode === "guided"} dismiss={() => setMode(null)} />}
     </>
   );
 }
 
 // Unmounting discards all unconfirmed edits and clears the raw description.
-function IntakeDialog({ dismiss, apply, ...props }: Props & { dismiss: () => void }) {
+function IntakeDialog({
+  dismiss,
+  apply,
+  guided,
+  ...props
+}: Props & { guided: boolean; dismiss: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const pending = useRef<AbortController | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [reviewRoutine, setReviewRoutine] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
 
   useEffect(() => {
@@ -66,7 +80,9 @@ function IntakeDialog({ dismiss, apply, ...props }: Props & { dismiss: () => voi
     try {
       const data = await requestDraft(text, attempt.signal);
       if (!attempt.signal.aborted) {
+        // Keep multi-workload drafts together. A routine describes only one activity.
         setResult(data);
+        setReviewRoutine(guided && data.draft.rows.length === 1);
       }
     } catch (error) {
       if (!attempt.signal.aborted) {
@@ -86,6 +102,13 @@ function IntakeDialog({ dismiss, apply, ...props }: Props & { dismiss: () => voi
     dialog.current?.close();
   }
 
+  function confirm(rows: Draft[], replace: boolean) {
+    apply(rows, replace);
+    close();
+  }
+
+  const showGuide = reviewRoutine || (guided && !result);
+
   return (
     <dialog
       className="intake"
@@ -96,50 +119,68 @@ function IntakeDialog({ dismiss, apply, ...props }: Props & { dismiss: () => voi
     >
       <div className="flex items-center justify-between gap-2">
         <h2 id="intake-heading">
-          <Sparkles size={20} />
-          {result ? "Review AI draft" : "Describe your workloads"}
+          {showGuide ? <Compass size={20} /> : <Sparkles size={20} />}
+          {showGuide ? "Guided estimate" : result ? "Review AI draft" : "Describe your workloads"}
         </h2>
         <button aria-label="Close draft" onClick={close}>
           <X size={22} />
         </button>
       </div>
       {/* Keep the source visible for corrections without ever copying it into the saved report. */}
-      {result ? (
-        <Review
+      {reviewRoutine ? (
+        <GuidedEstimate
           {...props}
-          result={result}
           text={text}
-          apply={(rows, replace) => {
-            apply(rows, replace);
-            close();
+          source={result?.draft.rows[0]}
+          apply={confirm}
+          back={() => {
+            setReviewRoutine(false);
+            if (guided) {
+              setResult(null);
+            }
+            dialog.current?.scrollTo(0, 0);
           }}
         />
+      ) : result ? (
+        <Review {...props} result={result} text={text} apply={confirm} />
       ) : (
         <>
-          <p>
-            Include the model, request volume and time period, average tokens per request, and what
-            can wait 24 hours. Describe up to eight workloads.
-          </p>
+          {guided ? (
+            <p>
+              Tell us about one activity, how long it takes and how often you do it. Or leave this
+              blank and answer a few questions.
+            </p>
+          ) : (
+            <p>
+              Include the model, request volume and time period, average tokens per request, and
+              what can wait 24 hours. Describe up to eight workloads.
+            </p>
+          )}
           <div className="mt-5 flex justify-between">
             <label htmlFor="description">Workload description</label>
             <span className="hint">{formatCount(text.length)} / 4,000</span>
           </div>
           <textarea
             id="description"
-            rows={5}
+            rows={guided ? 3 : 5}
             maxLength={4000}
             value={text}
             readOnly={busy}
             aria-describedby="privacy"
             onChange={(event) => setText(event.target.value)}
             placeholder={
-              "Our support bot uses GPT-5.4 mini for 20,000 chats per month. Each chat averages " +
-              "900 input and 150 output tokens. All replies are live."
+              guided
+                ? "I use Antigravity for three hours on weekdays with the Google Cloud API."
+                : "Our support bot uses GPT-5.4 mini for 20,000 chats per month. Each chat averages " +
+                  "900 input and 150 output tokens. All replies are live."
             }
           />
           <p id="privacy">
-            Creating a draft sends this description to Groq. Leave out secrets and personal data.
-            Valid drafts are cached in this tab for up to 30 minutes.
+            {guided
+              ? "Continue keeps this on your device. Only Use AI sends your description to Groq."
+              : "Creating a draft sends this description to Groq."}{" "}
+            Leave out secrets and personal data. Valid AI drafts are cached in this tab for up to 30
+            minutes.
           </p>
           {/* Failure never changes the manual form or triggers an automatic retry. */}
           {error && (
@@ -147,17 +188,33 @@ function IntakeDialog({ dismiss, apply, ...props }: Props & { dismiss: () => voi
               {error} Your workloads are unchanged.
             </p>
           )}
-          <div className="intake-actions">
-            <button onClick={close}>{busy ? "Cancel" : "Use manual form"}</button>
-            <button
-              className="primary"
-              onClick={create}
-              disabled={busy || !text.trim()}
-              aria-live="polite"
-            >
-              {busy ? "Creating draft…" : "Create draft"}
-            </button>
-          </div>
+          {guided ? (
+            <div className="intake-actions">
+              <button disabled={busy || !text.trim()} onClick={create}>
+                {busy ? "Creating draft…" : "Use AI"}
+              </button>
+              <button className="primary" disabled={busy} onClick={() => setReviewRoutine(true)}>
+                Continue <ArrowRight size={16} />
+              </button>
+            </div>
+          ) : (
+            <>
+              <button className="mt-2" disabled={busy} onClick={() => setReviewRoutine(true)}>
+                Missing token counts? Try a guided estimate
+              </button>
+              <div className="intake-actions">
+                <button onClick={close}>{busy ? "Cancel" : "Use manual form"}</button>
+                <button
+                  className="primary"
+                  onClick={create}
+                  disabled={busy || !text.trim()}
+                  aria-live="polite"
+                >
+                  {busy ? "Creating draft…" : "Create draft"}
+                </button>
+              </div>
+            </>
+          )}
         </>
       )}
     </dialog>
