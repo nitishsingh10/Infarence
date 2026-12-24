@@ -204,3 +204,30 @@
 - Update the README with the final deployment and demonstration links.
 - Review all documentation against the original assignment requirements.
 - Complete final end-to-end testing and submit the assignment.
+
+
+
+## Day 7 — 2026-12-24
+**Hours worked:** 9 hours
+
+**Shipped today:**
+- Fixed guided-estimation parsing and scenario selection (per-user vs aggregate activity counts, minute-based durations, per-session vs monthly token scoping, and Low / Middle / High scenario selection).
+- Updated the engine capability policy (2.3.0) so task quality tiers govern eligibility and missing benchmark pairs display Untested instead of blocking valid recommendations.
+- Added Claude Opus 5.6 and Claude Sonnet 5.6 (22 catalog models across 6 hosts, catalog 2026-12-24.1, quality 2026-12-24.3), automated over-30-day catalog freshness warnings, and effective-dated rate schedules (2027-01-12 Gemini 4 cache write surcharge).
+- Added traffic-pattern (Steady traffic vs Occasional bursts) cache hit suggestions, ±15% switched-traffic savings ranges, separate unconfirmed Potential routing saving, step-order explanations (Model switch/routing to Batching to Caching), and always-visible 3-option comparisons including rejected models and reasons.
+- Added live forex currency conversion (/api/forex) and moved the workload breakdown off the main estimator page  onto the dedicated breakdown page so the form and sticky estimate panel fit cleanly on screen.
+- Added a Quality of work if switched impact card directly on estimates, plus Cards / Details views, View other suggested options, and clickable option cards that open a full modal with interactive cost, stage, and traffic/cache mix graphs.
+
+
+**Learned:**
+- Blocking switches whenever a shared benchmark score was missing caused conservative defaults to stay on the current model too often; decoupling task-tier eligibility from benchmark confidence (Tested vs Untested) keeps recommendations useful while staying honest about missing comparisons.
+- Leaving idle native dialog elements in multiple repeated list items creates duplicate IDs and strict-selector conflicts; mounting dialogs on demand with unique generated IDs avoids collisions.
+
+
+**Stuck on:**
+- Duplicate dialog selectors and stacked text spacing — Fixed duplicate DOM IDs, conditionally mounted option modals, deduplicated guided workload task titles (Guided · Code generation), and replaced negative-margin caption styles in the quality impact card.
+- Sample baseline propagation across tests — Unlocking tier-matched Untested switches shifted default sample tagging from GPT-5.4 mini ($195) to GPT-6 Luna ($25, total savings $534.92/mo), requiring updates to E2E expectations including forked saved reports ($449.96) tested in Postgres CI.
+
+**Tomorrow:**
+- Nothing as today is the submission day
+
