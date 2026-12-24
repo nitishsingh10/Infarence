@@ -15,3 +15,6 @@ export * from "./intake.ts";
 
 // Public reporting and private lead contracts share validation across both apps.
 export * from "./reports.ts";
+
+// Guided scenarios produce the same validated rows as manual entry.
+export * from "./guided.ts";
