@@ -146,7 +146,7 @@ function constraintNotes(analysis: Analysis, bill: Analysis["baseline"]) {
   return notes.join(" ");
 }
 
-// Top suggested options with expandable full list and Cards/Details views.
+// Top suggested options with clickable cards/rows opening full modal with graphs + Cards/Details toggle.
 function SuggestedOptions({
   analysis,
   digits,
@@ -157,17 +157,21 @@ function SuggestedOptions({
   currency: CurrencyFormat;
 }) {
   const all = analysis.allOptions;
-  const top = analysis.options;
   const originalTier = tiers[analysis.original.proof.level]!;
   const cash = (value: bigint) => money(value, digits, currency);
-  const eligibleShown = top.filter((o) => o.eligible).length;
   return (
     <SuggestedOptionCards
       items={all.map((option) => ({
         id: option.model.id,
         provider: option.model.provider,
         name: option.model.name,
+        allocated: option.allocated,
+        batched: option.batched,
         total: option.total,
+        requests: option.requests,
+        batchesCount: option.batches,
+        hitsCount: option.hits,
+        savingRange: option.savingRange,
         tier: tiers[option.proof.level]!,
         originalTier,
         batchesText: option.batches ? `${formatCount(option.batches)} batched` : "Online only",
@@ -188,11 +192,22 @@ function SuggestedOptions({
         qualitySource: option.proof.source,
         ratesSource: option.model.sources[0],
         checkedOn: option.proof.assessment.checkedOn,
+        onlineInput: option.model.online.input,
+        onlineOutput: option.model.online.output,
+        batchInput: option.model.batch?.input,
+        batchOutput: option.model.batch?.output,
+        cacheRead: option.model.cache?.read,
+        cacheWrite: option.model.cache?.write,
+        cacheMin: option.model.cache?.minimum,
+        cacheLifetime: option.model.cache?.lifetime,
+        maxInput: option.model.maxInput,
+        maxOutput: option.model.maxOutput,
+        context: option.model.context,
+        modelNote: option.model.note,
       }))}
       baselineTotal={analysis.baseline.total}
-      subtitle={`Showing top ${top.length} (${eligibleShown} of ${analysis.alternatives.length} eligible${
-        !analysis.row.allowSwitch ? ", switching off" : ""
-      })`}
+      totalEligible={analysis.alternatives.length}
+      switchingOff={!analysis.row.allowSwitch}
       cash={cash}
     />
   );

@@ -32,9 +32,18 @@ test("only tagging changes when the delay share changes", async ({ page }) => {
   await tagging.getByText("Inspect bill and assumptions").click();
   await expect(tagging.locator(".stages")).toContainText("After batch $50.00");
 
-  // Exercise Cards/Details view toggle, inline card details and expanding other suggested options.
-  await tagging.getByRole("button", { name: "View details" }).first().click();
-  await expect(tagging.locator(".suggested-card-details")).toHaveCount(1);
+  // Clicking any suggested card opens a full modal with data and graphs (no View details button).
+  await expect(tagging.getByRole("button", { name: "View details" })).toHaveCount(0);
+  await tagging.locator(".suggested-card-trigger").first().click();
+  const modal = page.locator("dialog.option-modal");
+  await expect(modal).toBeVisible();
+  await expect(modal).toContainText("Optimization stage flow");
+  await expect(modal).toContainText("Spend vs baseline");
+  await expect(modal).toContainText("Traffic & cache mix");
+  await expect(modal).toContainText("Quality & benchmarks");
+  await page.keyboard.press("Escape");
+  await expect(modal).toHaveCount(0);
+
   await tagging.getByRole("button", { name: "Details", exact: true }).click();
   await expect(tagging.locator(".suggested-details-list .suggested-detail-row")).toHaveCount(3);
   await tagging.getByRole("button", { name: /View other suggested options/ }).click();

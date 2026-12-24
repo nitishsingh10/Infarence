@@ -197,7 +197,6 @@ function SavedWorkload({
             eligible: true,
             rejectionReason: null as string | null,
           }));
-  const topOptions = options && options.length > 0 ? options : shownOptions.slice(0, 3);
 
   return (
     <article className="panel editor">
@@ -282,7 +281,13 @@ function SavedWorkload({
             id: option.model.id,
             provider: option.model.provider,
             name: option.model.name,
+            allocated: "allocated" in option ? option.allocated : undefined,
+            batched: "batched" in option ? option.batched : undefined,
             total: option.total,
+            requests: "requests" in option ? option.requests : inputs.monthlyRequests,
+            batchesCount: option.batches,
+            hitsCount: "hits" in option ? option.hits : undefined,
+            savingRange: "savingRange" in option ? option.savingRange : undefined,
             tier: option.tier,
             originalTier: baseline.tier,
             batchesText: option.batches ? `${formatCount(option.batches)} batched` : "Online only",
@@ -304,7 +309,8 @@ function SavedWorkload({
             checkedOn: option.assessment?.checkedOn,
           }))}
           baselineTotal={baseline.total}
-          subtitle={`Top ${topOptions.length} (${eligible} eligible)`}
+          totalEligible={eligible}
+          switchingOff={!inputs.allowSwitch}
           cash={cash}
         />
       )}
