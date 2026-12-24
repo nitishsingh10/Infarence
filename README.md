@@ -2,7 +2,7 @@
 
 Infarence combines *inference* and *fare*. It helps engineers and founders compare what their LLM workloads cost today with what they could cost under different models, caching policies and batch schedules. It is a free planning tool for Meterline, a fictional capacity and routing provider.
 
-**Live deployment URL** — [TODO — add public HTTPS URL]
+**Live deployment URL** — https://infarence-1.vercel.app/
 
 **Demo video** — [TODO — add publicly viewable recording]
 
