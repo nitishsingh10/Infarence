@@ -17,6 +17,8 @@ const other: Model = {
 };
 const row: Row = {
   ...defaults,
+  // These fixtures test price competition without benchmark restrictions.
+  strategy: "Maximum savings",
   provider: first.provider,
   model: first.id,
   inputTokens: 1000,
@@ -96,8 +98,9 @@ it("filters context, output, and incompatible batch cache rates", () => {
 
 // Sweep real scenarios and verify both the bill identity and inclusion of the tagging job.
 it("sums before rounding and changes only tagging when delay tolerance changes", () => {
-  const r = optimize(sample);
-  const live = optimize(sample.map((s) => ({ ...s, delay: 0 })));
+  const priceOnly = sample.map((item): Row => ({ ...item, strategy: "Maximum savings" }));
+  const r = optimize(priceOnly);
+  const live = optimize(priceOnly.map((s) => ({ ...s, delay: 0 })));
   expect(live.analyses[0]?.winner?.total).toBe(r.analyses[0]?.winner?.total);
   expect(live.summary!.optimized - r.summary!.optimized).toBe(25n * USD);
   for (const model of models) {
@@ -105,6 +108,7 @@ it("sums before rounding and changes only tagging when delay tolerance changes",
       ...sample,
       {
         ...defaults,
+        strategy: "Maximum savings",
         model: model.id,
         provider: model.provider,
         confirmed: true,
@@ -150,7 +154,7 @@ it("shows negative switching value when losing a negotiated rate", () => {
 
 // Do not rank two hosts of the same underlying release as distinct models.
 it("deduplicates hosts in the comparison while pricing both endpoints", () => {
-  const a = optimize([defaults]).analyses[0]!;
+  const a = optimize([{ ...defaults, strategy: "Maximum savings" }]).analyses[0]!;
   expect(a.checks.filter((c) => c.model.family === "deepseek-flash")).toHaveLength(2);
   expect(a.alternatives.filter((p) => p.target.model.family === "deepseek-flash")).toHaveLength(1);
 });

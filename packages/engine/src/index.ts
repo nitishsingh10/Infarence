@@ -6,6 +6,7 @@ export { workloadSchema, estimateMonthlyCost, type Workload } from "./single-mod
 // Validate workload rows, price destinations, then rank complete plans.
 export * from "./catalog.ts";
 export * from "./quality.ts";
+export * from "./capability.ts";
 export * from "./workloads.ts";
 export * from "./plans.ts";
 export { USD, type Group } from "./billing.ts";

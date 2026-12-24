@@ -72,6 +72,7 @@ function previewAnalysis(analysis: Analysis) {
       .map((check) => ({
         model: check.model.id,
         reason: check.reason,
+        assessment: check.proof.assessment,
       })),
   };
 }

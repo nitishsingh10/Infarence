@@ -13,6 +13,8 @@ const inputs = z.object(
     model: true,
     task: true,
     preference: true,
+    strategy: true,
+    application: true,
     monthlyRequests: true,
     inputTokens: true,
     outputTokens: true,
@@ -85,7 +87,20 @@ const bill = z.object({
   hits: z.int(),
   rates: z.url(),
 });
+// Freeze both evidence and app checks. Old format-1 snapshots have neither and
+// must never acquire current evidence on a later read.
+const assessment = z
+  .object({
+    comparison: z.string(),
+    benchmarkSource: z.url().optional(),
+    support: z.string(),
+    applicationSource: z.url().optional(),
+    checkedOn: z.string(),
+  })
+  .optional();
+
 const option = z.object({
+  assessment,
   model,
   total: amount,
   tier: z.string(),
@@ -101,6 +116,7 @@ const analysis = z.object({
   winner: z
     .object({
       kind: z.enum(["keep", "switch", "route"]),
+      assessment,
       allocated: amount,
       batched: amount,
       total: amount,
@@ -110,7 +126,7 @@ const analysis = z.object({
     .nullable(),
   alternatives: z.array(option).max(3),
   eligible: z.int(),
-  excluded: z.array(z.object({ model, reason: z.string() })),
+  excluded: z.array(z.object({ model, reason: z.string(), assessment })),
 });
 
 // This projection is also applied on public reads. Extra keys, including nested database
@@ -159,6 +175,7 @@ function publicAlternative(plan: Plan) {
     model: target.model,
     total: plan.total,
     tier: tiers[proof.level],
+    assessment: proof.assessment,
     basis: proof.basis,
     judgment: proof.judgment,
     source: proof.source,
@@ -174,6 +191,7 @@ function publicAnalysis(analysis: Analysis) {
     reason: analysis.reason,
     winner: winner && {
       kind: winner.kind,
+      assessment: winner.proof.assessment,
       allocated: winner.allocated,
       batched: winner.batched,
       total: winner.total,
@@ -184,7 +202,7 @@ function publicAnalysis(analysis: Analysis) {
     alternatives: alternatives.slice(0, 3).map(publicAlternative),
     excluded: checks
       .filter((check) => check.reason)
-      .map(({ model, reason }) => ({ model, reason })),
+      .map(({ model, reason, proof }) => ({ model, reason, assessment: proof.assessment })),
   };
 }
 

@@ -29,7 +29,7 @@ it("formats small charges and negative changes without floating-point conversion
 
 // Check the exact annual amount and the visible reconciliation of the sample commitment.
 it("reconciles visible technical and optional amounts separately", () => {
-  const report = optimize(sample);
+  const report = optimize(sample.map((row) => ({ ...row, strategy: "Maximum savings" })));
   const s = report.summary!;
   const cash = (v: bigint) => money(v, precision(report));
   expect([s.optimized, s.saving, s.annual, s.commitment, s.committed].map(cash)).toEqual([

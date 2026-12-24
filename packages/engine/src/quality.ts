@@ -19,7 +19,7 @@ export const preferences = [
 ] as const;
 
 export const tiers = ["Unverified", "Supported", "General", "Frontier"];
-export const qualityVersion = "2026-12-19.3";
+export const qualityVersion = "2026-12-24.1";
 
 type Level = 0 | 1 | 2 | 3;
 

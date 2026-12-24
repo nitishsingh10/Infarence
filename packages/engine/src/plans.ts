@@ -1,6 +1,7 @@
 // Ranks eligible allocations and explains exactly how each technical change affects the bill.
 
 import { destination, portion, USD } from "./billing.ts";
+import { capabilityCheck } from "./capability.ts";
 import { models, catalogVersion, resolveModel, type Model } from "./catalog.ts";
 import { evidence, preferences, quality, qualityVersion, tiers } from "./quality.ts";
 import { capacity, type Row } from "./workloads.ts";
@@ -10,7 +11,7 @@ export const levers = ["Switching", "Routing", "Batching", "Caching"] as const;
 
 type Allocation = "keep" | "switch" | "route";
 type Destination = ReturnType<typeof destination>;
-type Proof = ReturnType<typeof evidence>;
+type Proof = ReturnType<typeof checkEligibility>["proof"];
 
 export const catalog = { models, quality, catalogVersion, qualityVersion };
 export type Catalog = typeof catalog;
@@ -73,8 +74,12 @@ function comparePlans(left: Plan, right: Plan) {
 }
 
 // Give every excluded host an actionable explanation, including the current model.
-function checkEligibility(row: Row, model: Model, data: Catalog) {
-  const proof = evidence(model.id, row.task, data.quality);
+function checkEligibility(row: Row, current: Model, model: Model, data: Catalog) {
+  const comparison = capabilityCheck(row.task, row.strategy, row.application, current, model);
+  const proof = {
+    ...evidence(model.id, row.task, data.quality),
+    assessment: comparison.assessment,
+  };
   // Preference indexes start at zero. Tier zero is reserved for unverified evidence.
   const floor = preferences.indexOf(row.preference) + 1;
   let reason = capacity(row, model);
@@ -82,7 +87,16 @@ function checkEligibility(row: Row, model: Model, data: Catalog) {
     reason = tiers[proof.level] + " for this task, requires " + tiers[floor] + ".";
   }
 
-  return { model, proof, reason };
+  // A comparable score cannot override a hard task floor, token limit or a
+  // weaker task rating in preservation mode.
+  if (
+    !reason &&
+    row.strategy === "Preserve current capability" &&
+    proof.level < evidence(current.id, row.task, data.quality).level
+  ) {
+    reason = "Lower task tier than the current model.";
+  }
+  return { model, proof, reason: reason ?? comparison.reason };
 }
 
 // Several providers can host the same family. Show its cheapest eligible full-workload plan once.
@@ -110,7 +124,7 @@ function analyzeWorkload(row: Row, data: Catalog) {
 
   const baseline = destination(row, current, row.monthlyRequests, true);
   const baselineCost = baseline.start.total;
-  const checks = data.models.map((model) => checkEligibility(row, model, data));
+  const checks = data.models.map((model) => checkEligibility(row, current, model, data));
   const original = checks.find((check) => check.model.id === current.id)!;
 
   const plans: Plan[] = [];
@@ -151,7 +165,9 @@ function analyzeWorkload(row: Row, data: Catalog) {
   // An unconfirmed routing pilot cannot win or inflate the advertised saving.
   const ranked = distinctAlternatives(alternatives);
   const winner = plans.sort(comparePlans)[0] ?? null;
-  const pilot = pilots.sort(comparePlans)[0] ?? null;
+  // A pilot should only invite review when it improves on the best same-model bill.
+  const candidate = pilots.sort(comparePlans)[0];
+  const pilot = candidate && candidate.total < baseline.best.total ? candidate : null;
 
   return {
     row,
@@ -162,7 +178,7 @@ function analyzeWorkload(row: Row, data: Catalog) {
     pilot,
     alternatives: ranked,
     checks,
-    reason: explainRecommendation(winner, original.reason, row.allowSwitch, baseline.start.batches),
+    reason: explainRecommendation(winner, original.reason, row, baseline.start.batches, pilot),
   };
 }
 
@@ -172,12 +188,13 @@ export type Analysis = ReturnType<typeof analyzeWorkload>;
 function explainRecommendation(
   winner: Plan | null,
   mismatch: string | null,
-  allowSwitch: boolean,
+  row: Row,
   currentBatches: number,
+  pilot: Plan | null,
 ) {
   if (!winner) {
-    return allowSwitch
-      ? "No model meets both the quality and token limits."
+    return row.allowSwitch
+      ? "No plan meets the task floor, capability, application and token requirements."
       : "The current model cannot qualify. Allow a full switch or revise the quality floor.";
   }
   if (winner.saving < 0n) {
@@ -187,7 +204,21 @@ function explainRecommendation(
     return "The current model is below the quality floor. This is the least expensive qualifying plan.";
   }
   if (!winner.saving) {
-    return "The current setup is already the lowest-cost eligible option.";
+    const constraints = [
+      row.allowSwitch
+        ? "No cheaper plan qualifies under these settings."
+        : "Full switching is off. Batching and caching provide no further savings.",
+    ];
+    if (pilot) {
+      constraints.push("Review the routing pilot and confirm the easy share to include it.");
+    } else if (!row.easy || row.easy === 100 || !portion(row.monthlyRequests, row.easy)) {
+      constraints.push("A partial route needs at least one easy request and one retained request.");
+    } else {
+      constraints.push(
+        "No cheaper partial route qualifies under the current quality and application limits.",
+      );
+    }
+    return constraints.join(" ");
   }
   if (winner.kind === "route") {
     return "Routing the confirmed easy requests lowers cost while retaining the original model for the rest.";
@@ -242,7 +273,7 @@ export function optimize(rows: readonly Row[], data: Catalog = catalog) {
   const analyses = rows.map((row) => analyzeWorkload(row, data));
   const current = analyses.reduce((sum, analysis) => sum + analysis.baseline.total, 0n);
   const meta = {
-    engineVersion: "2.0.2",
+    engineVersion: "2.1.0",
     pricingVersion: data.catalogVersion,
     qualityVersion: data.qualityVersion,
     currency: "USD",

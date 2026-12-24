@@ -46,7 +46,16 @@ function hasDraftFields(item: unknown): item is Omit<Draft, "example"> & { examp
 
 // Check the shape before restoring any fields from this browser. Never restore computed prices.
 export function restore(raw: string): Draft[] {
-  const rows: unknown = JSON.parse(raw);
+  const parsed: unknown = JSON.parse(raw);
+  // Only fill newly introduced settings. Preserve all older incomplete fields
+  // and continue rejecting unexpected keys and corrupt values.
+  const rows = Array.isArray(parsed)
+    ? parsed.map((item: unknown) =>
+        item && typeof item === "object" && !Array.isArray(item)
+          ? { strategy: defaults.strategy, application: defaults.application, ...item }
+          : item,
+      )
+    : parsed;
   if (!Array.isArray(rows) || rows.length > 30 || !rows.every(hasDraftFields)) {
     throw new Error("Unreadable saved workload");
   }

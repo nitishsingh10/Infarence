@@ -47,3 +47,15 @@ it("recognizes original samples in older local drafts", () => {
     restore(legacy.replace("Live support assistant", "My support")).map((row) => row.example),
   ).toEqual([false, true]);
 });
+
+// Existing visitors should not lose drafts or inherit an unrequested downgrade.
+it("upgrades stored rows without quality settings and retains a later explicit choice", () => {
+  const raw = JSON.stringify([draft(defaults)], (key, value) =>
+    ["strategy", "application"].includes(key) ? undefined : value,
+  );
+  const restored = restore(raw);
+  expect(restored[0]?.strategy).toBe("Preserve current capability");
+  expect(validate(restored).valid).toEqual([defaults]);
+  const editor = { ...defaults, strategy: "Balanced savings", application: "Antigravity" } as const;
+  expect(validate(restore(JSON.stringify([draft(editor)]))).valid).toEqual([editor]);
+});

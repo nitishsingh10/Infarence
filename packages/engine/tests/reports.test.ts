@@ -15,7 +15,11 @@ import {
 
 // Neither an identifying name nor nested private columns should survive a public read.
 it("returns only allowed inputs and exact frozen amounts", () => {
-  const rows = sample.map((r) => ({ ...r, name: "private@example.org" }));
+  const rows = sample.map((r) => ({
+    ...r,
+    strategy: "Maximum savings" as const,
+    name: "private@example.org",
+  }));
   expect(JSON.stringify(publicRows(rows))).not.toContain("private");
   const original = snapshot(rows);
   const stored = JSON.parse(serializeSnapshot(original));

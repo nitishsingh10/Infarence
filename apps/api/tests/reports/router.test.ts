@@ -56,7 +56,11 @@ describe.skipIf(!url)("report storage", () => {
   it("recomputes, deduplicates and reads a privacy-filtered report after edits", async () => {
     const data = {
       requestId: crypto.randomUUID(),
-      rows: sample.map((row) => ({ ...row, name: "private@example.org" })),
+      rows: sample.map((row) => ({
+        ...row,
+        strategy: "Maximum savings",
+        name: "private@example.org",
+      })),
     };
     await api
       .post("/reports")

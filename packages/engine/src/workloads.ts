@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { resolveModel, type Model } from "./catalog.ts";
+import { applications, strategies } from "./capability.ts";
 import { tasks, preferences } from "./quality.ts";
 import { integerInRange, maximumMonthlyRequests } from "./validation.ts";
 
@@ -14,6 +15,9 @@ export const rowFields = z.strictObject({
   model: z.string(),
   task: z.enum(tasks),
   preference: z.enum(preferences),
+  // Legacy clients did not declare an editor or authorize a capability drop.
+  strategy: z.enum(strategies).default(strategies[0]),
+  application: z.enum(applications).default(applications[0]),
   monthlyRequests: integerInRange(0, maximumMonthlyRequests),
   inputTokens: integerInRange(1, 1_050_000),
   outputTokens: integerInRange(0, 384_000),
@@ -104,6 +108,8 @@ export const defaults: Row = {
   model: "gpt-5.4-mini-2026-03-17",
   task: "Chat",
   preference: "Good enough is fine",
+  strategy: strategies[0],
+  application: applications[0],
   monthlyRequests: 100000,
   inputTokens: 1200,
   outputTokens: 300,
