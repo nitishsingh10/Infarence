@@ -85,7 +85,7 @@ test("keeps long amounts legible and chart rows aligned on small screens", async
   await page.locator("#inputTokens").fill("12345");
   await page.locator("#outputTokens").fill("47");
   await expect(page.locator(".savings strong")).toHaveText("$272,435,250.024");
-  await expect(page.locator(".plot svg")).toBeVisible();
+  await expect(page.locator(".plot .contrib-bars")).toBeVisible();
 
   // The underlying text should fit on one line, including the last digits of the saving.
   const lines = await page.locator(".metrics strong, .savings strong").evaluateAll((amounts) =>

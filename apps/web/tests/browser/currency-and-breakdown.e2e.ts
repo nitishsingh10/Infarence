@@ -54,3 +54,18 @@ test("converts estimates with forex rates and navigates to full-page breakdown",
   await expect(page).toHaveURL(/\/\?edit=1$/);
   await expect(page.locator("#name")).toHaveValue("Overnight ticket tagging");
 });
+
+test("reverts to USD and surfaces an alert when exchange-rate retrieval fails", async ({
+  page,
+}) => {
+  await page.route("**/api/forex", (route) =>
+    route.fulfill({ status: 500, json: { error: "down" } }),
+  );
+  await page.goto("/");
+  await page.getByLabel("Display currency").selectOption("INR");
+  await expect(page.locator(".forex-error")).toContainText(
+    "Could not load INR exchange rate. Showing amounts in USD.",
+  );
+  await expect(page.getByLabel("Display currency")).toHaveValue("USD");
+  await expect(page.locator(".savings")).toContainText("$534.92");
+});

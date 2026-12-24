@@ -134,6 +134,11 @@ test("survives disabled local storage", async ({ page }) => {
   await expect(page.locator(".savings")).toContainText("$522.42");
   await expect(page.locator(".savings")).toContainText("Likely range:");
   await expect(page.getByRole("main").getByRole("alert")).toContainText("only last until reload");
+  // Navigating to /breakdown while localStorage is unavailable must keep in-session calculations.
+  await page.getByRole("link", { name: "See workload breakdown" }).click();
+  await expect(page).toHaveURL(/\/breakdown$/);
+  await expect(page.locator(".breakdown-banner")).toContainText("$522.42");
+  await expect(page.locator("article").last()).toContainText("$37.50 / month");
 });
 
 // Reproduce the reviewer's warm-cache case using only visible controls.
