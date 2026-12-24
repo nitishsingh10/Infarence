@@ -79,6 +79,9 @@ function activity(text: string, task?: Task | null) {
   if (/\b(antigravity|cursor|coding|programming|code)\b/.test(text)) {
     return features;
   }
+  if (task === "Code generation") {
+    return features;
+  }
   return profiles.find((profile) => profile.task === task);
 }
 
@@ -151,6 +154,9 @@ export function suggestUsage(description: string, row?: ExtractedRow) {
   const tokens = Array.from(
     text.matchAll(/(?<![.\d,-])\b([\d,]+)\s+(?:combined |total )?tokens?\b/g),
   );
+  const audiences = Array.from(
+    text.matchAll(/(?<![.\d,-])\b([\d,]+)\s+(?:customers|users|students|people)\b/g),
+  );
   const scoped = /\b(?:one|each|a|per|every|1) (?:coding )?session\b/.test(text);
   const combined = /\b(combined|total|altogether)\b/.test(text);
   const known =
@@ -164,6 +170,7 @@ export function suggestUsage(description: string, row?: ExtractedRow) {
     suggested: Boolean(suggested),
     model,
     hours: sessionHours(text),
+    audience: audiences.length === 1 ? audiences[0]![1]! : "",
     ...frequency(text, profile.unit),
     total: known ? tokens[0]![1]! : "",
     tool: /\bantigravity\b/.test(text) ? "Antigravity" : /\bcursor\b/.test(text) ? "Cursor" : "",

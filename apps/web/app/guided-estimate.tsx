@@ -35,6 +35,8 @@ export default function GuidedEstimate(props: Props) {
   const [modelId, setModelId] = useState(initial.model?.id ?? "");
   const [hours, setHours] = useState(initial.hours || "1");
   const [units, setUnits] = useState(initial.units);
+  const [people, setPeople] = useState(initial.audience);
+  const [byPerson, setByPerson] = useState(!!initial.audience && !initial.note);
   const [calls, setCalls] = useState<string | null>(null);
   const [total, setTotal] = useState<string | null>(initial.total || null);
   const [expanded, setExpanded] = useState(false);
@@ -61,11 +63,19 @@ export default function GuidedEstimate(props: Props) {
   const callsPerUnit = calls === null ? suggestedCalls : readCount(calls);
   const suggestedTokens = (callsPerUnit || 0) * profile.tokens;
   const tokensPerUnit = total === null ? suggestedTokens : readCount(total);
+  // A user count describes the audience, never the number of interactions. Ask
+  // for an explicit per-person frequency before deriving a monthly workload.
+  const interactive = unit === "chat" || unit === "question";
+  const perPerson = interactive && byPerson;
+  const audience = perPerson ? readCount(people) : 1;
+  const quantity = readCount(units);
+  const monthly =
+    audience === undefined || quantity === undefined ? undefined : audience * quantity;
   const validation = guidedSchema.safeParse({
     provider: model?.provider ?? "",
     model: model?.id ?? "",
     task: profile.task,
-    unitsPerMonth: readCount(units),
+    unitsPerMonth: monthly,
     callsPerUnit,
     tokensPerUnit,
     inputPercent: readCount(share),
@@ -76,6 +86,7 @@ export default function GuidedEstimate(props: Props) {
   // Keep an explicit session total across coding presets, even if the pace changes.
   function selectProfile(next: Profile) {
     if (next.unit !== unit) {
+      setByPerson(!!initial.audience && !(next.unit === initial.profile.unit && initial.note));
       setUnits(next.unit === initial.profile.unit ? initial.units : "");
       setTotal(next.unit === initial.profile.unit ? initial.total || null : null);
     }
@@ -188,7 +199,35 @@ export default function GuidedEstimate(props: Props) {
         </div>
         {chosen && (
           <>
+            {interactive && (
+              <label className="toggle">
+                <input
+                  type="checkbox"
+                  checked={byPerson}
+                  onChange={(event) => {
+                    setByPerson(event.target.checked);
+                    setUnits("");
+                  }}
+                />
+                Estimate from the number of people
+              </label>
+            )}
             <div className="pair">
+              {perPerson && (
+                <div>
+                  <label htmlFor="guided-people">Active people</label>
+                  <div className="control">
+                    <input
+                      id="guided-people"
+                      inputMode="numeric"
+                      value={people}
+                      maxLength={13}
+                      onChange={(event) => setPeople(event.target.value)}
+                    />
+                  </div>
+                  {people && !audience && <p className="error">Enter a positive whole number.</p>}
+                </div>
+              )}
               {session && (
                 <div>
                   <label htmlFor="guided-hours">Hours per session</label>
@@ -210,7 +249,9 @@ export default function GuidedEstimate(props: Props) {
               )}
               {field(
                 "unitsPerMonth",
-                unit[0]!.toUpperCase() + unit.slice(1) + "s per month",
+                unit[0]!.toUpperCase() +
+                  unit.slice(1) +
+                  (perPerson ? "s per person per month" : "s per month"),
                 units,
                 setUnits,
               )}
@@ -232,7 +273,14 @@ export default function GuidedEstimate(props: Props) {
                 ))}
               </div>
             )}
-            {unit === initial.profile.unit &&
+            {perPerson && !!monthly && validation.success && (
+              <p className="hint">
+                {formatCount(monthly)} {unit}
+                {monthly === 1 ? "" : "s"} per month across all users.
+              </p>
+            )}
+            {!perPerson &&
+              unit === initial.profile.unit &&
               initial.note &&
               (units === initial.units || !initial.units) && <p className="hint">{initial.note}</p>}
             <div className="guide-assumptions">
@@ -241,8 +289,8 @@ export default function GuidedEstimate(props: Props) {
                 {calls === null &&
                   session &&
                   profile.calls + " API calls per hour, rounded up to whole calls. "}
-                {formatCount(callsPerUnit || 0)} calls · {formatCount(tokensPerUnit || 0)} combined
-                tokens · {share || "0"}% input
+                {formatCount(callsPerUnit || 0)} {callsPerUnit === 1 ? "call" : "calls"} ·{" "}
+                {formatCount(tokensPerUnit || 0)} combined tokens · {share || "0"}% input
               </p>
               <details
                 className="mt-3"
@@ -259,9 +307,19 @@ export default function GuidedEstimate(props: Props) {
                 <summary>Adjust usage assumptions</summary>
                 <p className="mt-1">
                   One action can make several API calls. This example starts at{" "}
-                  {formatCount(profile.tokens)} tokens per call including context and reasoning.
-                  Actual usage varies. To refine this, copy the total for one {unit} from your API
-                  logs.
+                  {formatCount(profile.tokens)} tokens per call including context and reasoning. For
+                  a closer estimate, use the total for one {unit} from your API logs.
+                </p>
+                <p className="hint mt-2">
+                  For scale, Google estimates 100 tokens cover about 60–80 English words. Code and
+                  other models vary. The activity examples are illustrative.{" "}
+                  <a
+                    href="https://ai.google.dev/gemini-api/docs/tokens"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Token guide ↗
+                  </a>
                 </p>
                 <div className="fields">
                   {field(

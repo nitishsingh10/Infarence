@@ -115,7 +115,7 @@ test("preserves a combined session total, supports corrections and protects manu
 test("uses validated AI hints once and refuses an unsupported model claim", async ({ page }) => {
   const { dialog, requests } = await start(page, "I build software with an assistant.");
   await dialog.getByText("Use AI", { exact: true }).click();
-  await expect(dialog.getByLabel("What do you usually do")).toHaveValue("Quick coding fixes");
+  await expect(dialog.getByLabel("What do you usually do")).toHaveValue("Building features");
   await expect(dialog.getByLabel("Which model")).toHaveValue("");
   await dialog.getByLabel("Which model").selectOption("example");
   await dialog.getByLabel("Hours per session").fill("2");
@@ -146,4 +146,27 @@ test("lets incomplete AI drafts try the guide without losing precise edits", asy
   await dialog.getByText("Back", { exact: true }).click();
   await expect(dialog.getByLabel("Workload name")).toHaveValue("Saved edit");
   expect(requests).toEqual(["GET", "POST"]);
+});
+
+// A customer can make several chats, each of which can involve several calls.
+test("asks how often each customer chats and discards that basis when switching activities", async ({
+  page,
+}) => {
+  const { dialog, requests } = await start(
+    page,
+    "I run a customer support chatbot for 500 customers",
+  );
+  await dialog.getByText("Continue", { exact: true }).click();
+  await dialog.getByLabel("Which model").selectOption("gemini-4-hydrogen");
+  await expect(dialog.getByLabel("Active people")).toHaveValue("500");
+  await expect(dialog.getByText("Calculate range")).toBeDisabled();
+  await dialog.getByLabel("Chats per person per month").fill("2");
+  await expect(dialog).toContainText("1,000 chats per month");
+  await dialog.getByText("Calculate range").click();
+  await expect(dialog.locator(".guided-total")).toContainText("$8.10");
+  await dialog.getByText("Edit assumptions").click();
+  await dialog.getByLabel("What do you usually do").selectOption("Summarizing documents");
+  await expect(dialog.getByLabel("Documents per month")).toHaveValue("");
+  await expect(dialog.getByText("Calculate range")).toBeDisabled();
+  expect(requests).toEqual([]);
 });
