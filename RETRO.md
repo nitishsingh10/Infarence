@@ -28,18 +28,16 @@ Second were semantic misreadings. An input like `"Support uses GPT-6 Luna, not G
 
 ## 4. Using AI coding tools and checking their work
 
-AI coding assistants accelerated TypeScript scaffolding, deterministic pricing tests, Playwright E2E scenarios, React UI polish, and documentation syncing across seven calendar days. I verified each subsystem independently rather than relying on test passes written alongside the same change.
+AI coding assistants (including Antigravity for multi-file debugging, performance tuning, and documentation audits) accelerated TypeScript scaffolding, deterministic pricing tests, Playwright E2E scenarios, React UI polish, and documentation syncing across seven calendar days. I verified each subsystem independently rather than relying on test passes written alongside the same change, treating generated explanations as unverified hypotheses until checked against source files and live behavior.
 
 One concrete defect caught during verification involved cross-workload evidence leakage: an extraction draft containing a named model in workload 1 (`GPT-5.4 mini`) and a vague phrase in workload 2 (`GPT-4-class`) satisfied a global substring validator and assigned `GPT-5.4 mini` to both rows. Commit `886a8f0` bound model-mention validation strictly to each workload's own passage and added paired regression fixtures.
 
-Every calculation invariant—exact `bigint` units (`10^17`/USD), batch-vs-cache exhaustive checks, database pool concurrency locks (`TEST_DATABASE_URL`), Guided estimation scenarios (100 users × 12 chats, 30-minute durations, 62,000-token budgets), forex failure fallback, and localStorage unavailability across `/breakdown`—was verified with automated tests (`173` Vitest cases and `86` desktop/phone browser checks) plus live deployment inspection.
+Every calculation invariant—exact `bigint` units (`10^17`/USD), batch-vs-cache exhaustive checks, database pool concurrency locks (`TEST_DATABASE_URL`), Guided estimation scenarios (100 users × 12 chats, 30-minute durations, 62,000-token budgets), forex failure fallback, and localStorage unavailability across `/breakdown`—was verified with automated tests (`173` Vitest cases and `88` desktop/phone browser checks) plus live deployment inspection.
 
 ## 5. Self-assessment
 
-[Add your personal 1–10 ratings and concise firsthand reflections below before final submission.]
-
-- **Discipline — [__/10].** Shipped incrementally across December 18–24 with separated Conventional Commits, protected customer/log records, and strict pre-push CI verification. [Add personal note on your daily cadence and focus.]
-- **Code quality — [__/10].** Shared one pure TypeScript engine across React, Next.js SSR, Express, and Postgres with strict TypeScript, zero-warning ESLint, and Prettier enforced on every change. [Add personal note.]
-- **Design sense — [__/10].** Refined the workflow based on live user testing—moving the dense breakdown off `/` onto `/breakdown`, adding Guided estimation, live INR conversion, quality impact cards, and clickable modal graphs. [Add personal note.]
-- **Problem-solving — [__/10].** Translated pricing anomalies (batching reversals, modular rounding boundaries, uncompared model confidence, and cross-page storage fallbacks) into bounded invariants and permanent regression tests. [Add personal note.]
-- **Product thinking — [__/10].** Conducted customer interviews directly with creators, developers, and an agency founder, adapting Infarence from a raw token calculator into a transparent decision and scoping tool. [Add personal note.]
+- **Discipline — [9/10].** Shipped incrementally across December 18–24 with separated Conventional Commits; I struggled slightly with pacing at times, but worked consistently across all seven days.
+- **Code quality — [10/10].** Shared one pure TypeScript engine across React, Next.js SSR, Express, and Postgres with strict TypeScript, zero-warning ESLint, and Prettier enforced on every change, adding concise comments for maintainability.
+- **Design sense — [10/10].** Refined the workflow based on live user testing—moving the dense breakdown off `/` onto `/breakdown`, adding Guided estimation, live INR conversion, quality impact cards, and clickable modal graphs.
+- **Problem-solving — [8/10].** Translated pricing anomalies (batching reversals, modular rounding boundaries, uncompared model confidence, and cross-page storage fallbacks) into bounded invariants and permanent regression tests.
+- **Product thinking — [9/10].** Conducted customer interviews directly with creators, developers, and an agency founder, adapting Infarence from a raw token calculator into a transparent decision tool with multiple features shaped by user feedback.
