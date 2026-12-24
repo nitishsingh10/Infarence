@@ -146,7 +146,7 @@ function constraintNotes(analysis: Analysis, bill: Analysis["baseline"]) {
   return notes.join(" ");
 }
 
-// Always-visible top 3 suggested full-workload options with animated comparison bars.
+// Always-visible top 3 suggested full-workload options (eligible + rejected fill) with comparison bars.
 function SuggestedOptions({
   analysis,
   digits,
@@ -156,29 +156,31 @@ function SuggestedOptions({
   digits: number;
   currency: CurrencyFormat;
 }) {
-  const top = analysis.alternatives.slice(0, 3);
+  const top = analysis.options;
   const cash = (value: bigint) => money(value, digits, currency);
+  const eligibleShown = top.filter((o) => o.eligible).length;
   return (
     <SuggestedOptionCards
       items={top.map((option) => ({
-        id: option.target.model.id,
-        provider: option.target.model.provider,
-        name: option.target.model.name,
+        id: option.model.id,
+        provider: option.model.provider,
+        name: option.model.name,
         total: option.total,
         tier: tiers[option.proof.level]!,
-        batchesText: option.target.batches
-          ? `${formatCount(option.target.batches)} batched`
-          : "Online only",
+        batchesText: option.batches ? `${formatCount(option.batches)} batched` : "Online only",
         detailBadge: option.kind === "keep" ? "No migration" : "Migration",
+        confidence: option.proof.assessment.confidence,
+        eligible: option.eligible,
+        rejectionReason: option.reason,
         isWinner:
+          option.eligible &&
           analysis.winner?.kind !== "route" &&
-          analysis.winner?.target.model.id === option.target.model.id,
+          analysis.winner?.target.model.id === option.model.id,
       }))}
       baselineTotal={analysis.baseline.total}
-      subtitle={`Showing top ${top.length} of ${analysis.alternatives.length} eligible${
-        !analysis.row.allowSwitch ? " (switching disabled — preview only)" : ""
-      }`}
-      emptyMessage="No eligible full-workload models match the current task floor and app restrictions."
+      subtitle={`Top ${top.length} (${eligibleShown} of ${analysis.alternatives.length} eligible${
+        !analysis.row.allowSwitch ? ", switching off" : ""
+      })`}
       cash={cash}
     />
   );
@@ -210,27 +212,44 @@ function Options({
       {visited && (
         <>
           <p>
-            Showing {Math.min(count, 3)} of {count} distinct full-workload options.{" "}
+            Showing {Math.min(count, 3)} of {count} distinct eligible options
+            {analysis.options.some((o) => !o.eligible)
+              ? " plus rejected alternatives to complete the top three"
+              : ""}
+            .{" "}
             {analysis.row.allowSwitch
               ? ""
               : "Switching is disabled. Replacements are for comparison only."}{" "}
             Hosted variants count once.
           </p>
-          {analysis.alternatives.slice(0, 3).map((option) => (
-            <div className="option" key={option.target.model.id}>
+          {analysis.options.map((option) => (
+            <div
+              className={`option ${!option.eligible ? "is-rejected" : ""}`}
+              key={option.model.id}
+            >
               <div className="flex flex-wrap justify-between gap-2">
                 <b>
-                  {option.target.model.provider} · {option.target.model.name}
+                  {option.model.provider} · {option.model.name}
                 </b>
-                <strong>{money(option.total, digits, currency)}/mo</strong>
+                <strong>
+                  {option.total !== null
+                    ? `${money(option.total, digits, currency)}/mo`
+                    : "Exceeds limits"}
+                </strong>
               </div>
               <p>
                 {tiers[option.proof.level]} for {analysis.row.task} ·{" "}
-                {option.target.batches
-                  ? formatCount(option.target.batches) + " batched"
-                  : "Online only"}{" "}
-                · {option.kind === "keep" ? "No migration" : "Requires migration"}
+                {option.proof.assessment.confidence} ·{" "}
+                {option.batches ? formatCount(option.batches) + " batched" : "Online only"} ·{" "}
+                {!option.eligible
+                  ? "Not recommended"
+                  : option.kind === "keep"
+                    ? "No migration"
+                    : "Requires migration"}
               </p>
+              {!option.eligible && option.reason && (
+                <p className="error">Why not recommended: {option.reason}</p>
+              )}
               <CapabilityNote assessment={option.proof.assessment} />
               {/* Describe the source separately from our tier so a proxy cannot look like a measured score. */}
               <p>
@@ -239,12 +258,7 @@ function Options({
               <a href={option.proof.source} target="_blank" rel="noreferrer">
                 Quality evidence <ArrowUpRight size={13} />
               </a>
-              <a
-                className="ml-4"
-                href={option.target.model.sources[0]}
-                target="_blank"
-                rel="noreferrer"
-              >
+              <a className="ml-4" href={option.model.sources[0]} target="_blank" rel="noreferrer">
                 Rates <ArrowUpRight size={13} />
               </a>
             </div>
@@ -408,6 +422,7 @@ export default function Breakdown({
                         : "Current model best"
                     : "Action needed"
                 }
+                confidence={winner?.proof.assessment.confidence}
                 saving={winner?.saving}
                 blocked={!winner}
                 cash={cash}
@@ -424,6 +439,13 @@ export default function Breakdown({
                   </>
                 )}
               </strong>
+              {winner && winner.savingRange.low !== winner.savingRange.high && (
+                <p className="hint">
+                  Expected savings range: {cash(winner.savingRange.low)} to{" "}
+                  {cash(winner.savingRange.high)}/month (±15% token/length variance on switched
+                  traffic).
+                </p>
+              )}
               <p>{analysis.reason}</p>
               <CapabilityNote assessment={(winner?.proof ?? analysis.original.proof).assessment} />
               {winner?.parts.map(({ best }) => (
@@ -449,10 +471,13 @@ export default function Breakdown({
             {/* A pilot never contributes to the headline without explicit confirmation. */}
             {analysis.pilot && (
               <div className="routing-pilot">
-                <b>Illustrative {analysis.row.easy}% routing pilot</b>
+                <b>
+                  Potential routing saving · +{cash(analysis.pilotSaving)}/month (unconfirmed,{" "}
+                  {analysis.row.easy}% easy share)
+                </b>
                 <p>
-                  {planLabel(analysis.pilot)} for {cash(analysis.pilot.total)}/month. Potential
-                  saving of {cash(analysis.pilot.saving)}/month versus the original bill. Excluded
+                  {planLabel(analysis.pilot)} for {cash(analysis.pilot.total)}/month (
+                  {cash(analysis.pilot.saving)}/month vs baseline). Excluded from headline savings
                   until confirmed.
                 </p>
                 <CapabilityNote assessment={analysis.pilot.proof.assessment} />

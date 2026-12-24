@@ -10,7 +10,7 @@ const headers = { "Access-Control-Allow-Origin": "*" };
 
 async function start(page: Page) {
   await page.goto("/");
-  await expect(page.locator(".savings")).toContainText("$364.92");
+  await expect(page.locator(".savings")).toContainText("$534.92");
 }
 
 // At the two extremes, call and alert signups must remain separate from transactional email.
@@ -161,7 +161,7 @@ test("saves privately, renders crawler metadata and forks a report without chang
   const head = html.split("</head>")[0]!;
   expect(head).toContain('property="og:image" content="' + link + '/card"');
   expect(head).toContain('name="twitter:card" content="summary_large_image"');
-  expect(head).toContain("$364.92");
+  expect(head).toContain("$534.92");
   const card = await request.get(link + "/card");
   expect(card.headers()["referrer-policy"]).toBe("no-referrer");
   expect(card.headers()["x-content-type-options"]).toBe("nosniff");
@@ -171,7 +171,7 @@ test("saves privately, renders crawler metadata and forks a report without chang
 
   // Editing must use a new save key, with the previous public bill and private editor unchanged.
   await page.goto(link);
-  await expect(page.locator(".savings")).toContainText("$364.92");
+  await expect(page.locator(".savings")).toContainText("$534.92");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(page.locator("article").first()).toContainText("Preserve current capability");
   await page.getByText("Edit a copy").click();
@@ -183,7 +183,7 @@ test("saves privately, renders crawler metadata and forks a report without chang
   await page.goto(fork);
   await expect(page.locator(".savings")).toContainText("$279.96");
   await page.goto(link);
-  await expect(page.locator(".savings")).toContainText("$364.92");
+  await expect(page.locator(".savings")).toContainText("$534.92");
   await page.goto("/");
   await expect(page.locator(".row-title").last()).toContainText("ConfidentialWorkload");
 });
@@ -296,7 +296,7 @@ test("isolates private API traffic and keeps the manual estimator usable without
   expect(intakeStatus).toBe(503);
   await page.getByRole("button", { name: "Use manual form" }).click();
   await page.getByLabel("Can wait 24 hours").fill("0");
-  await expect(page.locator(".savings")).toContainText("$169.92");
+  await expect(page.locator(".savings")).toContainText("$509.92");
 });
 
 // A sleeping database can miss the first readiness deadline and then recover.

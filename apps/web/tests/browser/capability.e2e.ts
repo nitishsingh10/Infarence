@@ -20,9 +20,14 @@ test("compares like benchmarks, enforces app access and restores both choices", 
 }) => {
   const recommendation = await hydrogen(page);
   await expect(page.locator("#strategy")).toHaveValue("Preserve current capability");
-  await expect(recommendation).toContainText("Keep Google · Gemini Hydrogen");
-  await expect(recommendation).toContainText("53.53%");
+  await expect(recommendation).toContainText("Switch to Together AI · DeepSeek V4.1 Flash 1214");
+  await expect(recommendation).toContainText("Untested");
+  await expect(recommendation).toContainText("53.53% → unverified");
+  await expect(recommendation).toContainText(
+    "Step order: 1. Model switch/routing → 2. Batching → 3. Caching",
+  );
   await page.locator("summary", { hasText: /^Compare models/ }).click();
+  await expect(page.locator(".option")).toHaveCount(3);
   await page.getByText("Eligibility by host").click();
   const direct = page
     .locator("details")
@@ -60,8 +65,12 @@ test("keeps unconfirmed routing out of savings and lets a visitor review it with
   const recommendation = await hydrogen(page);
   await page.getByLabel("Allow a full model switch").uncheck();
   await expect(recommendation).toContainText("Full switching is off");
-  await expect(recommendation).toContainText("No cheaper partial route");
+  await expect(recommendation).toContainText("Review the routing pilot");
+  await expect(page.locator(".routing-pilot")).toContainText("108 requests");
   await expect(page.locator(".savings strong")).toHaveText("$0.00");
+  await page.locator("#application").selectOption("Antigravity");
+  await expect(recommendation).toContainText("No cheaper partial route");
+  await page.locator("#application").selectOption("Direct API");
   await page.locator("#delay").fill("100");
   await expect(recommendation).toContainText("Move 360 requests");
   await page.locator("#delay").fill("0");
@@ -100,7 +109,9 @@ test("shows native scores and benchmark sources for each additional workload", a
     );
   }
   await page.locator("#strategy").selectOption("Balanced savings");
-  await expect(page.getByText(/Allow a drop of up to/)).toContainText("0.50 points out of 10");
+  await expect(page.getByText(/Allow a tested drop of up to/)).toContainText(
+    "0.50 points out of 10",
+  );
   await page.locator("#provider").selectOption("OpenAI");
   await page.locator("#model").selectOption("gpt-6-luna");
   await expect(recommendation).toContainText("atomic fact extraction");

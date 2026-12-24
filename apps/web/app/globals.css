@@ -1611,3 +1611,105 @@ dialog p {
     grid-template-columns: 1fr;
   }
 }
+
+/* Confidence labels, savings ranges, unconfirmed routing upside, cache hints and rejected options. */
+.confidence-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 630;
+}
+.confidence-pill.tested {
+  background: #dff7ef;
+  color: #0f5242;
+}
+.confidence-pill.untested {
+  background: #fff2dc;
+  color: #7b4412;
+}
+.confidence-pill.same {
+  background: #eceaf7;
+  color: #43455e;
+}
+.savings-range {
+  font-size: 12px;
+  color: #d6d3f3;
+  margin-top: 4px;
+}
+.potential-routing {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #ffffff14;
+  border: 1px dashed #9d8df5;
+  display: grid;
+  gap: 2px;
+}
+.potential-routing span {
+  font-size: 11px;
+  font-weight: 600;
+  color: #d6d3f3;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.potential-routing strong {
+  font-size: 15px;
+  font-weight: 640;
+  color: #76efd6;
+}
+.potential-routing small {
+  font-size: 12px;
+  color: #d4d2ed;
+}
+.flow-node strong.flow-up {
+  color: #8f1930;
+}
+.flow-bar-fill.increased {
+  background: linear-gradient(90deg, #df536b, #b2253b);
+}
+.flow-caption {
+  margin-top: 8px;
+  font-size: 12px !important;
+  color: #535871;
+  line-height: 1.45;
+}
+.suggested-card.is-rejected {
+  background: #fffafb;
+  border-color: #ecd6db;
+}
+.suggested-rank.rejected {
+  background: #fbe1e6;
+  color: #8f1930;
+}
+.suggested-bar-fill.rejected {
+  background: #d896a2;
+}
+.suggested-reason {
+  font-size: 12px !important;
+  color: #8f1930 !important;
+  margin-top: 0 !important;
+  line-height: 1.4 !important;
+}
+.option.is-rejected {
+  background: #fff8f9;
+  border: 1px solid #f0d2d8;
+}
+.cache-suggestion {
+  display: grid;
+  gap: 6px;
+}
+.apply-suggestion {
+  justify-self: start;
+  padding: 4px 10px;
+  min-height: 30px;
+  border-radius: 8px;
+  border: 1px solid #d4ccf8;
+  background: #f6f4ff;
+  font-size: 12px !important;
+}
+.freshness-alert {
+  color: #8f1930;
+  font-weight: 600;
+}

@@ -13,16 +13,16 @@ test("keeps the estimate within reach while editing on a narrow screen", async (
   const preview = page.locator(".estimate-shortcut");
   await expect(preview).toBeInViewport();
   await expect(preview).toContainText("Sample");
-  await expect(preview).toContainText("$364.92");
+  await expect(preview).toContainText("$534.92");
   await page.getByLabel("Can wait 24 hours").fill("0");
   await expect(preview).toBeInViewport();
-  await expect(preview).toContainText("$169.92");
+  await expect(preview).toContainText("$509.92");
   await expect(preview).not.toContainText("Sample");
 
   await preview.press("Enter");
   await expect(page.locator("#estimate")).toBeFocused();
   await expect(page.locator(".savings")).toBeInViewport();
-  await expect(page.locator(".savings")).toContainText("$169.92");
+  await expect(page.locator(".savings")).toContainText("$509.92");
   await page.getByRole("link", { name: "Edit workloads" }).click();
   await expect(page.locator("#workloads")).toBeFocused();
   await expect(page.getByRole("button", { name: "Describe workloads with AI" })).toBeInViewport();

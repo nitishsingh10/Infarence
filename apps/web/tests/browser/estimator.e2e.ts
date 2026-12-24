@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 // Start each scenario in a fresh browser context and fail on unexpected horizontal scrolling.
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".savings")).toContainText("$364.92");
+  await expect(page.locator(".savings")).toContainText("$534.92");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
@@ -45,14 +45,14 @@ test("preserves incomplete rows across reload, handles invalid values and resets
   await page.getByLabel("Repeated input").fill("101");
   await expect(page.getByText("Maximum 100.")).toBeVisible();
   await page.getByRole("button", { name: "Remove Custom task" }).click();
-  await expect(page.locator(".savings")).toContainText("$364.92");
+  await expect(page.locator(".savings")).toContainText("$534.92");
   page.on("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Reset" }).click();
   await expect(page.getByText("Add your first workload", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Add workload" }).click();
   await expect(page.getByLabel("Monthly requests")).toHaveValue("");
   await page.getByRole("button", { name: "Load sample" }).click();
-  await expect(page.locator(".metrics")).toContainText("$905.08");
+  await expect(page.locator(".metrics")).toContainText("$735.08");
 });
 
 // Confirm the illustrative pilot explicitly and verify keyboard operation and alias visibility.
@@ -97,7 +97,8 @@ test("survives disabled local storage", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("main").getByRole("alert")).toContainText("could not be read");
   await page.getByLabel("Can wait 24 hours").fill("50");
-  await expect(page.locator(".savings")).toContainText("$267.42");
+  await expect(page.locator(".savings")).toContainText("$522.42");
+  await expect(page.locator(".savings")).toContainText("Likely range:");
   await expect(page.getByRole("main").getByRole("alert")).toContainText("only last until reload");
 });
 
@@ -139,4 +140,11 @@ test("shows task-specific evidence and labels inferred tiers", async ({ page }) 
     .last();
   await host.locator("summary").click();
   await expect(host.getByText(/Indirect evidence/)).toBeVisible();
+  // Verify traffic-based cache hit suggestion and catalog freshness note.
+  await page.locator(".row-title").first().click();
+  await page.getByText("Advanced assumptions").click();
+  await page.getByLabel("Traffic pattern").selectOption("burst");
+  await expect(page.locator(".cache-suggestion")).toContainText("occasional bursts");
+  await page.getByRole("button", { name: "Apply suggested" }).click();
+  await expect(page.locator("footer")).toContainText("Scheduled Gemini update 2027-01-12");
 });

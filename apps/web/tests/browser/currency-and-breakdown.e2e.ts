@@ -27,29 +27,29 @@ test("converts estimates with forex rates and navigates to full-page breakdown",
   );
 
   await page.goto("/");
-  await expect(page.locator(".savings")).toContainText("$364.92");
+  await expect(page.locator(".savings")).toContainText("$534.92");
 
   // Switch currency to INR and verify headline, breakdown and rate notice update cleanly.
   await page.getByLabel("Display currency").selectOption("INR");
   await expect(page.getByRole("status").filter({ hasText: "1 USD = ₹92.85" })).toBeVisible();
-  await expect(page.locator(".savings")).toContainText("₹33,882.82");
+  await expect(page.locator(".savings")).toContainText("₹49,667.32");
 
   // Reloading preserves the selected currency and fetches forex rates.
   await page.reload();
   await expect(page.getByLabel("Display currency")).toHaveValue("INR");
-  await expect(page.locator(".savings")).toContainText("₹33,882.82");
+  await expect(page.locator(".savings")).toContainText("₹49,667.32");
 
   // Navigate to the dedicated full-page breakdown and verify full-width rendering.
   await page.getByRole("link", { name: "Open full-page breakdown" }).first().click();
   await expect(page).toHaveURL(/\/breakdown$/);
   await expect(page.locator("h1")).toHaveText("Full workload breakdown");
-  await expect(page.locator(".breakdown-banner")).toContainText("₹33,882.82");
+  await expect(page.locator(".breakdown-banner")).toContainText("₹49,667.32");
   await expect(page.locator("article")).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   // Switch back to USD on the breakdown page and jump back to edit the second workload.
   await page.getByLabel("Display currency").selectOption("USD");
-  await expect(page.locator(".breakdown-banner")).toContainText("$364.92");
+  await expect(page.locator(".breakdown-banner")).toContainText("$534.92");
   await page.locator("article").last().getByRole("button", { name: "Edit workload" }).click();
   await expect(page).toHaveURL(/\/\?edit=1$/);
   await expect(page.locator("#name")).toHaveValue("Overnight ticket tagging");

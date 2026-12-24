@@ -2,9 +2,41 @@
 
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CircleHelp, X } from "lucide-react";
-import { checkedOn, flashAliases, models, resolveModel } from "@infarence/engine";
+import { catalogFreshness, checkedOn, flashAliases, models, resolveModel } from "@infarence/engine";
+
+/** Client-checked catalog age and scheduled price change banner for the footer. */
+export function CatalogFreshnessNote({ fallbackDate }: { fallbackDate: string }) {
+  const [status, setStatus] = useState(() => ({
+    checkedOn: fallbackDate,
+    outdated: false,
+    ageDays: 0,
+    upcomingCount: 0,
+  }));
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      const info = catalogFreshness();
+      setStatus({
+        checkedOn: info.checkedOn,
+        outdated: info.outdated,
+        ageDays: info.ageDays,
+        upcomingCount: info.upcomingChanges.length,
+      });
+    });
+  }, []);
+
+  return (
+    <span className={status.outdated ? "freshness-alert" : undefined}>
+      {status.outdated
+        ? `Outdated catalog (${status.ageDays}d since ${status.checkedOn}) · Verify rates`
+        : `Rates checked ${status.checkedOn}${
+            status.upcomingCount > 0 ? " · Scheduled Gemini update 2027-01-12" : ""
+          }`}
+    </span>
+  );
+}
 
 // Native dialogs manage focus, Escape, and return to the triggering button.
 export default function Guide() {
@@ -54,10 +86,11 @@ export default function Guide() {
           related capabilities. Check your own examples before switching.
         </p>
         <p>
-          Preserve current capability checks task tiers and scores from the same evaluation. Scale
-          MultiChallenge tests multi-turn chat. FACTS Grounding checks answers against supplied
-          documents and leaves retrieval untested. Terminal-Bench 4.1 covers agent tasks and Code
-          Migration v1.1 covers a subset of coding.
+          Preserve current capability checks task tiers and avoids tested benchmark drops. Missing
+          scores are labeled Untested instead of blocking eligible tiers. Scale MultiChallenge tests
+          multi-turn chat. FACTS Grounding checks answers against supplied documents and leaves
+          retrieval untested. Terminal-Bench 4.1 covers agent tasks and Code Migration v1.1 covers a
+          subset of coding.
         </p>
         <p>
           Fronset uses AI judges to rate structured summaries, topic classification and fact

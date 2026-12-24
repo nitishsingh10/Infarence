@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import { ShieldCheck } from "lucide-react";
-import { checkedOn } from "@infarence/engine";
-import Guide from "./guide";
+import { checkedOn, models } from "@infarence/engine";
+import Guide, { CatalogFreshnessNote } from "./guide";
 import Estimator from "./estimator";
 import { ShinyText } from "./reactbits";
 
@@ -25,7 +25,9 @@ export default function Home() {
       <main className="wrap">
         <div className="intro">
           <span className="hero-badge">
-            <ShinyText text="Deterministic cost engine · 6 providers · 20 hosted models" />
+            <ShinyText
+              text={`Deterministic cost engine · 6 providers · ${models.length} hosted models`}
+            />
           </span>
           <h1>LLM cost optimizer</h1>
           <p>Estimate your monthly bill and see which changes could cut costs.</p>
@@ -37,7 +39,7 @@ export default function Home() {
             <ShieldCheck size={16} />
             Estimates run locally. AI descriptions go to Groq. Saving creates a public link.
           </span>
-          <span>USD · Rates checked {checkedOn}</span>
+          <CatalogFreshnessNote fallbackDate={checkedOn} />
         </footer>
       </main>
     </>

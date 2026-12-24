@@ -6,6 +6,8 @@ import {
   applicationSupport,
   balancedDrop,
   strategies,
+  trafficPatterns,
+  suggestCacheHitRate,
   flashAliases,
   models,
   preferences,
@@ -13,6 +15,7 @@ import {
   tasks,
   type ExtractedRow,
   type Row,
+  type TrafficPattern,
 } from "@infarence/engine";
 import type { Draft } from "./drafts";
 import { formatCount, readCount } from "./display";
@@ -144,7 +147,11 @@ export default function WorkloadFields({
               <option key={option} value={option}>
                 {key === "model" && !flashAliases.includes(option)
                   ? (resolveModel(row.provider, option)?.name ?? option)
-                  : option}
+                  : key === "trafficPattern"
+                    ? option === "steady"
+                      ? "Steady traffic"
+                      : "Occasional bursts"
+                    : option}
               </option>
             ))}
           </select>
@@ -228,12 +235,11 @@ export default function WorkloadFields({
       </div>
       <p className="caption">
         {row.strategy === strategies[0] &&
-          "Switching and routing require the same or higher task tier and a matching or better benchmark score. Missing scores block both."}
+          "Requires the same or higher task tier and avoids tested benchmark drops. Missing scores are labeled Untested instead of blocking."}
         {row.strategy === strategies[1] && (
           <>
-            Allow a drop of up to {balancedDrop} percentage points or{" "}
-            {(balancedDrop / 10).toFixed(2)} points out of 10 on the same test. Missing scores block
-            switching and routing.
+            Allow a tested drop of up to {balancedDrop} percentage points or{" "}
+            {(balancedDrop / 10).toFixed(2)} points out of 10. Missing scores are labeled Untested.
           </>
         )}
         {row.strategy === strategies[2] &&
@@ -275,14 +281,48 @@ export default function WorkloadFields({
             {renderField("discount", "Existing discount", undefined, true)}
           </div>
           {renderToggle("currentCache", "Already caching eligible prefixes")}
+          {renderField("trafficPattern", "Traffic pattern", trafficPatterns)}
           <div className="pair">
             {renderField("onlineHit", "Online hit rate", undefined, true)}
             {renderField("batchHit", "Batch hit rate", undefined, true)}
           </div>
-          <p className="caption">
-            Enter measured warm hits after expiry. Misses pay write rates. Use zero if unknown.
-            These rates also apply to existing caching.
-          </p>
+          {(() => {
+            const count = readCount(row.monthlyRequests) ?? 0;
+            const pattern = (row.trafficPattern || "steady") as TrafficPattern;
+            const suggestedOnline = selected
+              ? suggestCacheHitRate(count, selected, false, pattern)
+              : 0;
+            const suggestedBatch = selected
+              ? suggestCacheHitRate(count, selected, true, pattern)
+              : 0;
+            return (
+              <div className="cache-suggestion">
+                <p className="caption">
+                  {selected?.cache
+                    ? `Suggested from ${formatCount(count)} req/mo (${pattern === "burst" ? "occasional bursts" : "steady"}) and ${selected.cache.lifetime} TTL: ~${suggestedOnline}% online` +
+                      (selected.cache.batchCompatible ? `, ~${suggestedBatch}% batch.` : ".")
+                    : "Enter measured warm hits after expiry. Misses pay write rates. Use zero if unknown."}
+                </p>
+                {selected?.cache && !review && (
+                  <button
+                    type="button"
+                    className="apply-suggestion"
+                    onClick={() =>
+                      update({
+                        ...row,
+                        onlineHit: String(suggestedOnline),
+                        batchHit: selected.cache?.batchCompatible
+                          ? String(suggestedBatch)
+                          : row.batchHit,
+                      })
+                    }
+                  >
+                    Apply suggested (~{suggestedOnline}%)
+                  </button>
+                )}
+              </div>
+            );
+          })()}
           <div className="pair">
             {renderField("easy", "Easy requests", undefined, true)}
             {renderField("offPeak", "DeepSeek off-peak", undefined, true)}

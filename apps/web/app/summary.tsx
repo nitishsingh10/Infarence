@@ -75,6 +75,8 @@ export function Summary({
   const currentWidth = billBarPercent(report.current, maxBill);
   const optimizedWidth = billBarPercent(summary.optimized, maxBill);
   const committedWidth = billBarPercent(summary.committed, maxBill);
+  const hasRange = summary.savingRange && summary.savingRange.low !== summary.savingRange.high;
+  const potentialRouting = summary.potentialRoutingSaving ?? 0n;
 
   return (
     <aside id="estimate" tabIndex={-1}>
@@ -115,7 +117,20 @@ export function Summary({
               <CountUpMoney value={increase ? -summary.annual : summary.annual} format={cash} />{" "}
               {increase ? "more" : "saved"} per year
             </p>
+            {hasRange && summary.savingRange && (
+              <p className="savings-range">
+                Likely range: {cash(summary.savingRange.low)} to {cash(summary.savingRange.high)}
+                /mo (±15% token/length variance on model switches)
+              </p>
+            )}
           </div>
+          {potentialRouting > 0n && (
+            <div className="potential-routing">
+              <span>Unconfirmed routing upside</span>
+              <strong>+{cash(potentialRouting)}/mo potential saving</strong>
+              <small>Excluded from headline until you confirm an easy-request split.</small>
+            </div>
+          )}
           {/* Visual animated spend trajectory bars comparing current, technical and committed spend. */}
           <div className="bill-bars" aria-hidden="true">
             <div className="bill-bar-row">
@@ -191,6 +206,7 @@ function ContributionChart({
     name: contribution.lever,
     value: Number(contribution.value) / Number(USD),
   }));
+  const hasNegative = contributions.some((item) => item.value < 0n);
 
   return (
     <SpotlightCard className="panel editor breakdown-chart">
@@ -199,6 +215,12 @@ function ContributionChart({
           <ChartNoAxesColumn size={19} />
           Technical savings
         </h2>
+        <p className="caption mt-1">
+          Order: <b>Model switch / routing</b> → <b>Batching</b> → <b>Caching</b>. Each step prices
+          the remaining bill so savings never double-count.
+          {hasNegative &&
+            " Negative values mean a step gave up an existing discount or paid higher mode rates for a lower overall bill."}
+        </p>
         <div className="plot">
           <div aria-hidden="true" className="plot-labels">
             {chart.map((item) => (

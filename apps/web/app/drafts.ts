@@ -3,6 +3,7 @@
 import {
   applications,
   strategies,
+  trafficPatterns,
   defaults,
   reportSchema,
   sample,
@@ -49,6 +50,7 @@ function hasDraftFields(item: unknown): item is Omit<Draft, "example"> & { examp
     Object.keys(fields).length === expectedCount &&
     applications.includes(fields.application as Row["application"]) &&
     strategies.includes(fields.strategy as Row["strategy"]) &&
+    trafficPatterns.includes(fields.trafficPattern as Row["trafficPattern"]) &&
     keys.every((key) => typeof fields[key] === typeof draftTemplate[key])
   );
 }
@@ -61,7 +63,12 @@ export function restore(raw: string): Draft[] {
   const rows = Array.isArray(parsed)
     ? parsed.map((item: unknown) =>
         item && typeof item === "object" && !Array.isArray(item)
-          ? { strategy: defaults.strategy, application: defaults.application, ...item }
+          ? {
+              strategy: defaults.strategy,
+              application: defaults.application,
+              trafficPattern: defaults.trafficPattern,
+              ...item,
+            }
           : item,
       )
     : parsed;

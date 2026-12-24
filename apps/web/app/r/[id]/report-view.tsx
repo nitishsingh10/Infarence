@@ -63,6 +63,7 @@ export default function ReportView({
               ...analysis.inputs,
               strategy: analysis.inputs.strategy ?? defaults.strategy,
               application: analysis.inputs.application ?? defaults.application,
+              trafficPattern: analysis.inputs.trafficPattern ?? defaults.trafficPattern,
               name: "Workload " + (index + 1),
             }),
           )}
@@ -174,7 +175,25 @@ function SavedWorkload({
   workloadNumber: number;
   cash: (amount: bigint) => string;
 }) {
-  const { inputs, baseline, winner, reason, alternatives, excluded, eligible } = analysis;
+  const {
+    inputs,
+    baseline,
+    winner,
+    reason,
+    alternatives,
+    options,
+    pilotSaving,
+    excluded,
+    eligible,
+  } = analysis;
+  const shownOptions =
+    options && options.length > 0
+      ? options
+      : alternatives.map((item) => ({
+          ...item,
+          eligible: true,
+          rejectionReason: null as string | null,
+        }));
 
   return (
     <article className="panel editor">
@@ -201,6 +220,7 @@ function SavedWorkload({
       >
         <RecommendationHeader
           badgeText={winner ? recommendationTitles[winner.kind] : "No eligible plan"}
+          confidence={winner?.assessment?.confidence}
           saving={winner?.saving}
           blocked={!winner}
           cash={cash}
@@ -214,6 +234,9 @@ function SavedWorkload({
           <p>
             {cash(winner.saving < 0n ? -winner.saving : winner.saving)}{" "}
             {winner.saving < 0n ? "increase" : "saved"} per month
+            {winner.savingRange &&
+              winner.savingRange.low !== winner.savingRange.high &&
+              ` (range ${cash(winner.savingRange.low)} to ${cash(winner.savingRange.high)}/mo)`}
           </p>
         )}
         <p>{reason}</p>
@@ -240,9 +263,18 @@ function SavedWorkload({
           />
         )}
       </SpotlightCard>
-      {alternatives.length > 0 && (
+      {pilotSaving !== undefined && pilotSaving > 0n && (
+        <div className="routing-pilot">
+          <b>
+            Potential routing saving · +{cash(pilotSaving)}/month (unconfirmed, {inputs.easy}% easy
+            share)
+          </b>
+          <p>Excluded from saved headline totals until confirmed in an editable copy.</p>
+        </div>
+      )}
+      {shownOptions.length > 0 && (
         <SuggestedOptionCards
-          items={alternatives.map((option) => ({
+          items={shownOptions.map((option) => ({
             id: option.model.id,
             provider: option.model.provider,
             name: option.model.name,
@@ -250,24 +282,38 @@ function SavedWorkload({
             tier: option.tier,
             batchesText: option.batches ? `${formatCount(option.batches)} batched` : "Online only",
             detailBadge: option.basis,
-            isWinner: winner?.kind !== "route" && winner?.parts[0]?.model.id === option.model.id,
+            confidence: option.assessment?.confidence,
+            eligible: option.eligible !== false,
+            rejectionReason: option.rejectionReason,
+            isWinner:
+              option.eligible !== false &&
+              winner?.kind !== "route" &&
+              winner?.parts[0]?.model.id === option.model.id,
           }))}
           baselineTotal={baseline.total}
-          subtitle={`Top ${alternatives.length} of ${eligible} eligible`}
+          subtitle={`Top ${shownOptions.length} (${eligible} eligible)`}
           cash={cash}
         />
       )}
       {/* Historical decisions and sources stay tied to this report's catalog versions. */}
       <details>
         <summary>Compare models · {eligible} eligible</summary>
-        {alternatives.map((option) => (
-          <div className="option" key={option.model.id}>
+        {shownOptions.map((option) => (
+          <div
+            className={`option ${option.eligible === false ? "is-rejected" : ""}`}
+            key={option.model.id}
+          >
             <b>
-              {option.model.provider} · {option.model.name} · {cash(option.total)}/mo
+              {option.model.provider} · {option.model.name} ·{" "}
+              {option.total !== null ? `${cash(option.total)}/mo` : "Exceeds limits"}
             </b>
             <p>
               {option.tier} · {option.basis} · {formatCount(option.batches)} batched
+              {option.eligible === false ? " · Not recommended" : ""}
             </p>
+            {option.eligible === false && option.rejectionReason && (
+              <p className="error">Why not recommended: {option.rejectionReason}</p>
+            )}
             <CapabilityNote assessment={option.assessment} />
             <p>{option.judgment}</p>
             {option.source && (
