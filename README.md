@@ -4,7 +4,7 @@ Infarence helps engineers and founders estimate a monthly LLM bill and decide wh
 
 **Live deployment URL** — https://infarence-1.vercel.app/
 
-**Demo video** — [TODO — add publicly viewable recording]
+**Demo video** — [YouTube walkthrough](https://youtu.be/dsN05vhQgK8) · [LinkedIn showcase](https://lnkd.in/p/diVFnqtz)
 
 ## Start with a decision
 
