@@ -218,3 +218,32 @@ for (const [choice, price, input] of [
     );
   });
 }
+
+test("prices five calls per half-hour and preserves a whole month's token budget", async ({
+  page,
+}) => {
+  const { dialog } = await start(
+    page,
+    "I use Cursor for 30 minutes every day. I use 62,000 tokens per month.",
+  );
+  await dialog.getByText("Continue", { exact: true }).click();
+  await dialog.getByLabel("Which model").selectOption("example");
+  await expect(dialog.getByLabel("Hours per session")).toHaveValue("0.5");
+  await expect(dialog).toContainText("5 calls · 62,000 combined tokens per month");
+  await dialog.getByText("Calculate range").click();
+  await dialog.getByText("How we calculated this").click();
+  await expect(dialog).toContainText("49,600 input tokens and 12,400 output tokens per month");
+  await dialog.getByText("Use middle scenario").click();
+  const totals = await page.evaluate(() => {
+    const rows = JSON.parse(localStorage.getItem("infarence.manual.v2")!);
+    let calls = 0,
+      tokens = 0;
+    for (const row of rows) {
+      const count = Number(row.monthlyRequests);
+      calls += count;
+      tokens += count * (Number(row.inputTokens) + Number(row.outputTokens));
+    }
+    return { calls, tokens };
+  });
+  expect(totals).toEqual({ calls: 150, tokens: 62000 });
+});

@@ -302,7 +302,7 @@ export default function GuidedEstimate(props: Props) {
                 ))}
               </div>
             )}
-            {perPerson && !!monthly && validation.success && (
+            {perPerson && !!monthly && Number.isSafeInteger(monthly) && (
               <p className="hint">
                 {formatCount(monthly)} {unit}
                 {monthly === 1 ? "" : "s"} per month across all users.
@@ -310,7 +310,10 @@ export default function GuidedEstimate(props: Props) {
             )}
             {unit === initial.profile.unit &&
               initial.note &&
-              (units === initial.units || !initial.units) && <p className="hint">{initial.note}</p>}
+              units === initial.units &&
+              (!interactive || initial.byPerson === byPerson) && (
+                <p className="hint">{initial.note}</p>
+              )}
             <div className="guide-assumptions">
               <strong>Estimated usage per {unit}</strong>
               <p>

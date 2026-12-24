@@ -93,3 +93,14 @@ it("binds each token count to its local scope instead of the activity period", (
   }
   expect(suggestUsage("Cursor 12 sessions per month using 62000 tokens").confirmTokens).toBe(true);
 });
+
+it("does not read each month as each person or assume the upper end of a range", () => {
+  expect(suggestUsage("200 chats each month for 100 users")).toMatchObject({
+    units: "200",
+    byPerson: false,
+  });
+  expect(suggestUsage("Cursor for 30 to 60 minutes").hours).toBeNull();
+  expect(suggestUsage("Cursor for half an hour").hours).toBe("0.5");
+  expect(suggestUsage("Cursor for 1h30m").hours).toBe("1.5");
+  expect(suggestUsage("Cursor for .5 hours").hours).toBe("0.5");
+});

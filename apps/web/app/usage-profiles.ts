@@ -95,9 +95,17 @@ function activity(text: string, task?: Task | null) {
 // precision to recover whole minutes when calculating calls (e.g. 20 minutes).
 function sessionHours(text: string) {
   const words = "one two three four five six seven eight nine ten eleven twelve".split(" ");
+  // A range has no single duration. Ask for a representative value instead.
+  if (/\d+\s*(?:to|[-–])\s*\d+\s*(?:minutes?|mins?|hours?|hrs?|h|m)\b/.test(text)) {
+    return null;
+  }
+  const normalized = text
+    .replace(/\bhalf (?:an? )?hour\b/g, "30 minutes")
+    .replace(/(\d)h(?=\d)/g, "$1h ")
+    .replace(/(^|\s)\.(\d+)/g, "$10.$2");
   const pattern =
     /(?<![\d.,-])\b(\d+(?:\.\d+)?|[a-z]+(?=[ -]))[ -]?(hours?|hrs?|h|minutes?|mins?|m)\b/g;
-  const durations = Array.from(text.matchAll(pattern));
+  const durations = Array.from(normalized.matchAll(pattern));
   if (!durations.length) {
     return "";
   }
@@ -109,7 +117,10 @@ function sessionHours(text: string) {
   const first = values[0]!;
   const second = values[1];
   if (second) {
-    const between = text.slice(durations[0]!.index + durations[0]![0].length, durations[1]!.index);
+    const between = normalized.slice(
+      durations[0]!.index + durations[0]![0].length,
+      durations[1]!.index,
+    );
     if (
       values.length !== 2 ||
       first.minutes ||
@@ -127,7 +138,7 @@ function sessionHours(text: string) {
 // is unclear, leave the volume empty until the visitor chooses the basis and count.
 function activityBasis(text: string, audience: string) {
   const individual =
-    /\b(?:per|each|every) (?:user|person|customer|student)\b|\b(?:users|people|students|customers)\s*,?\s*each\b|\b(?:chats?|questions?) (?:each|apiece)\b|\b(?:month|week|day|monthly|weekly|daily) each\b/.test(
+    /\b(?:per|each|every) (?:user|person|customer|student)\b|\b(?:users|people|students|customers)\s*,?\s*each\b|\b(?:chats?|questions?) (?:each(?! (?:day|month|week))|apiece)\b|\b(?:month|week|day|monthly|weekly|daily) each\b/.test(
       text,
     );
   const aggregate =
@@ -145,7 +156,7 @@ function activityBasis(text: string, audience: string) {
 
 // Keep fractional monthly conversions visible for review instead of silently
 // dropping low-frequency activity. A bare number of users is never a call count.
-function frequency(text: string, unit: Profile["unit"]) {
+function frequency(text: string, unit: Profile["unit"], perPerson: boolean) {
   const count =
     /(?<![.\d,-])\b([\d,]+)\s+(?:total |combined )?(sessions?|chats?|documents?|pdfs?|items?|tickets?|questions?)(?:\s+(?:per (?:user|person|customer|student)|each|apiece|in total))?\s*(?:(?:every|each|per|a)\s+|\/\s*)?(day|daily|week|weekly|month|monthly)\b/g;
   const matches = Array.from(text.matchAll(count));
@@ -161,6 +172,7 @@ function frequency(text: string, unit: Profile["unit"]) {
         note:
           "That averages " +
           average.toLocaleString("en-US", { maximumFractionDigits: 2 }) +
+          (perPerson ? " per person" : "") +
           " per month. Choose a representative month.",
       };
     }
@@ -200,7 +212,7 @@ function tokenUsage(text: string, unit: Profile["unit"]) {
     text.matchAll(/(?<![.\d,-])\b([\d,]+)\s+(?:(?:combined|total|monthly) )?tokens?\b/g),
   );
   const match = matches[0];
-  if (!match && !/\btokens?\b/.test(text)) {
+  if (!match && !/\d[\d,.]*\s*(?:[km]\s*)?(?:[a-z]+ )?tokens?\b/.test(text)) {
     return { total: "", basis: "unit" as const };
   }
   const unclear = { total: "", basis: "unit" as const, confirm: true };
@@ -255,9 +267,9 @@ export function suggestUsage(description: string, row?: ExtractedRow) {
     text.matchAll(/(?<![.\d,-])\b([\d,]+)\s+(?:customers|users|students|people)\b/g),
   );
   const audience = audiences.length === 1 ? audiences[0]![1]! : "";
-  const frequencyHint = frequency(text, profile.unit);
   const interactive = profile.unit === "chat" || profile.unit === "question";
   const basis = activityBasis(text, audience);
+  const frequencyHint = frequency(text, profile.unit, interactive && basis === "person");
   const ambiguous =
     interactive && Boolean(frequencyHint.note) && (basis === "confirm" || audiences.length > 1);
   const tokens = tokenUsage(text, profile.unit);
