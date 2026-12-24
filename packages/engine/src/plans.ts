@@ -273,7 +273,7 @@ export function optimize(rows: readonly Row[], data: Catalog = catalog) {
   const analyses = rows.map((row) => analyzeWorkload(row, data));
   const current = analyses.reduce((sum, analysis) => sum + analysis.baseline.total, 0n);
   const meta = {
-    engineVersion: "2.1.0",
+    engineVersion: "2.2.0",
     pricingVersion: data.catalogVersion,
     qualityVersion: data.qualityVersion,
     currency: "USD",
