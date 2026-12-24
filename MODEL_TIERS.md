@@ -1,6 +1,6 @@
 # Which models may compete?
 
-A support team may accept a tiny classifier for “billing or technical” but refuse to let it pick tools and issue refunds. [The quality catalog](packages/engine/src/quality.ts) assigns a separate level to each model and task before [the optimizer](packages/engine/src/plans.ts) compares costs. Version `2026-12-19.3` is an editorial rubric. The models have no common evaluation run here.
+A support team may accept a tiny classifier for “billing or technical” but refuse to let it pick tools and issue refunds. [The quality catalog](packages/engine/src/quality.ts) assigns a separate level to each model and task before [the optimizer](packages/engine/src/plans.ts) compares costs. Version `2026-12-24.2` is an editorial rubric. A separate check compares published results only when the current and proposed releases share a test.
 
 ## Reading the matrix
 
@@ -13,7 +13,7 @@ A support team may accept a tiny classifier for “billing or technical” but r
 
 A higher level passes a lower floor. Unknown IDs have no recommendation evidence. A user's current model can still be priced even when its quality is below the new requirement. A full switch must be allowed. A confirmed route requires both models to qualify and the alternate to be marked small and belong to a different family. Batching, caching and commitment never raise a tier. Token limits can still exclude a qualifying model.
 
-**Every cell links to the evidence the application uses.** The number is the assigned level. The letter tells you how strong the connection is. Across 20 hosted entries and six tasks, **G** means guidance for that use (8), **B** means a cited provider benchmark (1), **I** means an indirect engineering judgment (107) and **U** means evidence withheld (4). For U, the link identifies the model reviewed. No benchmark failure is implied. I checked the sources on 2026-12-23.
+**Every cell links to the evidence the application uses.** The number is the assigned level. The letter tells you how strong the connection is. Across 20 hosted entries and six tasks, **G** means guidance for that use (8), **B** means a cited provider benchmark (1), **I** means an indirect engineering judgment (107) and **U** means evidence withheld (4). For U, the link identifies the model reviewed. No benchmark failure is implied. The source links, levels and evidence types were checked against the catalog on 2026-12-24.
 
 | Model and host | Chat | Classification / extraction | Summarisation | Code generation | RAG / Q&A | Agentic / multi-step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -95,6 +95,117 @@ Each rationale below applies to the linked cells in its row. Task evidence is in
 - **Qwen3.5 9B on Together AI.** [Qwen's card][e16] includes reasoning and tool use. The catalog takes a cautious entry-level position across dialogue, labels, short summaries, small code tasks, supplied-context Q&A and short tool sequences. [The hosted FP8 row][hosted] has no equivalent per-task evaluation here.
 
 [hosted]: https://docs.together.ai/docs/serverless/models
+
+## How the recommendation uses evidence
+
+The [policy](packages/engine/src/capability.ts) checks each destination for full switches and partial routes. The task floor and model limits always apply. A model with a published score can still be ineligible.
+
+- **Preserve current capability** requires the same or a higher editorial level and a score at least as high on one shared evaluation. Keeping the existing host needs no new evidence.
+- **Balanced savings** keeps the chosen floor and tolerates a drop of five percentage points or 0.50 points out of ten. This is a product choice based on 5% of each scale's full range. Neither this allowance nor a small positive difference establishes statistical equivalence.
+- **Maximum savings** permits lower or missing results after the other checks pass. A missing score means unknown. The optimizer never treats it as zero.
+
+For example, the agent test gives Hydrogen 53.53% and direct Flash 1214 44.95%. The 8.58 percentage point drop rules out both conservative modes. Hosted Flash has no matching result under this policy. For tagging, GPT-5.4 mini lacks a common evaluation with Luna. Only Maximum can recommend that switch, even though both have level 2 for the task.
+
+### Application checks
+
+[Antigravity](https://antigravity.google/docs/models/) lists Gemini Hydrogen, Neon and Carbon among our priced choices. [Cursor](https://cursor.com/docs/models) also lists Claude Haiku, Sonnet and Opus 5.5, Fable 5.2, GPT-6 Luna, GPT-6.2 Sol and GPT-6.3 Astra. These are conservative intersections checked on 2026-12-24. Check plan limits, retention permissions, reasoning settings and actual charges separately. A model listing does not certify access through an account. Direct API permits migration. Other app blocks new destinations until compatibility can be established. None of these restrictions prevents pricing the current workload.
+
+## Published comparisons
+
+On 2026-12-24 the [comparison tables](packages/engine/src/benchmarks.ts) were checked against seven public evaluations. The 44 observations below use exact catalog IDs. Missing entries have no accepted result here. Each score is a published point estimate, stored as integer hundredths of its own unit. No models were run for this review. Fronset uses [AI judge ratings](https://fronset.ai/benchmark/methodology/) with confidence intervals. Its ratings are separate from accuracy percentages. The combined classification and extraction menu can use either test, but both models must share one. Check which subtask the recommendation names before using it.
+
+### Chat · [Scale MultiChallenge · multi-turn conversation](https://labs.scale.com/leaderboard/multichallenge)
+
+Multi-turn instruction following and memory. Scale lists high reasoning for the matched entries except Flash-Lite, which has no mode label. The table uses the absolute score, independent of the statistical rank.
+
+| Catalog ID | Score (%) |
+| --- | ---: |
+| `gemini-4-carbon` | 85.90 |
+| `gemini-4-hydrogen` | 80.60 |
+| `claude-fable-5-2` | 80.40 |
+| `gpt-6.2-sol` | 72.00 |
+| `claude-haiku-5-5` | 67.67 |
+| `gemini-3.1-flash-lite` | 60.61 |
+
+### Classification / extraction · [Fronset · topic classification](https://fronset.ai/benchmark/task/topic-section-assignment/)
+
+Assigning content to a topic tests label selection. It does not demonstrate schema fidelity on an extraction pipeline.
+
+| Catalog ID | Rating out of 10 |
+| --- | ---: |
+| `gemini-4-neon` | 8.51 |
+| `gpt-6.2-sol` | 8.50 |
+| `gemini-4-hydrogen` | 8.42 |
+| `gemini-4-carbon` | 8.40 |
+
+### Classification / extraction · [Fronset · atomic fact extraction](https://fronset.ai/benchmark/task/atomic-fact-claim-extraction/)
+
+Breaking a passage into individual factual claims tests extraction. Use the topic test separately for classification.
+
+| Catalog ID | Rating out of 10 |
+| --- | ---: |
+| `gpt-6-luna` | 7.68 |
+| `claude-opus-5-5` | 6.61 |
+| `claude-haiku-5-5` | 6.50 |
+
+### Summarisation · [Fronset · structured content summarisation](https://fronset.ai/benchmark/task/structured-content-summarization/)
+
+Coverage and fidelity of structured summaries may transfer poorly to long transcripts or creative rewriting.
+
+| Catalog ID | Rating out of 10 |
+| --- | ---: |
+| `gpt-6-luna` | 8.55 |
+| `claude-haiku-5-5` | 8.35 |
+| `gpt-6.2-sol` | 8.32 |
+| `claude-sonnet-5-5` | 8.28 |
+| `claude-opus-5-5` | 7.94 |
+| `gemini-4-hydrogen` | 7.72 |
+| `gemini-4-neon` | 7.68 |
+| `gemini-4-carbon` | 7.59 |
+
+### Code generation · [Code Migration v1.1 · Pi](https://www.vals-ai.com/benchmarks/code-migration-v1-1)
+
+This tests changes to an existing codebase under Pi. No older migration version or other agent result is substituted.
+
+| Catalog ID | Score (%) |
+| --- | ---: |
+| `gpt-6.3-astra` | 91.83 |
+| `claude-sonnet-5-5` | 86.88 |
+| `claude-fable-5-2` | 83.27 |
+| `claude-opus-5-5` | 81.01 |
+| `claude-haiku-5-5` | 52.36 |
+| `deepseek-v4-pro` | 51.99 |
+| `gpt-6-luna` | 46.67 |
+
+### RAG / Q&A · [FACTS Grounding · supplied documents only](https://www.kaggle.com/facts-leaderboard)
+
+The combined public and private Grounding score measures answers given source material. It excludes the retriever and is separate from the full FACTS suite.
+
+| Catalog ID | Score (%) |
+| --- | ---: |
+| `gemini-4-neon` | 81.60 |
+| `gemini-4-hydrogen` | 78.70 |
+| `gpt-6.2-sol` | 78.00 |
+| `gemini-4-carbon` | 77.20 |
+| `gpt-6-luna` | 76.70 |
+
+### Agentic / multi-step · [Terminal-Bench 4.1 · Mini-SWE-agent](https://www.vals-ai.com/benchmarks/terminal-bench-4-1)
+
+These scores use the same agent harness for terminal tasks. A different tool budget or editor may change the result.
+
+| Catalog ID | Score (%) |
+| --- | ---: |
+| `gpt-6.3-astra` | 71.72 |
+| `claude-fable-5-2` | 66.16 |
+| `gemini-4-carbon` | 64.14 |
+| `claude-sonnet-5-5` | 63.64 |
+| `gemini-4-neon` | 63.64 |
+| `claude-opus-5-5` | 62.12 |
+| `gpt-6.2-sol` | 58.08 |
+| `gemini-4-hydrogen` | 53.53 |
+| `deepseek-flash` | 44.95 |
+| `claude-haiku-5-5` | 35.86 |
+| `mistral-large-4-0` | 26.26 |
 
 ## Review priorities
 
