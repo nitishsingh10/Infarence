@@ -23,11 +23,12 @@ export const intakePrompt = [
     "characters maximum). If there is no workload or more than eight, return an empty " +
     "rows array for manual fallback.",
   "Use null for missing or ambiguous details. Never invent counts. Use whole numbers. " +
+    "Leave prefix, tokens, and preference null for vague phrases such as 'long system prompt'. " +
     "Requests are for the stated period only. Use period unknown if no clear time basis. " +
     "Tokens are per request. Prefix is the repeated share of input. Delay is the share " +
     "of requests that can wait 24 hours. Both are percentages from 0 through 100. " +
     "Preserve explicit zeroes.",
-  "Keep the original period. Every day, daily and per day mean day. Weekly means week, " +
+  "Keep the original period. Every day, daily, nightly and per day mean day. Weekly means week, " +
     "monthly means month, annually means year. For example, 50 chats every day gives " +
     "requests 50 and period day. Do not perform monthly conversions.",
   "In the inferred object, set each flag to true only for a populated value you " +
@@ -35,7 +36,7 @@ export const intakePrompt = [
     "stated values. Only infer a task or preference when supported by the description. " +
     "Immediate replies mean delay is 0. Missing prefix and preference are null.",
   "Never guess the exact model. Include the literal model phrase in modelMention, or " +
-    "null. A family such as GPT-4-class is insufficient. Return null model for " +
+    "null when no model is named (never an empty string). A family such as GPT-4-class is insufficient. Return null model for " +
     "unsupported or ambiguous names. Do not assume which host served a shared model.",
   "Use the workload name from the description when available. For each workload, quote " +
     "only the model in its own passage. Never copy a model or provider from another " +
@@ -62,6 +63,8 @@ const flags = z.strictObject(
 
 const providerRow = z.strictObject({
   ...extractionSchema.shape.rows.element.shape,
+  // Structural JSON schema omits minLength, so accept empty strings here and normalize to null.
+  modelMention: z.string().max(120).nullable(),
   inferred: flags,
 });
 const providerDraft = z.strictObject({ rows: z.array(providerRow).min(1).max(8) });
@@ -81,7 +84,7 @@ const structural = JSON.parse(
 const settings = {
   model: intakeRate.model,
   service_tier: "on_demand",
-  reasoning_effort: "low",
+  reasoning_effort: "medium",
   max_completion_tokens: intakeRate.maxCompletionTokens,
   response_format: {
     type: "json_schema",
@@ -136,6 +139,8 @@ async function parseCompletion(response: Response, description: string) {
   const draft = providerDraft.parse(JSON.parse(responseBody.choices[0]!.message.content));
   const rows = draft.rows.map((row) => ({
     ...row,
+    // Groq's strict schema cannot enforce minLength, so treat empty quotes as null.
+    modelMention: row.modelMention?.trim() || null,
     inferred: inferable.filter((field) => row.inferred[field]),
   }));
   return validateExtraction({ rows }, description);

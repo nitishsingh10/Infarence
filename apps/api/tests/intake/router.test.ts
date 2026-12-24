@@ -217,3 +217,64 @@ it("keeps one reservation when the provider times out", async () => {
   expect(send).toHaveBeenCalledOnce();
   expect(reserve).toHaveBeenCalledOnce();
 });
+
+// Structural JSON schema removes minLength, so empty model quotes from Groq normalize to null.
+it("normalizes empty model quotes to null and uses medium reasoning effort", async () => {
+  const emptyInferred = Object.fromEntries(inferable.map((key) => [key, false]));
+  const multi = [
+    {
+      name: "Support bot",
+      provider: "OpenAI",
+      model: null,
+      modelMention: "GPT-4-class",
+      task: "Chat",
+      preference: null,
+      requests: 40000,
+      period: "month",
+      inputTokens: null,
+      outputTokens: null,
+      prefix: null,
+      delay: null,
+      inferred: { ...emptyInferred, name: true, provider: true, task: true },
+    },
+    {
+      name: "Nightly ticket tagging",
+      provider: null,
+      model: null,
+      modelMention: "",
+      task: "Classification / extraction",
+      preference: null,
+      requests: 200000,
+      period: "day",
+      inputTokens: null,
+      outputTokens: null,
+      prefix: null,
+      delay: 100,
+      inferred: { ...emptyInferred, name: true, task: true, delay: true },
+    },
+  ];
+  const send = vi.fn<typeof fetch>(async () => response(JSON.stringify({ rows: multi })));
+  const res = await request(setup(send))
+    .post("/intake")
+    .send({
+      description:
+        "We run a support bot on GPT-4-class models, about 40k chats a month. A nightly job tags 200k tickets.",
+    })
+    .expect(200);
+  expect(JSON.parse(String(send.mock.calls[0]![1]!.body)).reasoning_effort).toBe("medium");
+  expect(res.body.draft.rows[0]).toMatchObject({
+    provider: null,
+    model: null,
+    modelMention: "GPT-4-class",
+    requests: 40000,
+    period: "month",
+  });
+  expect(res.body.draft.rows[1]).toMatchObject({
+    provider: null,
+    model: null,
+    modelMention: null,
+    requests: 200000,
+    period: "day",
+    delay: 100,
+  });
+});
