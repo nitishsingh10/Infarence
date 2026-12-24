@@ -1,7 +1,13 @@
 // Editable examples for one activity. A tool or subscription name alone never
 // identifies a billable model, a token count or a customer's actual API traffic.
 
-import { mentionedModel, resolveModel, type ExtractedRow, type Task } from "@infarence/engine";
+import {
+  mentionedModel,
+  resolveModel,
+  type Application,
+  type ExtractedRow,
+  type Task,
+} from "@infarence/engine";
 import { readCount } from "./display";
 
 // These are worked examples, not telemetry. For scale, 1,000 tokens can be roughly
@@ -144,6 +150,23 @@ function frequency(text: string, unit: Profile["unit"]) {
   return { units: "", note: "" };
 }
 
+// Use only the named catalog choice, never the original prompt, in saved reports.
+// Multiple editors need an explicit choice before a migration can be recommended.
+export function suggestedApplication(text: string): Application {
+  const antigravity = /\bantigravity\b/i.test(text);
+  const cursor = /\bcursor\b/i.test(text);
+  if (antigravity && cursor) {
+    return "Other app";
+  }
+  if (antigravity) {
+    return "Antigravity";
+  }
+  if (cursor) {
+    return "Cursor";
+  }
+  return "Direct API";
+}
+
 // A combined total is meaningful only for a single activity. Never reinterpret
 // separate input/output figures, API call counts or monthly usage as a session total.
 export function suggestUsage(description: string, row?: ExtractedRow) {
@@ -173,7 +196,7 @@ export function suggestUsage(description: string, row?: ExtractedRow) {
     audience: audiences.length === 1 ? audiences[0]![1]! : "",
     ...frequency(text, profile.unit),
     total: known ? tokens[0]![1]! : "",
-    tool: /\bantigravity\b/.test(text) ? "Antigravity" : /\bcursor\b/.test(text) ? "Cursor" : "",
+    application: suggestedApplication(text),
     googleCloud: /\b(google cloud|gcp|vertex ai)\b/.test(text),
   };
 }

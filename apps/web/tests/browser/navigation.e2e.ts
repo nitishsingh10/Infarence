@@ -13,21 +13,22 @@ test("keeps the estimate within reach while editing on a narrow screen", async (
   const preview = page.locator(".estimate-shortcut");
   await expect(preview).toBeInViewport();
   await expect(preview).toContainText("Sample");
-  await expect(preview).toContainText("$534.92");
+  await expect(preview).toContainText("$364.92");
   await page.getByLabel("Can wait 24 hours").fill("0");
   await expect(preview).toBeInViewport();
-  await expect(preview).toContainText("$509.92");
+  await expect(preview).toContainText("$169.92");
   await expect(preview).not.toContainText("Sample");
 
   await preview.press("Enter");
   await expect(page.locator("#estimate")).toBeFocused();
   await expect(page.locator(".savings")).toBeInViewport();
-  await expect(page.locator(".savings")).toContainText("$509.92");
+  await expect(page.locator(".savings")).toContainText("$169.92");
   await page.getByRole("link", { name: "Edit workloads" }).click();
   await expect(page.locator("#workloads")).toBeFocused();
   await expect(page.getByRole("button", { name: "Describe workloads with AI" })).toBeInViewport();
 
   // The quality floor can rule out the entire report. Never retain the last savings.
+  await page.getByLabel("Optimization strategy").selectOption("Maximum savings");
   await page.getByLabel("Quality floor").selectOption("Must stay frontier");
   await expect(preview).toContainText("Monthly increase");
   await expect(preview).toContainText("$1,440.08");
@@ -75,6 +76,7 @@ test("keeps long amounts legible and chart rows aligned on small screens", async
 }) => {
   await page.setViewportSize({ width: isMobile ? 320 : 390, height: 680 });
   await page.goto("/");
+  await page.getByLabel("Optimization strategy").selectOption("Maximum savings");
   await page.locator("#monthlyRequests").fill("1000000000");
   await page.locator("#inputTokens").fill("255555");
   await page.locator("#outputTokens").fill("22011");

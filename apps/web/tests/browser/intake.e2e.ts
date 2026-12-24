@@ -58,7 +58,7 @@ async function setup(page: Page, rows: unknown[] = [chat], error?: string) {
     return route.fulfill({ headers, json: { version, draft: { rows } } });
   });
   await page.goto("/");
-  await expect(page.locator(".savings")).toContainText("$534.92");
+  await expect(page.locator(".savings")).toContainText("$364.92");
   return calls;
 }
 
@@ -98,7 +98,7 @@ test("requires review of every row and appends only after explicit confirmation"
   await dialog.getByLabel("Output tokens").fill("90");
   await expect(confirm).toBeEnabled();
   await expect(page.locator("article")).toHaveCount(2);
-  await expect(page.locator(".savings")).toContainText("$534.92");
+  await expect(page.locator(".savings")).toContainText("$364.92");
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
 
   // Keeping the samples is an explicit choice. Edits never resubmit to the extractor.
@@ -255,7 +255,7 @@ test("explains a timeout and preserves even unfinished manual entries", async ({
   await expect(page.locator("#name")).toHaveValue("Before timeout");
   await expect(page.locator("#inputTokens")).toHaveValue("");
   await page.locator("#inputTokens").fill("800");
-  await expect(page.locator(".savings")).toContainText("$534.92");
+  await expect(page.locator(".savings")).toContainText("$364.92");
   expect(calls.descriptions).toEqual([text]);
 });
 

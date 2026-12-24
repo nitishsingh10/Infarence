@@ -53,6 +53,13 @@ export default function Guide() {
           reports a test under specific conditions. Indirect evidence means we inferred a fit from
           related capabilities. Check your own examples before switching.
         </p>
+        <p>
+          Preserve current capability checks task tiers and scores from the same evaluation.
+          Terminal-Bench 4.1 covers agent tasks and Code Migration v1.1 covers a subset of coding.
+          Other tasks currently lack matched scores. Balanced savings allows a five-point drop.
+          Maximum savings allows unknown or lower scores. All modes respect the task floor and
+          restrict editor replacements to verified listings. Check account access before switching.
+        </p>
         <h3>3. Compare the bills</h3>
         <p>
           We multiply volumes by separate input and output rates, then compare complete bills. The

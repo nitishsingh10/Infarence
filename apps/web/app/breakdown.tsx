@@ -9,6 +9,7 @@ import {
   type Report,
   type Plan,
 } from "@infarence/engine";
+import CapabilityNote from "./capability-note";
 import { formatCount } from "./display";
 import { money, precision } from "./amounts";
 
@@ -145,6 +146,7 @@ function Options({ analysis }: { analysis: Analysis }) {
               : "Online only"}{" "}
             · {option.kind === "keep" ? "No migration" : "Requires migration"}
           </p>
+          <CapabilityNote assessment={option.proof.assessment} />
           {/* Describe the source separately from our tier so a proxy cannot look like a measured score. */}
           <p>
             <b>{option.proof.basis}</b> · {option.proof.judgment}
@@ -172,6 +174,7 @@ function Options({ analysis }: { analysis: Analysis }) {
             <p>
               {tiers[check.proof.level]} for {analysis.row.task} · {check.proof.basis}
             </p>
+            <CapabilityNote assessment={check.proof.assessment} />
             <p>{check.proof.judgment}</p>
             {check.proof.source && (
               <a href={check.proof.source} target="_blank" rel="noreferrer">
@@ -257,8 +260,8 @@ export default function Breakdown({
     <section id="breakdown">
       <h2>Workload breakdown</h2>
       <p className="hint">
-        Quality tiers are evidence-based judgments. Test representative requests and recount tokens
-        on each candidate before migrating.
+        Benchmark differences are in percentage points (pp). Scores describe a test, not your
+        success rate. Verify quality and token use on your own tasks before migrating.
       </p>
       {report.analyses.map((analysis, index) => {
         const winner = analysis.winner;
@@ -274,6 +277,9 @@ export default function Breakdown({
             <p>
               {analysis.original.model.provider} · {analysis.original.model.name} ·{" "}
               {analysis.row.task} · {analysis.row.preference}
+            </p>
+            <p className="hint">
+              {analysis.row.strategy} · {analysis.row.application}
             </p>
             {analysis.original.reason && (
               <p className="error">Current model — {analysis.original.reason}</p>
@@ -292,6 +298,7 @@ export default function Breakdown({
                 )}
               </strong>
               <p>{analysis.reason}</p>
+              <CapabilityNote assessment={(winner?.proof ?? analysis.original.proof).assessment} />
               {winner?.parts.map(({ best }) => (
                 <p key={best.model.id}>
                   {best.model.name} · {formatCount(best.batches)} batched ·{" "}
@@ -302,10 +309,31 @@ export default function Breakdown({
             </div>
             {/* A pilot never contributes to the headline without explicit confirmation. */}
             {analysis.pilot && (
-              <p>
-                Illustrative {analysis.row.easy}% routing pilot · {planLabel(analysis.pilot)} for{" "}
-                {cash(analysis.pilot.total)}/month. Excluded until confirmed.
-              </p>
+              <div className="routing-pilot">
+                <b>Illustrative {analysis.row.easy}% routing pilot</b>
+                <p>
+                  {planLabel(analysis.pilot)} for {cash(analysis.pilot.total)}/month. Potential
+                  saving of {cash(analysis.pilot.saving)}/month versus the original bill. Excluded
+                  until confirmed.
+                </p>
+                <CapabilityNote assessment={analysis.pilot.proof.assessment} />
+                <button
+                  onClick={() => {
+                    edit(index);
+                    requestAnimationFrame(() => {
+                      const advanced = document.querySelector<HTMLDetailsElement>(
+                        "#workloads .fields details",
+                      );
+                      if (advanced) {
+                        advanced.open = true;
+                      }
+                      document.getElementById("easy")?.focus();
+                    });
+                  }}
+                >
+                  Review easy requests
+                </button>
+              </div>
             )}
             <Options analysis={analysis} />
             <Audit analysis={analysis} digits={digits} />

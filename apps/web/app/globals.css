@@ -1029,3 +1029,24 @@ dialog p {
     font-size: 13px;
   }
 }
+
+/* Separate third-party measurements from the cost estimate and qualitative tier. */
+.capability-note {
+  border-left: 3px solid #c9bffd;
+  padding-left: 12px;
+  margin: 12px 0;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.capability-note p:first-child {
+  font-weight: 600;
+  color: #393456;
+}
+.routing-pilot {
+  border: 1px solid var(--border);
+  padding: 14px;
+  margin: 12px 0;
+  border-radius: 12px;
+  font-size: 14px;
+}

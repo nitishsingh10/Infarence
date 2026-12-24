@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Compass, Sparkles, X } from "lucide-react";
 import { monthlyAverage, type ExtractedRow } from "@infarence/engine";
 import { validate, type Draft } from "./drafts";
+import { suggestedApplication } from "./usage-profiles";
 import GuidedEstimate from "./guided-estimate";
 import WorkloadFields from "./workload-fields";
 import { formatCount, readCount } from "./display";
@@ -298,7 +299,12 @@ function Review({
   result,
   tryGuide,
 }: Props & { text: string; result: Result; tryGuide: () => void }) {
-  const [rows, setRows] = useState(() => result.draft.rows.map(reviewDraft));
+  const [rows, setRows] = useState<Draft[]>(() => {
+    const app = suggestedApplication(text);
+    // A single editor mention cannot establish which of several workloads uses it.
+    const application = result.draft.rows.length > 1 && app !== "Direct API" ? "Other app" : app;
+    return result.draft.rows.map((row) => ({ ...reviewDraft(row), application }));
+  });
   const [index, select] = useState(0);
   // Preselect full replacement only when every existing row is an untouched example.
   const [replace, setReplace] = useState(count > 0 && personalCount === 0);

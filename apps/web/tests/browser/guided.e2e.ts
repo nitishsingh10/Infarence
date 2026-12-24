@@ -74,7 +74,15 @@ test("estimates a routine locally and only transfers the reviewed middle scenari
   await page.reload();
   await expect(page.locator("#name")).toHaveValue(/Example model/);
   await expect(page.locator("#monthlyRequests")).toHaveValue("900");
-  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("Antigravity");
+  await expect(page.locator("#application")).toHaveValue("Antigravity");
+  await expect(page.locator("#strategy")).toHaveValue("Preserve current capability");
+  // Only the reviewed application enum can survive. No trace of the description
+  // may leak into names, metadata or any other local storage entry.
+  const stored = await page.evaluate(() => Object.values(localStorage).join(""));
+  expect(stored).toContain('"application":"Antigravity"');
+  expect(stored.replace('"application":"Antigravity"', "")).not.toContain("Antigravity");
+  expect(stored).not.toContain("three hours");
+  expect(stored).not.toContain("Google Cloud");
   expect(requests).toEqual([]);
 });
 

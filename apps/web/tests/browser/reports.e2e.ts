@@ -10,7 +10,7 @@ const headers = { "Access-Control-Allow-Origin": "*" };
 
 async function start(page: Page) {
   await page.goto("/");
-  await expect(page.locator(".savings")).toContainText("$534.92");
+  await expect(page.locator(".savings")).toContainText("$364.92");
 }
 
 // At the two extremes, call and alert signups must remain separate from transactional email.
@@ -30,6 +30,7 @@ test("offers a call or alerts without bundling consent", async ({ page }) => {
     });
   });
   await start(page);
+  await page.getByLabel("Optimization strategy").selectOption("Maximum savings");
   await page.locator("#monthlyRequests").fill("2000000");
   await page.getByRole("button", { name: "Request a Meterline call" }).click();
   const dialog = page.getByRole("dialog");
@@ -160,7 +161,7 @@ test("saves privately, renders crawler metadata and forks a report without chang
   const head = html.split("</head>")[0]!;
   expect(head).toContain('property="og:image" content="' + link + '/card"');
   expect(head).toContain('name="twitter:card" content="summary_large_image"');
-  expect(head).toContain("$534.92");
+  expect(head).toContain("$364.92");
   const card = await request.get(link + "/card");
   expect(card.headers()["referrer-policy"]).toBe("no-referrer");
   expect(card.headers()["x-content-type-options"]).toBe("nosniff");
@@ -170,8 +171,9 @@ test("saves privately, renders crawler metadata and forks a report without chang
 
   // Editing must use a new save key, with the previous public bill and private editor unchanged.
   await page.goto(link);
-  await expect(page.locator(".savings")).toContainText("$534.92");
+  await expect(page.locator(".savings")).toContainText("$364.92");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(page.locator("article").first()).toContainText("Preserve current capability");
   await page.getByText("Edit a copy").click();
   await page.locator("#monthlyRequests").fill("50000");
   await page.getByRole("button", { name: "Save & share" }).click();
@@ -179,9 +181,9 @@ test("saves privately, renders crawler metadata and forks a report without chang
   const fork = await dialog.getByLabel("Saved report link").inputValue();
   expect(fork).not.toBe(link);
   await page.goto(fork);
-  await expect(page.locator(".savings")).toContainText("$449.96");
+  await expect(page.locator(".savings")).toContainText("$279.96");
   await page.goto(link);
-  await expect(page.locator(".savings")).toContainText("$534.92");
+  await expect(page.locator(".savings")).toContainText("$364.92");
   await page.goto("/");
   await expect(page.locator(".row-title").last()).toContainText("ConfidentialWorkload");
 });
@@ -294,5 +296,5 @@ test("isolates private API traffic and keeps the manual estimator usable without
   expect(intakeStatus).toBe(503);
   await page.getByRole("button", { name: "Use manual form" }).click();
   await page.getByLabel("Can wait 24 hours").fill("0");
-  await expect(page.locator(".savings")).toContainText("$509.92");
+  await expect(page.locator(".savings")).toContainText("$169.92");
 });

@@ -4,6 +4,9 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import {
+  applications,
+  applicationSupport,
+  type Application,
   estimateGuided,
   guidedSchema,
   models,
@@ -32,6 +35,7 @@ export default function GuidedEstimate(props: Props) {
   const [initial] = useState(() => suggestUsage(props.text, props.source));
   const [profile, setProfile] = useState<Profile>(initial.profile);
   const [chosen, setChosen] = useState(initial.suggested);
+  const [application, setApplication] = useState(initial.application);
   const [modelId, setModelId] = useState(initial.model?.id ?? "");
   const [hours, setHours] = useState(initial.hours || "1");
   const [units, setUnits] = useState(initial.units);
@@ -54,6 +58,7 @@ export default function GuidedEstimate(props: Props) {
   const session = unit === "session";
   const example = modelId === "example";
   const model = models.find((item) => item.id === (example ? exampleId : modelId));
+  const access = model && applicationSupport(application, model.id);
   const duration = session ? Number(hours) : 1;
   const validDuration =
     !session || (/^\d+(\.\d{1,2})?$/.test(hours) && duration > 0 && duration <= 24);
@@ -133,6 +138,7 @@ export default function GuidedEstimate(props: Props) {
           usage={confirmed}
           profile={profile}
           example={example}
+          application={application}
           customTotal={total !== null}
           back={() => setConfirmed(null)}
         />
@@ -173,6 +179,18 @@ export default function GuidedEstimate(props: Props) {
           </select>
         </div>
         <div>
+          <label htmlFor="guided-app">Application</label>
+          <select
+            id="guided-app"
+            value={application}
+            onChange={(event) => setApplication(event.target.value as Application)}
+          >
+            {applications.map((app) => (
+              <option key={app}>{app}</option>
+            ))}
+          </select>
+        </div>
+        <div>
           <label htmlFor="guided-model">Which model should we price?</label>
           <select
             id="guided-model"
@@ -190,7 +208,7 @@ export default function GuidedEstimate(props: Props) {
             ))}
           </select>
           <p className="hint mt-1">
-            {initial.tool && initial.tool + " can use different models. "}
+            {application !== "Direct API" && access && access.note + " "}
             {initial.googleCloud && "Check the model in your Google Cloud project. "}
             {example
               ? "Gemini Hydrogen is an example. Confirm your real model before budgeting."
@@ -380,6 +398,7 @@ function Scenarios({
   profile,
   example,
   customTotal,
+  application,
   back,
   apply,
   count,
@@ -389,6 +408,7 @@ function Scenarios({
   profile: Profile;
   example: boolean;
   customTotal: boolean;
+  application: Application;
 }) {
   const results = estimateGuided(usage);
   const middle = results[1]!;
@@ -398,7 +418,7 @@ function Scenarios({
   return (
     <>
       <p>
-        {model.provider} · {model.name}
+        {application} · {model.provider} · {model.name}
         {example && " (example model)"} · {formatCount(usage.unitsPerMonth)} {profile.unit}
         {usage.unitsPerMonth === 1 ? "" : "s"} per month
       </p>
@@ -459,7 +479,7 @@ function Scenarios({
       <div className="intake-target">
         <p>
           Use the middle scenario in the precise calculator to refine your numbers and compare
-          savings.
+          savings. It starts with Preserve current capability.
           {count > personalCount && " This replaces untouched samples."}
           {personalCount > 0 && " Your own workloads stay."}
           {middle.rows.length > 1 &&
@@ -479,7 +499,11 @@ function Scenarios({
           onClick={() =>
             apply(
               middle.rows.map((row) =>
-                draft(example ? { ...row, name: "Example model · " + row.name } : row),
+                draft({
+                  ...row,
+                  application,
+                  name: example ? "Example model · " + row.name : row.name,
+                }),
               ),
               personalCount === 0,
             )

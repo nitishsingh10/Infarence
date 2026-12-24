@@ -9,7 +9,7 @@ it("keeps a Google Cloud coding session distinct from a named model or an API re
   expect(usage).toMatchObject({
     hours: "3",
     units: "30",
-    tool: "Antigravity",
+    application: "Antigravity",
     googleCloud: true,
     profile: { unit: "session" },
     total: "",

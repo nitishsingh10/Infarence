@@ -1,6 +1,13 @@
 // Converts between editor strings and validated engine rows, including older local drafts.
 
-import { defaults, reportSchema, sample, type Row } from "@infarence/engine";
+import {
+  applications,
+  strategies,
+  defaults,
+  reportSchema,
+  sample,
+  type Row,
+} from "@infarence/engine";
 import { formatCount, readCount } from "./display";
 
 // Keep incomplete strings in storage. An empty numeric input is different from a confirmed zero.
@@ -40,6 +47,8 @@ function hasDraftFields(item: unknown): item is Omit<Draft, "example"> & { examp
   const expectedCount = keys.length + Number(typeof fields.example === "boolean");
   return (
     Object.keys(fields).length === expectedCount &&
+    applications.includes(fields.application as Row["application"]) &&
+    strategies.includes(fields.strategy as Row["strategy"]) &&
     keys.every((key) => typeof fields[key] === typeof draftTemplate[key])
   );
 }

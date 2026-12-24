@@ -5,12 +5,14 @@ import { expect, test } from "@playwright/test";
 // Start each scenario in a fresh browser context and fail on unexpected horizontal scrolling.
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".savings")).toContainText("$534.92");
+  await expect(page.locator(".savings")).toContainText("$364.92");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 // Walk through the actual sample, including visible arithmetic and quality evidence.
 test("only tagging changes when the delay share changes", async ({ page }) => {
+  await page.getByLabel("Optimization strategy").selectOption("Maximum savings");
+  await expect(page.locator(".savings")).toContainText("$534.92");
   const support = page.locator("article").first();
   const tagging = page.locator("article").last();
   await expect(support).toContainText("$710.08");
@@ -43,14 +45,14 @@ test("preserves incomplete rows across reload, handles invalid values and resets
   await page.getByLabel("Repeated input").fill("101");
   await expect(page.getByText("Maximum 100.")).toBeVisible();
   await page.getByRole("button", { name: "Remove Custom task" }).click();
-  await expect(page.locator(".savings")).toContainText("$534.92");
+  await expect(page.locator(".savings")).toContainText("$364.92");
   page.on("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Reset" }).click();
   await expect(page.getByText("Add your first workload", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Add workload" }).click();
   await expect(page.getByLabel("Monthly requests")).toHaveValue("");
   await page.getByRole("button", { name: "Load sample" }).click();
-  await expect(page.locator(".metrics")).toContainText("$735.08");
+  await expect(page.locator(".metrics")).toContainText("$905.08");
 });
 
 // Confirm the illustrative pilot explicitly and verify keyboard operation and alias visibility.
@@ -67,6 +69,7 @@ test("separates the pilot and resolves legacy versions", async ({ page }) => {
   );
   await page.keyboard.press("Escape");
   await page.locator(".row-title").first().click();
+  await page.getByLabel("Optimization strategy").selectOption("Maximum savings");
   await page.getByText("Advanced assumptions").click();
   await page.getByLabel("Include this easy share", { exact: false }).check();
   await expect(page.locator("article").first().locator(".recommendation")).toContainText(
@@ -94,7 +97,7 @@ test("survives disabled local storage", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("main").getByRole("alert")).toContainText("could not be read");
   await page.getByLabel("Can wait 24 hours").fill("50");
-  await expect(page.locator(".savings")).toContainText("$522.42");
+  await expect(page.locator(".savings")).toContainText("$267.42");
   await expect(page.getByRole("main").getByRole("alert")).toContainText("only last until reload");
 });
 
@@ -120,6 +123,7 @@ test("explains why 50,000 batched requests should move online", async ({ page })
 
 // A visitor can inspect the basis for a recommendation and also audit a model outside the top three.
 test("shows task-specific evidence and labels inferred tiers", async ({ page }) => {
+  await page.getByLabel("Optimization strategy").selectOption("Maximum savings");
   const tagging = page.locator("article").last();
   await tagging.getByText("Compare models", { exact: false }).click();
   const luna = tagging.locator(".option").filter({ hasText: "GPT-6 Luna" });

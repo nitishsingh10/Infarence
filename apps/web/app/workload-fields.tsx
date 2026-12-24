@@ -2,6 +2,10 @@
 
 import { useState } from "react";
 import {
+  applications,
+  applicationSupport,
+  balancedDrop,
+  strategies,
   flashAliases,
   models,
   preferences,
@@ -35,6 +39,7 @@ export default function WorkloadFields({
   const original = review && reviewDraft(review);
   const available = models.filter((model) => model.provider === row.provider);
   const selected = resolveModel(row.provider, row.model);
+  const access = selected && applicationSupport(row.application as Row["application"], selected.id);
   const advanced = [
     "currentBatch",
     "currentCache",
@@ -217,6 +222,23 @@ export default function WorkloadFields({
         {renderField("task", "Task", tasks)}
         {renderField("preference", "Quality floor", preferences)}
       </div>
+      <div className="pair">
+        {renderField("strategy", "Optimization strategy", strategies)}
+        {renderField("application", "Application", applications)}
+      </div>
+      <p className="caption">
+        {row.strategy === strategies[0] &&
+          "Switching and routing require the same or higher task tier and a matching or better benchmark score. Missing scores block both."}
+        {row.strategy === strategies[1] &&
+          "Allow a drop of up to " +
+            balancedDrop +
+            " percentage points on the same benchmark. Missing scores block switching and routing."}
+        {row.strategy === strategies[2] &&
+          "Lower or unknown benchmark performance is allowed. The quality floor and application restrictions still apply."}{" "}
+        {access?.note}
+        {row.application !== "Direct API" &&
+          " Prices cover API usage only. Verify access and billing in your app."}
+      </p>
       {/* Count tokens per request, keeping the monthly billing period separate. */}
       <div className="volume">
         {renderField("monthlyRequests", "Monthly requests")}
@@ -235,6 +257,12 @@ export default function WorkloadFields({
         existing batches.
       </p>
       {renderToggle("allowSwitch", "Allow a full model switch")}
+      {!row.allowSwitch && (
+        <p className="caption">
+          Batching and caching still apply. To route part of the work, review Easy requests and
+          confirm the share below. The same quality checks apply.
+        </p>
+      )}
       {/* Existing billing and proposed reuse stay editable without cluttering the main form. */}
       <details open={advanced.some((key) => errors[key]) || undefined}>
         <summary>Advanced assumptions</summary>
@@ -258,8 +286,8 @@ export default function WorkloadFields({
           </div>
           {renderToggle("confirmed", "Include this easy share in the estimate")}
           <p className="caption">
-            The 30% pilot leaves most requests on your original model. Set zero to disable or use a
-            full switch for 100%. Off-peak only affects direct DeepSeek rates.
+            The default 30% pilot leaves most requests on your original model. Set zero to disable
+            or use a full switch for 100%. Off-peak only affects direct DeepSeek rates.
           </p>
         </div>
       </details>

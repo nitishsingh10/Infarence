@@ -314,8 +314,8 @@ export default function Share({ action, rows, savedId }: Props) {
               {id
                 ? "Anyone with the link can see"
                 : "Saving creates a public link. Anyone with it can see"}{" "}
-              models, volumes, assumptions and costs. Workload names, descriptions and contact
-              details stay private.
+              models, application, volumes, assumptions and costs. Workload names, descriptions and
+              contact details stay private.
             </p>
             {/* A link works independently of the mailer. Keep calls and alerts opt-in. */}
             {showForm && options === "checking" && <p role="status">Checking contact options…</p>}

@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { Copy, ArrowLeft, ArrowUpRight } from "lucide-react";
 import type { Snapshot } from "@infarence/engine";
+import CapabilityNote from "../../capability-note";
 import { money, precision } from "../../amounts";
 import { formatCount } from "../../display";
 import { draft } from "../../drafts";
@@ -107,6 +108,11 @@ function SavedWorkload({
         {formatCount(inputs.monthlyRequests)} monthly requests · {formatCount(inputs.inputTokens)}{" "}
         input and {formatCount(inputs.outputTokens)} output tokens per request
       </p>
+      {(winner?.assessment || excluded.some((option) => option.assessment)) && (
+        <p>
+          {inputs.strategy} · {inputs.application} · Benchmark differences in percentage points (pp)
+        </p>
+      )}
       {/* Render the saved allocation, including both destinations of a routing plan. */}
       <div className="recommendation">
         <h4>{winner ? recommendationTitles[winner.kind] : "No eligible plan"}</h4>
@@ -121,6 +127,7 @@ function SavedWorkload({
           </p>
         )}
         <p>{reason}</p>
+        <CapabilityNote assessment={winner?.assessment} />
         {winner?.parts.map((part) => (
           <p key={part.model.id}>
             <b>
@@ -143,6 +150,7 @@ function SavedWorkload({
             <p>
               {option.tier} · {option.basis} · {formatCount(option.batches)} batched
             </p>
+            <CapabilityNote assessment={option.assessment} />
             <p>{option.judgment}</p>
             {option.source && (
               <a href={option.source} target="_blank" rel="noreferrer">
@@ -155,9 +163,12 @@ function SavedWorkload({
           <details>
             <summary>Excluded options</summary>
             {excluded.map((option) => (
-              <p key={option.model.id}>
-                {option.model.provider} · {option.model.name} — {option.reason}
-              </p>
+              <div key={option.model.id}>
+                <p>
+                  {option.model.provider} · {option.model.name} — {option.reason}
+                </p>
+                <CapabilityNote assessment={option.assessment} />
+              </div>
             ))}
           </details>
         )}
