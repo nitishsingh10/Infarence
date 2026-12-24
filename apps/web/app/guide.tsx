@@ -28,6 +28,13 @@ export default function Guide() {
           </button>
         </div>
         {/* Explain the assumptions before the visitor changes the sample. */}
+        <h3>Need a starting point?</h3>
+        <p>
+          Choose Guided estimate to work in sessions, chats or documents. Each activity uses example
+          call sizes and an editable input share. Try half and double the text volume, then bring
+          the middle scenario into the calculator. For a closer estimate, replace the examples with
+          API usage from your provider.
+        </p>
         <h3>1. Separate tasks</h3>
         <p>
           Count monthly API calls and average tokens per call. Tokens are pieces of text. A repeated

@@ -37,6 +37,7 @@ export default function GuidedEstimate(props: Props) {
   const [units, setUnits] = useState(initial.units);
   const [calls, setCalls] = useState<string | null>(null);
   const [total, setTotal] = useState<string | null>(initial.total || null);
+  const [expanded, setExpanded] = useState(false);
   const [share, setShare] = useState("80");
   const [confirmed, setConfirmed] = useState<GuidedUsage | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -54,7 +55,9 @@ export default function GuidedEstimate(props: Props) {
   const duration = session ? Number(hours) : 1;
   const validDuration =
     !session || (/^\d+(\.\d{1,2})?$/.test(hours) && duration > 0 && duration <= 24);
-  const suggestedCalls = validDuration ? Math.ceil(duration * profile.calls) : 0;
+  // Work in hundredths of an hour so binary rounding never adds an extra call.
+  const hundredths = Math.round(duration * 100);
+  const suggestedCalls = validDuration ? Math.ceil((hundredths * profile.calls) / 100) : 0;
   const callsPerUnit = calls === null ? suggestedCalls : readCount(calls);
   const suggestedTokens = (callsPerUnit || 0) * profile.tokens;
   const tokensPerUnit = total === null ? suggestedTokens : readCount(total);
@@ -119,6 +122,7 @@ export default function GuidedEstimate(props: Props) {
           usage={confirmed}
           profile={profile}
           example={example}
+          customTotal={total !== null}
           back={() => setConfirmed(null)}
         />
       </>
@@ -242,7 +246,9 @@ export default function GuidedEstimate(props: Props) {
               </p>
               <details
                 className="mt-3"
+                onToggle={(event) => setExpanded(event.currentTarget.open)}
                 open={
+                  expanded ||
                   !!errors?.some((issue) =>
                     ["callsPerUnit", "tokensPerUnit", "inputPercent"].includes(
                       String(issue.path[0]),
@@ -254,7 +260,8 @@ export default function GuidedEstimate(props: Props) {
                 <p className="mt-1">
                   One action can make several API calls. This example starts at{" "}
                   {formatCount(profile.tokens)} tokens per call including context and reasoning.
-                  Actual usage varies.
+                  Actual usage varies. To refine this, copy the total for one {unit} from your API
+                  logs.
                 </p>
                 <div className="fields">
                   {field(
@@ -314,6 +321,7 @@ function Scenarios({
   usage,
   profile,
   example,
+  customTotal,
   back,
   apply,
   count,
@@ -322,10 +330,12 @@ function Scenarios({
   usage: GuidedUsage;
   profile: Profile;
   example: boolean;
+  customTotal: boolean;
 }) {
   const results = estimateGuided(usage);
   const middle = results[1]!;
   const model = models.find((item) => item.id === usage.model)!;
+  const inputTokens = Math.round((usage.tokensPerUnit * usage.inputPercent) / 100);
   const overflow = personalCount + middle.rows.length > 30;
   return (
     <>
@@ -364,8 +374,9 @@ function Scenarios({
         </tbody>
       </table>
       <p className="mt-3">
-        <b>Rough estimate.</b> Low and high test half and twice the middle token count per{" "}
-        {profile.unit}. These are examples, not measured limits. Totals use unrounded prices.
+        <b>{example || !customTotal ? "Rough estimate." : "Based on your token total."}</b> Low and
+        high test half and twice the middle token count per {profile.unit}. Actual costs can fall
+        outside this range. Totals use unrounded prices.
       </p>
       <details className="mt-3">
         <summary>How we calculated this</summary>
@@ -375,12 +386,16 @@ function Scenarios({
           {100 - usage.inputPercent}% output, split as evenly as possible across calls.
         </p>
         <p className="mt-2">
+          The middle scenario uses {formatCount(inputTokens)} input tokens and{" "}
+          {formatCount(usage.tokensPerUnit - inputTokens)} output tokens per {profile.unit}.
+        </p>
+        <p className="mt-2">
           Base prices per million tokens are ${model.online.input} input and ${model.online.output}{" "}
           output. We apply applicable long-context rates per call. No caching, batching, discounts,
           subscriptions, taxes or tool fees.
         </p>
         <a href={model.sources[0]} target="_blank" rel="noreferrer">
-          Provider pricing ↗
+          Provider documentation ↗
         </a>
       </details>
       <div className="intake-target">
@@ -403,7 +418,14 @@ function Scenarios({
         <button
           className="primary"
           disabled={overflow}
-          onClick={() => apply(middle.rows.map(draft), personalCount === 0)}
+          onClick={() =>
+            apply(
+              middle.rows.map((row) =>
+                draft(example ? { ...row, name: "Example model · " + row.name } : row),
+              ),
+              personalCount === 0,
+            )
+          }
         >
           Use middle scenario
         </button>

@@ -39,7 +39,7 @@ export default function Intake(props: Props) {
           </span>
         </button>
         <button className="describe" aria-haspopup="dialog" onClick={() => setMode("precise")}>
-          <Sparkles size={17} /> Describe workloads with AI{" "}
+          <Sparkles size={17} /> Describe workloads with AI
         </button>
       </div>
       {mode && <IntakeDialog {...props} guided={mode === "guided"} dismiss={() => setMode(null)} />}
@@ -127,6 +127,18 @@ function IntakeDialog({
         </button>
       </div>
       {/* Keep the source visible for corrections without ever copying it into the saved report. */}
+      {/* Keep partially edited AI fields mounted while trying the optional guide. */}
+      {result && (!guided || result.draft.rows.length > 1) && (
+        <div hidden={reviewRoutine}>
+          <Review
+            {...props}
+            result={result}
+            text={text}
+            apply={confirm}
+            tryGuide={() => setReviewRoutine(true)}
+          />
+        </div>
+      )}
       {reviewRoutine ? (
         <GuidedEstimate
           {...props}
@@ -141,81 +153,81 @@ function IntakeDialog({
             dialog.current?.scrollTo(0, 0);
           }}
         />
-      ) : result ? (
-        <Review {...props} result={result} text={text} apply={confirm} />
       ) : (
-        <>
-          {guided ? (
-            <p>
-              Tell us about one activity, how long it takes and how often you do it. Or leave this
-              blank and answer a few questions.
-            </p>
-          ) : (
-            <p>
-              Include the model, request volume and time period, average tokens per request, and
-              what can wait 24 hours. Describe up to eight workloads.
-            </p>
-          )}
-          <div className="mt-5 flex justify-between">
-            <label htmlFor="description">Workload description</label>
-            <span className="hint">{formatCount(text.length)} / 4,000</span>
-          </div>
-          <textarea
-            id="description"
-            rows={guided ? 3 : 5}
-            maxLength={4000}
-            value={text}
-            readOnly={busy}
-            aria-describedby="privacy"
-            onChange={(event) => setText(event.target.value)}
-            placeholder={
-              guided
-                ? "I use Antigravity for three hours on weekdays with the Google Cloud API."
-                : "Our support bot uses GPT-5.4 mini for 20,000 chats per month. Each chat averages " +
-                  "900 input and 150 output tokens. All replies are live."
-            }
-          />
-          <p id="privacy">
-            {guided
-              ? "Continue keeps this on your device. Only Use AI sends your description to Groq."
-              : "Creating a draft sends this description to Groq."}{" "}
-            Leave out secrets and personal data. Valid AI drafts are cached in this tab for up to 30
-            minutes.
-          </p>
-          {/* Failure never changes the manual form or triggers an automatic retry. */}
-          {error && (
-            <p role="alert" className="error">
-              {error} Your workloads are unchanged.
-            </p>
-          )}
-          {guided ? (
-            <div className="intake-actions">
-              <button disabled={busy || !text.trim()} onClick={create}>
-                {busy ? "Creating draft…" : "Use AI"}
-              </button>
-              <button className="primary" disabled={busy} onClick={() => setReviewRoutine(true)}>
-                Continue <ArrowRight size={16} />
-              </button>
+        !result && (
+          <>
+            {guided ? (
+              <p>
+                Tell us about one activity, how long it takes and how often you do it. Or leave this
+                blank and answer a few questions.
+              </p>
+            ) : (
+              <p>
+                Include the model, request volume and time period, average tokens per request, and
+                what can wait 24 hours. Describe up to eight workloads.
+              </p>
+            )}
+            <div className="mt-5 flex justify-between">
+              <label htmlFor="description">Workload description</label>
+              <span className="hint">{formatCount(text.length)} / 4,000</span>
             </div>
-          ) : (
-            <>
-              <button className="mt-2" disabled={busy} onClick={() => setReviewRoutine(true)}>
-                Missing token counts? Try a guided estimate
-              </button>
+            <textarea
+              id="description"
+              rows={guided ? 3 : 5}
+              maxLength={4000}
+              value={text}
+              readOnly={busy}
+              aria-describedby="privacy"
+              onChange={(event) => setText(event.target.value)}
+              placeholder={
+                guided
+                  ? "I use Antigravity for three hours on weekdays with the Google Cloud API."
+                  : "Our support bot uses GPT-5.4 mini for 20,000 chats per month. Each chat averages " +
+                    "900 input and 150 output tokens. All replies are live."
+              }
+            />
+            <p id="privacy">
+              {guided
+                ? "Continue works on this device. Choose “Use AI” to send the description to Groq for task and model suggestions."
+                : "Creating a draft sends this description to Groq."}{" "}
+              Leave out secrets and personal data. Valid AI drafts are cached in this tab for up to
+              30 minutes.
+            </p>
+            {/* Failure never changes the manual form or triggers an automatic retry. */}
+            {error && (
+              <p role="alert" className="error">
+                {error} Your workloads are unchanged.
+              </p>
+            )}
+            {guided ? (
               <div className="intake-actions">
-                <button onClick={close}>{busy ? "Cancel" : "Use manual form"}</button>
-                <button
-                  className="primary"
-                  onClick={create}
-                  disabled={busy || !text.trim()}
-                  aria-live="polite"
-                >
-                  {busy ? "Creating draft…" : "Create draft"}
+                <button disabled={busy || !text.trim()} onClick={create}>
+                  {busy ? "Creating draft…" : "Use AI"}
+                </button>
+                <button className="primary" disabled={busy} onClick={() => setReviewRoutine(true)}>
+                  Continue <ArrowRight size={16} />
                 </button>
               </div>
-            </>
-          )}
-        </>
+            ) : (
+              <>
+                <button className="mt-2" disabled={busy} onClick={() => setReviewRoutine(true)}>
+                  Missing token counts? Try a guided estimate
+                </button>
+                <div className="intake-actions">
+                  <button onClick={close}>{busy ? "Cancel" : "Use manual form"}</button>
+                  <button
+                    className="primary"
+                    onClick={create}
+                    disabled={busy || !text.trim()}
+                    aria-live="polite"
+                  >
+                    {busy ? "Creating draft…" : "Create draft"}
+                  </button>
+                </div>
+              </>
+            )}
+          </>
+        )
       )}
     </dialog>
   );
@@ -284,7 +296,8 @@ function Review({
   personalCount,
   text,
   result,
-}: Props & { text: string; result: Result }) {
+  tryGuide,
+}: Props & { text: string; result: Result; tryGuide: () => void }) {
   const [rows, setRows] = useState(() => result.draft.rows.map(reviewDraft));
   const [index, select] = useState(0);
   // Preselect full replacement only when every existing row is an untouched example.
@@ -318,6 +331,14 @@ function Review({
         <summary>Original description</summary>
         <p className="whitespace-pre-wrap">{text}</p>
       </details>
+      {rows.length === 1 &&
+        (source.inputTokens === null ||
+          source.outputTokens === null ||
+          source.requests === null) && (
+          <button className="mt-2" onClick={tryGuide}>
+            Estimate from the original description instead
+          </button>
+        )}
       {/* Unrecognized model phrases and ambiguous periods are hints, never billing inputs. */}
       {source.modelMention && !source.model && (
         <p>“{source.modelMention}” needs an exact provider and model.</p>
