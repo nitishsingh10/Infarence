@@ -2,7 +2,7 @@
 
 ## Reproduce the run
 
-The 2026-12-24 local run used Node 24.11.1 and isolated PostgreSQL. **173 Vitest cases in 17 files** pass when run with `TEST_DATABASE_URL` (locally without `TEST_DATABASE_URL`, **167 passed | 6 skipped**). **43 browser scenarios in seven files** run across desktop and phone for **86 browser executions** (82 passed | 4 DB-dependent skipped locally without `TEST_DATABASE_URL`, and 0 failed). That is **216 distinct expanded cases** and **259 total executions**. The inventory below comes from the Vitest JSON reporter and Playwright's test list. It counts parameter values separately and lists each browser scenario once.
+The 2026-12-24 local run against disposable PostgreSQL and Chromium verified **173 Vitest cases in 17 files** (0 skipped) and **43 browser scenarios in seven files** across desktop and phone (**86 browser executions**, 0 skipped). That is **216 distinct expanded cases** and **259 total executions**. The inventory below comes from the Vitest JSON reporter and Playwright's test list. It counts parameter values separately and lists each browser scenario once.
 
 1. From the root, run `npm ci` using Node 24 and npm. Use a new local PostgreSQL database with a user allowed to create and drop schemas. Set `TEST_DATABASE_URL` in the test shell to that database on `localhost` or `127.0.0.1`. Never use a production database. Keep provider credentials unset.
 2. Run `npm run check`. This runs Prettier in check mode, ESLint, TypeScript for all workspaces, Vitest and production builds. To run Vitest alone use `npm test`. For one file use `npx vitest run packages/engine/tests/plans.test.ts`. Add `-t "no double counting"` to narrow by title.

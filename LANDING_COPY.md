@@ -18,7 +18,7 @@ Want to keep the current model? Turn off full switching and leave the routing pi
 
 **Example support team · sample data only**
 
-A live assistant and an overnight tagger start at $1,270 a month. Under Preserve current capability, the assistant keeps its model and reuses its repeated prefix, while overnight tagging switches on task tier to GPT-6 Luna (clearly badged `Untested` because the two models share no tagging benchmark) and batches for $25/mo. The new bill is $735.08, saving $534.92/mo ($6,419.04/yr, likely range $517.42–$552.42). Turn full switching off on tagging to keep GPT-5.4 mini and see $905.08 ($364.92 saved) alongside the unconfirmed Potential routing saving.
+A live assistant and an overnight tagger start at $1,270 a month. Under Preserve current capability, the assistant keeps its model and reuses its repeated prefix, while overnight tagging switches on task tier to GPT-6 Luna (clearly badged `Untested` because the two models share no tagging benchmark) and batches for $25/mo. The new bill is $735.08, saving $534.92/mo ($6,419.04/yr, likely range $531.17–$538.67). Turn full switching off on tagging to keep GPT-5.4 mini and see $905.08 ($364.92 saved) alongside the unconfirmed Potential routing saving.
 
 These numbers come from the built-in example. Your result depends on your inputs.
 

@@ -137,7 +137,7 @@ Use the [sample rows](packages/engine/src/workloads.ts) and [catalog rates](PRIC
 
 - **Support** starts at `240 × $2 + 40 × $10 = $880`. A 1,440-token prefix gets 70,000 reads and 30,000 writes. The new bill is `96 × $2 + 100.8 × $0.10 + 43.2 × $2.50 + 40 × $10 = $710.08`. Caching contributes $169.92.
 - **Tagging (default Preserve & Maximum)** starts at `400 × $0.75 + 20 × $4.50 = $390`. GPT-5.4 mini and GPT-6 Luna share no tagging benchmark, so under task-tier eligibility Luna qualifies (`General` tier 2, badged `Untested`). Luna online costs `400 × $0.10 + 20 × $0.50 = $50`. The entire job can wait, so the batch bill is $25. Switching contributes $340 and batching $25.
-- Together, the four contributions sum to `340 + 0 + 25 + 169.92 = $534.92` (`$1,270 − $735.08`, or **$6,419.04/yr**, with a ±15% likely range of `$517.42–$552.42/mo` from Luna's switched traffic). Optional commitment removes another $147.016, leaving $588.064 before display rounding.
+- Together, the four contributions sum to `340 + 0 + 25 + 169.92 = $534.92` (`$1,270 − $735.08`, or **$6,419.04/yr**, with a ±15% likely range of `$531.17–$538.67/mo` from Luna's switched traffic). Optional commitment removes another $147.016, leaving $588.064 before display rounding.
 - **Same-model fallback (`Allow a full model switch` off on tagging)** keeps GPT-5.4 mini and batches every tag at $195, yielding `$905.08` (**$364.92/mo** or **$4,379.04/yr** saved) while showing Luna separately as **Potential routing saving** until confirmed.
 
 ## Saving, sharing and email

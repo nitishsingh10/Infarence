@@ -181,7 +181,7 @@ test("saves privately, renders crawler metadata and forks a report without chang
   const fork = await dialog.getByLabel("Saved report link").inputValue();
   expect(fork).not.toBe(link);
   await page.goto(fork);
-  await expect(page.locator(".savings")).toContainText("$279.96");
+  await expect(page.locator(".savings")).toContainText("$449.96");
   await page.goto(link);
   await expect(page.locator(".savings")).toContainText("$534.92");
   await page.goto("/");

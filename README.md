@@ -56,7 +56,7 @@ Choose **Load sample** if you have already edited the form. Both rows use **Good
 | Monthly savings | | | **$534.92** | **$509.92** |
 | Annual savings | | | **$6,419.04** | **$6,119.04** |
 
-Support keeps its model and reuses a 60% prefix at a 70% hit rate. Under **Preserve current capability**, GPT-5.4 mini qualifies on task tier (`General` = tier 2) to move to GPT-6 Luna (`Untested` because the two models share no published tagging benchmark) and batches every overnight tag for **$25.00/mo** (**$534.92/mo** total savings, with a **±15% likely range of $517.42 to $552.42/mo** because of Luna's switched volume). Switching to **Maximum savings** produces the same **$735.08** bill on this sample, whereas turning **Allow a full model switch** off on tagging keeps GPT-5.4 mini at **$195.00** batch (**$364.92/mo** total savings, **$905.08** bill).
+Support keeps its model and reuses a 60% prefix at a 70% hit rate. Under **Preserve current capability**, GPT-5.4 mini qualifies on task tier (`General` = tier 2) to move to GPT-6 Luna (`Untested` because the two models share no published tagging benchmark) and batches every overnight tag for **$25.00/mo** (**$534.92/mo** total savings, with a **±15% likely range of $531.17 to $538.67/mo** because of Luna's switched volume). Switching to **Maximum savings** produces the same **$735.08** bill on this sample, whereas turning **Allow a full model switch** off on tagging keeps GPT-5.4 mini at **$195.00** batch (**$364.92/mo** total savings, **$905.08** bill).
 
 While keeping the switch enabled, set tagging's **Can wait 24 hours** to 0%. Its proposed cost becomes $50.00 and total savings fall to $509.92. See the [worked calculation](ARCHITECTURE.md#worked-example) and [published rates](PRICING_SOURCES.md).
 
