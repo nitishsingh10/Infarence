@@ -1,9 +1,11 @@
 // Shows monthly and annual changes separately from the optional commitment offer.
 
 import { ArrowDown, ChartNoAxesColumn, TrendingDown } from "lucide-react";
-import { BarChart, Bar, ResponsiveContainer, XAxis, YAxis, ReferenceLine } from "recharts";
+import dynamic from "next/dynamic";
 import { USD, type Report, type Snapshot } from "@infarence/engine";
 import { money, precision } from "./amounts";
+
+const ContributionBars = dynamic(() => import("./contribution-bars"), { ssr: false });
 
 // The compact mobile preview and full report must agree on direction and precision.
 export function monthlyChange(summary: { saving: bigint }, digits: number) {
@@ -126,29 +128,7 @@ function ContributionChart({
         <div aria-hidden="true" className="relative min-w-0">
           {/* Size the bars from the label columns even when an exact dollar amount wraps. */}
           <div className="absolute inset-0">
-            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-              <BarChart
-                data={chart}
-                layout="vertical"
-                margin={{ left: 1, right: 1, top: 0, bottom: 0 }}
-                accessibilityLayer={false}
-              >
-                <XAxis
-                  type="number"
-                  hide
-                  domain={[(min: number) => Math.min(0, min), (max: number) => Math.max(0, max)]}
-                />
-                <YAxis type="category" dataKey="name" hide />
-                <ReferenceLine x={0} stroke="#d1cbe9" />
-                <Bar
-                  dataKey="value"
-                  fill="#7559eb"
-                  radius={4}
-                  barSize={11}
-                  isAnimationActive={false}
-                />
-              </BarChart>
-            </ResponsiveContainer>
+            <ContributionBars chart={chart} />
           </div>
         </div>
         <div className="plot-values text-right">

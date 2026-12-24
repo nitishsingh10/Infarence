@@ -2,7 +2,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { optimize, type Report } from "@infarence/engine";
 import Share from "./share";
@@ -62,8 +62,12 @@ export default function Estimator({ copy }: { copy?: Draft[] }) {
   }
 
   // Recompute from validated values. No requests leave the browser and no invalid row is omitted.
-  const { valid, errors } = validate(rows);
-  const report = valid ? optimize(valid) : null;
+  // During hydration the sample may be replaced by a saved draft. Wait for
+  // restoration and reuse the result when only the expanded row changes.
+  const { valid, errors, report } = useMemo(() => {
+    const checked = validate(rows);
+    return { ...checked, report: ready && checked.valid ? optimize(checked.valid) : null };
+  }, [rows, ready]);
 
   // A collapsed workload can block the entire estimate. Open its first error before focusing it.
   const firstInvalid = errors.findIndex((issues) => Object.keys(issues).length > 0);

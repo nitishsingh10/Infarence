@@ -1,5 +1,6 @@
 // Explains each live recommendation, eligible alternatives and the underlying token charges.
 
+import { useState } from "react";
 import { ArrowUpRight, Pencil } from "lucide-react";
 import {
   tiers,
@@ -120,70 +121,83 @@ function constraintNotes(analysis: Analysis, bill: Analysis["baseline"]) {
 
 // Rank entire workloads on equivalent terms. Cautious mode keeps replacement prices informational.
 function Options({ analysis }: { analysis: Analysis }) {
+  // Each host has a full evidence panel. Mount these only after the visitor
+  // opens the comparison, then retain nested expansion state during edits.
+  const [visited, setVisited] = useState(false);
   const count = analysis.alternatives.length;
   return (
-    <details>
+    <details
+      onToggle={(event) => {
+        if (event.currentTarget.open) {
+          setVisited(true);
+        }
+      }}
+    >
       <summary>Compare models · {count} eligible</summary>
-      <p>
-        Showing {Math.min(count, 3)} of {count} distinct full-workload options.{" "}
-        {analysis.row.allowSwitch
-          ? ""
-          : "Switching is disabled. Replacements are for comparison only."}{" "}
-        Hosted variants count once.
-      </p>
-      {analysis.alternatives.slice(0, 3).map((option) => (
-        <div className="option" key={option.target.model.id}>
-          <div className="flex flex-wrap justify-between gap-2">
-            <b>
-              {option.target.model.provider} · {option.target.model.name}
-            </b>
-            <strong>{money(option.total)}/mo</strong>
-          </div>
+      {visited && (
+        <>
           <p>
-            {tiers[option.proof.level]} for {analysis.row.task} ·{" "}
-            {option.target.batches
-              ? formatCount(option.target.batches) + " batched"
-              : "Online only"}{" "}
-            · {option.kind === "keep" ? "No migration" : "Requires migration"}
+            Showing {Math.min(count, 3)} of {count} distinct full-workload options.{" "}
+            {analysis.row.allowSwitch
+              ? ""
+              : "Switching is disabled. Replacements are for comparison only."}{" "}
+            Hosted variants count once.
           </p>
-          <CapabilityNote assessment={option.proof.assessment} />
-          {/* Describe the source separately from our tier so a proxy cannot look like a measured score. */}
-          <p>
-            <b>{option.proof.basis}</b> · {option.proof.judgment}
-          </p>
-          <a href={option.proof.source} target="_blank" rel="noreferrer">
-            Quality evidence <ArrowUpRight size={13} />
-          </a>
-          <a
-            className="ml-4"
-            href={option.target.model.sources[0]}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Rates <ArrowUpRight size={13} />
-          </a>
-        </div>
-      ))}
-      <details>
-        <summary>Eligibility by host</summary>
-        {analysis.checks.map((check) => (
-          <details key={check.model.id}>
-            <summary>
-              {check.model.provider} · {check.model.name} — {check.reason ?? "Eligible"}
-            </summary>
-            <p>
-              {tiers[check.proof.level]} for {analysis.row.task} · {check.proof.basis}
-            </p>
-            <CapabilityNote assessment={check.proof.assessment} />
-            <p>{check.proof.judgment}</p>
-            {check.proof.source && (
-              <a href={check.proof.source} target="_blank" rel="noreferrer">
-                View source <ArrowUpRight size={13} />
+          {analysis.alternatives.slice(0, 3).map((option) => (
+            <div className="option" key={option.target.model.id}>
+              <div className="flex flex-wrap justify-between gap-2">
+                <b>
+                  {option.target.model.provider} · {option.target.model.name}
+                </b>
+                <strong>{money(option.total)}/mo</strong>
+              </div>
+              <p>
+                {tiers[option.proof.level]} for {analysis.row.task} ·{" "}
+                {option.target.batches
+                  ? formatCount(option.target.batches) + " batched"
+                  : "Online only"}{" "}
+                · {option.kind === "keep" ? "No migration" : "Requires migration"}
+              </p>
+              <CapabilityNote assessment={option.proof.assessment} />
+              {/* Describe the source separately from our tier so a proxy cannot look like a measured score. */}
+              <p>
+                <b>{option.proof.basis}</b> · {option.proof.judgment}
+              </p>
+              <a href={option.proof.source} target="_blank" rel="noreferrer">
+                Quality evidence <ArrowUpRight size={13} />
               </a>
-            )}
+              <a
+                className="ml-4"
+                href={option.target.model.sources[0]}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Rates <ArrowUpRight size={13} />
+              </a>
+            </div>
+          ))}
+          <details>
+            <summary>Eligibility by host</summary>
+            {analysis.checks.map((check) => (
+              <details key={check.model.id}>
+                <summary>
+                  {check.model.provider} · {check.model.name} — {check.reason ?? "Eligible"}
+                </summary>
+                <p>
+                  {tiers[check.proof.level]} for {analysis.row.task} · {check.proof.basis}
+                </p>
+                <CapabilityNote assessment={check.proof.assessment} />
+                <p>{check.proof.judgment}</p>
+                {check.proof.source && (
+                  <a href={check.proof.source} target="_blank" rel="noreferrer">
+                    View source <ArrowUpRight size={13} />
+                  </a>
+                )}
+              </details>
+            ))}
           </details>
-        ))}
-      </details>
+        </>
+      )}
     </details>
   );
 }
