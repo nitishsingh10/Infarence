@@ -1362,8 +1362,11 @@ dialog p {
 }
 .suggested-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 10px;
+}
+.saved-report .suggested-grid {
+  grid-template-columns: 1fr;
 }
 .suggested-card {
   height: 100%;
@@ -1415,15 +1418,17 @@ dialog p {
 }
 .suggested-model {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px 8px;
   font-size: 13px;
   line-height: 1.35;
 }
 .suggested-model b {
   color: #19192d;
   font-weight: 640;
+  overflow-wrap: break-word;
 }
 .suggested-model strong {
   flex-shrink: 0;
